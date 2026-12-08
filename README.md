@@ -14,7 +14,7 @@ FutureCrop is an AI-powered agricultural decision support platform for farmers. 
 
 ## Current development state
 
-The legacy audit, credential containment, and technical Git setup are complete. The standalone React frontend runs a temporary welcome screen that lists the five planned modules. The unified API, product features, and independent deployment are pending. The workspace retains disconnected legacy pages and services as migration references, and publication holds still apply. See the [progress tracker](docs/PROGRESS.md) for verification and open release requirements.
+The legacy audit, credential containment, and technical Git setup are complete. The standalone React frontend runs a temporary design-system preview with shared UI examples and the five planned modules. The unified API, product features, and independent deployment are pending. The workspace retains disconnected legacy pages and services as migration references, and publication holds still apply. See the [progress tracker](docs/PROGRESS.md) for verification and open release requirements.
 
 ## Run the frontend
 
@@ -28,7 +28,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL Vite prints. The welcome screen runs independently of the legacy services and external application accounts.
+Open the local URL Vite prints. The development preview runs independently of the legacy services and external application accounts.
 
 From `frontend/`, run the checks and build:
 
@@ -42,7 +42,7 @@ The production build is written to `frontend/dist/`.
 
 ## Target stack
 
-The frontend foundation uses React, TypeScript, Vite, and ESLint, with versions locked in [package-lock.json](frontend/package-lock.json). Tailwind CSS, React Router, Recharts, i18next, and Vitest are planned. Python 3.11 is the proposed backend baseline, with FastAPI, Pydantic, HTTPX, uv, and Pytest. The target uses Firebase Authentication and Firestore for private documents, a versioned SQLite or equivalent market read model, Open-Meteo for forecasts, and server-side Gemini with curated retrieval. Vercel and Render are proposed hosts.
+The frontend foundation uses React, TypeScript, Vite, Tailwind CSS, and ESLint, with versions locked in [package-lock.json](frontend/package-lock.json). React Router, Recharts, i18next, and Vitest are planned. Python 3.11 is the proposed backend baseline, with FastAPI, Pydantic, HTTPX, uv, and Pytest. The target uses Firebase Authentication and Firestore for private documents, a versioned SQLite or equivalent market read model, Open-Meteo for forecasts, and server-side Gemini with curated retrieval. Vercel and Render are proposed hosts.
 
 ## Security and configuration
 
@@ -55,6 +55,7 @@ The frontend foundation uses React, TypeScript, Vite, and ESLint, with versions 
 - [Development instructions](AGENTS.md)
 - [Feature specification](docs/FEATURE_SPEC.md)
 - [Target architecture](docs/ARCHITECTURE.md)
+- [Frontend design system](docs/DESIGN_SYSTEM.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Progress and blockers](docs/PROGRESS.md)
 - [Decision log](docs/DECISIONS.md)

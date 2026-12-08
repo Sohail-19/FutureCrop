@@ -1,0 +1,235 @@
+import { useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { Alert } from './components/ui/Alert'
+import { Badge } from './components/ui/Badge'
+import { Button } from './components/ui/Button'
+import { Card } from './components/ui/Card'
+import { EmptyState } from './components/ui/EmptyState'
+import { Input } from './components/ui/Input'
+import { PageHeader } from './components/ui/PageHeader'
+import { Select } from './components/ui/Select'
+import { Skeleton } from './components/ui/Skeleton'
+import { Spinner } from './components/ui/Spinner'
+
+const plannedModules = [
+  'Crop Intelligence',
+  'AgriWeather Intelligence',
+  'Market Intelligence',
+  'AI Farming Assistant',
+  'Government Schemes Advisor',
+]
+
+const buttonVariants = [
+  { variant: 'primary', label: 'Primary' },
+  { variant: 'secondary', label: 'Secondary' },
+  { variant: 'outline', label: 'Outline' },
+  { variant: 'ghost', label: 'Ghost' },
+  { variant: 'danger', label: 'Danger' },
+] as const
+
+const densities = [
+  { value: 'comfortable', label: 'Comfortable', spacing: 'gap-5 p-6' },
+  { value: 'compact', label: 'Compact', spacing: 'gap-2 p-3' },
+] as const
+
+type PreviewDensity = (typeof densities)[number]
+
+const swatches = [
+  { name: 'Primary', className: 'bg-primary' },
+  { name: 'Secondary', className: 'bg-secondary' },
+  { name: 'Accent', className: 'bg-accent' },
+  { name: 'Background', className: 'bg-canvas' },
+  { name: 'Surface', className: 'bg-surface' },
+  { name: 'Primary text', className: 'bg-ink' },
+]
+
+const headingClass = 'text-lg font-semibold tracking-tight'
+
+export function DesignSystemShowcase() {
+  const [buttonFeedback, setButtonFeedback] = useState('')
+  const [label, setLabel] = useState('')
+  const [density, setDensity] = useState<PreviewDensity>(densities[0])
+  const [preview, setPreview] = useState<{ label: string; density: PreviewDensity } | null>(null)
+  const [labelError, setLabelError] = useState('')
+  const [formFeedback, setFormFeedback] = useState('')
+  const labelInput = useRef<HTMLInputElement>(null)
+
+  function submitPreview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const previewLabel = label.trim()
+
+    if (!previewLabel) {
+      setLabelError('Enter a preview label.')
+      setFormFeedback('')
+      labelInput.current?.focus()
+      return
+    }
+
+    setLabelError('')
+    setPreview({ label: previewLabel, density })
+    setFormFeedback(`Preview updated: ${previewLabel} · ${density.label}`)
+  }
+
+  function useExample() {
+    setLabel('Example card')
+    setLabelError('')
+    setFormFeedback('')
+    labelInput.current?.focus()
+  }
+
+  function resetPreview() {
+    setPreview(null)
+    setLabel('')
+    setDensity(densities[0])
+    setLabelError('')
+    setFormFeedback('Preview reset.')
+    labelInput.current?.focus()
+  }
+
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="rounded-panel bg-primary px-5 py-6 text-on-primary sm:px-8 sm:py-8">
+          <PageHeader
+            title="FutureCrop"
+            description="AI-powered agricultural decision support platform."
+            action={<Badge>Development preview</Badge>}
+          />
+        </div>
+
+        <section aria-labelledby="planned-modules" className="min-w-0">
+          <Card header={<h2 className={headingClass} id="planned-modules">Planned modules</h2>}>
+            <ul className="grid list-disc gap-1.5 text-sm ps-5 marker:text-primary">
+              {plannedModules.map((module) => <li key={module}>{module}</li>)}
+            </ul>
+          </Card>
+        </section>
+      </div>
+
+      <section className="mt-9" aria-labelledby="components">
+        <h2 id="components" className="mb-4 text-2xl font-bold tracking-tight">Shared components</h2>
+        <div className="grid items-start gap-4 md:grid-cols-2">
+          <Card header={<h3 className={headingClass}>Buttons</h3>}>
+            <div className="flex flex-wrap gap-2">
+              {buttonVariants.map(({ variant, label }) => (
+                <Button
+                  key={variant}
+                  variant={variant}
+                  size={variant === 'ghost' || variant === 'outline' ? 'sm' : variant === 'primary' ? 'lg' : 'md'}
+                  onClick={() => setButtonFeedback(`${label} button activated.`)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button disabled size="sm">Disabled</Button>
+              <Button loading size="sm" loadingText="Loading preview" />
+            </div>
+            <p role="status" className="mt-4 min-h-5 text-sm text-muted">{buttonFeedback}</p>
+          </Card>
+
+          <Card header={<h3 className={headingClass}>Form controls</h3>}
+            footer={<p className="text-sm text-muted">This example stays in the browser.</p>}>
+            <form className="grid gap-4" onSubmit={submitPreview}>
+              <Input
+                label="Preview label"
+                placeholder="Example card"
+                helperText="Use a short label for the example."
+                error={labelError}
+                ref={labelInput}
+                value={label}
+                onChange={(event) => {
+                  setLabel(event.target.value)
+                  setLabelError('')
+                }}
+              />
+              <Select
+                label="Display density"
+                options={densities}
+                helperText="Apply the selection to change the card spacing."
+                value={density.value}
+                onChange={(event) => {
+                  const selected = densities.find((option) => option.value === event.target.value)
+                  if (selected) setDensity(selected)
+                }}
+              />
+              <div>
+                <Button type="submit">Apply preview</Button>
+              </div>
+              <p role="status" className="text-sm wrap-anywhere text-muted">{formFeedback}</p>
+            </form>
+          </Card>
+
+          <Card header={<h3 className={headingClass}>Status badges</h3>}>
+            <ul className="flex flex-wrap gap-2">
+              <li><Badge>Neutral</Badge></li>
+              <li><Badge variant="success">Success</Badge></li>
+              <li><Badge variant="warning">Warning</Badge></li>
+              <li><Badge variant="error">Error</Badge></li>
+              <li><Badge variant="info">Information</Badge></li>
+            </ul>
+          </Card>
+
+          <Card header={<h3 className={headingClass}>Alerts</h3>}>
+            <div className="grid gap-2 xl:grid-cols-2">
+              <Alert heading="Information">A note about the current view.</Alert>
+              <Alert heading="Success" variant="success">An action completed.</Alert>
+              <Alert heading="Warning" variant="warning">Review before continuing.</Alert>
+              <Alert heading="Error" variant="error">Check the required input.</Alert>
+            </div>
+          </Card>
+
+          <Card header={<h3 className={headingClass}>Loading states</h3>}>
+            <div className="grid gap-3 text-muted">
+              <Spinner label="Loading example" />
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-3 w-full" />
+              <Skeleton className="h-3 w-4/5" />
+            </div>
+          </Card>
+
+          <Card footer={preview && <Button variant="outline" onClick={resetPreview}>Reset preview</Button>}>
+            {preview ? (
+              <div className={`grid min-w-0 justify-items-start rounded-control bg-neutral-soft ${preview.density.spacing}`}>
+                <Badge>{preview.density.label}</Badge>
+                <h3 className={`${headingClass} max-w-full wrap-anywhere`}>{preview.label}</h3>
+              </div>
+            ) : (
+              <EmptyState
+                heading="No preview items"
+                description="Try a sample label in the form controls above."
+                action={<Button variant="outline" onClick={useExample}>Use sample label</Button>}
+              />
+            )}
+          </Card>
+        </div>
+      </section>
+
+      <section className="mt-9" aria-labelledby="foundations">
+        <h2 id="foundations" className="mb-4 text-2xl font-bold tracking-tight">Design tokens</h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card header={<h3 className={headingClass}>Typography</h3>}>
+            <div className="grid gap-3">
+              <p className="text-display font-bold tracking-tight text-primary">Display</p>
+              <p className="text-lead font-semibold">Section heading</p>
+              <p>Body text for instructions and explanations.</p>
+              <p className="text-sm text-muted">Muted text for supporting details.</p>
+            </div>
+          </Card>
+
+          <Card header={<h3 className={headingClass}>Color palette</h3>}>
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {swatches.map(({ name, className }) => (
+                <li key={name} className="grid min-w-0 gap-1.5 text-sm text-muted">
+                  <span aria-hidden="true" className={`h-11 rounded-control border border-line ${className}`} />
+                  {name}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
+      </section>
+    </main>
+  )
+}

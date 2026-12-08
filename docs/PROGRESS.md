@@ -12,8 +12,9 @@ This is the status record. Update it after verification and link actual commits 
 | 1.4 | Local Git initialization | Completed | Verified the local repository root and the unborn `main` branch. | None | — |
 | 1.5 | Personal GitHub repository setup | Completed | The locally configured `origin` matches the owner-provided repository. | None | Ongoing publication authorization remains separate. |
 | 1.6 | First safe commit and push | Completed | The owner confirmed the first push. Local `main` and `origin/main` matched the baseline at the start of Phase 2.1. | `c43bbef` | Legacy publication rights, credential revocation, and data provenance remain separate release requirements. |
-| 2 | Project Foundation | In progress | Phase 2.1 established the frontend foundation. | None | Remaining foundation work requires a separate assignment. |
-| 2.1 | React, TypeScript, and Vite initialization | Implementation and verification complete | Automated locked install, build, lint, type checking, and localhost smoke tests passed. No external HTTP requests were observed in headless Chrome. The owner verified the welcome screen, page title, five planned modules, mobile layout at 393 × 852, and browser console in a private window. No application errors were observed. | None | Git commit and push pending. Use a maintained Node.js LTS release for ongoing development. |
+| 2 | Project Foundation | In progress | The frontend foundation and shared design-system preview are implemented. | None | Remaining foundation work requires a separate assignment. |
+| 2.1 | React, TypeScript, and Vite initialization | Completed | Automated install, build, lint, type checking, and localhost smoke tests passed. The owner verified the welcome screen, title, five planned modules, mobile layout at 393 × 852, and console with no application errors. The owner confirmed the commit and push. | `5120fa6` | — |
+| 2.2 | Tailwind CSS and shared design system | Implementation and verification complete | npm install, npm ci, lint, type check, and build passed. Headless Chrome verified Tailwind styling, layout at 320/393/768/1024/1440px, keyboard and form interactions, field labeling, reduced motion, and contrast for tested token pairs. No application console errors or external HTTP requests were observed. The owner manually verified the corrected preview card, Compact and Comfortable density, empty-input validation, sample-label entry, and reset. | None | Git commit and push pending. Cross-browser and screen-reader verification remain open. Use a maintained Node.js LTS release for ongoing development. |
 | 3 | AgriWeather Foundation | Pending | — | None | Foundation, provider terms, and pilot coverage. |
 | 4 | Authentication and Profiles | Pending | — | None | Owned Firebase project and verified access boundaries. |
 | 5 | AgriWeather Intelligence | Pending | — | None | Weather foundation, owned private storage, and reviewed advisory rules. |
@@ -34,7 +35,7 @@ This is the status record. Update it after verification and link actual commits 
 
 - The owner confirmed the initial push from `main` to `origin`. Commit `c43bbef` is the technical baseline for Phase 2.
 - No new Firebase project has been configured and no new external credentials have been provisioned.
-- The standalone frontend runs a temporary welcome screen. The five product modules, unified backend, and independent deployment are pending.
+- The standalone frontend runs a temporary design-system preview. The five product modules, unified backend, and independent deployment are pending.
 - Legacy private credentials were removed locally. Revocation or rotation remains an owner action, as does review of copies that may exist in earlier distributions.
 - Publication rights for legacy source, datasets, models, and media still require verification or replacement. Preserve the exclusions.
 - End-to-end legacy runtime verification is incomplete. The new frontend can run independently of the legacy application.
