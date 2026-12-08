@@ -10,9 +10,10 @@ This is the status record. Update it after verification and link actual commits 
 | 1.2 | Repository cleanup and publication review | Completed | Offline checks verified endpoint disconnection, no API requests with empty defaults, cache removal, and publication exclusions. | None | Legacy source, dataset, model, and media rights. |
 | 1.3 | Project specification and development documentation | Completed | Offline checks verified feature IDs and counts, phase and decision coverage, local links, Mermaid block structure, and documentation-only workspace changes. | None | Owner review of documentation. Publication and runtime blockers remain open. |
 | 1.4 | Local Git initialization | Completed | Verified the local repository root and the unborn `main` branch. | None | — |
-| 1.5 | Personal GitHub repository setup | Completed | The locally configured `origin` fetch and push URLs match the owner-provided repository. | None | Remote write access remains unverified. |
-| 1.6 | First safe commit and push | In progress | Local pre-commit review verified an empty index, scanned all 45 eligible files, and checked the publication holds. | None | Owner staging and staged-content review, first local commit, and separate authorization for remote publication. |
-| 2 | Project Foundation | Pending | — | None | Phase 1 checkpoints. |
+| 1.5 | Personal GitHub repository setup | Completed | The locally configured `origin` matches the owner-provided repository. | None | Ongoing publication authorization remains separate. |
+| 1.6 | First safe commit and push | Completed | The owner confirmed the first push. Local `main` and `origin/main` matched the baseline at the start of Phase 2.1. | `c43bbef` | Legacy publication rights, credential revocation, and data provenance remain separate release requirements. |
+| 2 | Project Foundation | In progress | Phase 2.1 established the frontend foundation. | None | Remaining foundation work requires a separate assignment. |
+| 2.1 | React, TypeScript, and Vite initialization | Implementation and verification complete | Automated locked install, build, lint, type checking, and localhost smoke tests passed. No external HTTP requests were observed in headless Chrome. The owner verified the welcome screen, page title, five planned modules, mobile layout at 393 × 852, and browser console in a private window. No application errors were observed. | None | Git commit and push pending. Use a maintained Node.js LTS release for ongoing development. |
 | 3 | AgriWeather Foundation | Pending | — | None | Foundation, provider terms, and pilot coverage. |
 | 4 | Authentication and Profiles | Pending | — | None | Owned Firebase project and verified access boundaries. |
 | 5 | AgriWeather Intelligence | Pending | — | None | Weather foundation, owned private storage, and reviewed advisory rules. |
@@ -31,9 +32,9 @@ This is the status record. Update it after verification and link actual commits 
 
 ## Workspace and release notes
 
-- Local Git is initialized on `main`, with the personal GitHub remote configured as `origin`. The index is empty. No project commits or pushes have occurred. Remote write access remains unverified.
+- The owner confirmed the initial push from `main` to `origin`. Commit `c43bbef` is the technical baseline for Phase 2.
 - No new Firebase project has been configured and no new external credentials have been provisioned.
-- The modernization has implemented no new application functionality. The target frontend, unified backend, and deployment are pending.
+- The standalone frontend runs a temporary welcome screen. The five product modules, unified backend, and independent deployment are pending.
 - Legacy private credentials were removed locally. Revocation or rotation remains an owner action, as does review of copies that may exist in earlier distributions.
 - Publication rights for legacy source, datasets, models, and media still require verification or replacement. Preserve the exclusions.
-- End-to-end legacy runtime verification is incomplete. The initial source-only checkout is not a complete runnable application.
+- End-to-end legacy runtime verification is incomplete. The new frontend can run independently of the legacy application.
