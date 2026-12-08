@@ -15,7 +15,7 @@ The backend uses process environment variables first, then the optional `backend
 
 Use origins such as `https://frontend.example.com` with an optional port. Exclude paths, trailing slashes, query strings, fragments, embedded credentials, and wildcards. Origins are normalized to lowercase hosts with default ports omitted. Production rejects localhost names, literal loopback addresses including IPv4-mapped IPv6, and unspecified addresses. Production origins should be explicitly approved by the operator. Validation checks syntax and policy without network access.
 
-Settings are validated before the app begins serving requests. Errors identify the setting or production rule without displaying the rejected value. The configured log level applies to the `futurecrop` application logger. Uvicorn manages its own server and access logging through its CLI options such as `--log-level` and `--no-access-log`.
+Settings are validated before the app begins serving requests. Errors identify the setting or production rule without displaying the rejected value. The configured log level applies to the `futurecrop` application logger. Uvicorn manages its own server and access logging. The local command uses `--no-access-log` to avoid recording raw request targets. Apply the same protection or sanitize access logs in hosting infrastructure.
 
 ## Frontend setting
 
@@ -34,7 +34,7 @@ Start the backend with its safe defaults.
 ```sh
 cd backend
 uv sync --locked
-uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
 In a separate terminal, start the frontend from the repository root.
@@ -73,6 +73,8 @@ Set the real public HTTPS API base URL in the frontend host's build environment.
 ## CORS and credentials
 
 CORS permits configured origins to read responses to cross-origin GET requests. Preflight requests may request `Content-Type` and `Authorization`, along with browser-safelisted headers. A disallowed origin receives no origin permission on a normal request. Preflights with an unapproved origin, method, or header return HTTP 400. Credentialed and cookie-based CORS are disabled.
+
+Allowed origins can read the response's `X-Request-ID`, including on handled application errors. Starlette preflight responses retain their plain-text format. See [API contracts](API_CONTRACTS.md) for the request ID and error behavior at middleware and hosting boundaries.
 
 CORS is a browser response policy. Clients can still send requests directly, so private operations must verify identity and permissions on the server when authentication is implemented.
 

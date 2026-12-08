@@ -1,0 +1,127 @@
+import { getFrontendConfig } from '../config/env'
+import { ApiError, clientError, readRequestId, responseError } from './errors'
+import type { ResponseMetadata } from './errors'
+
+const defaultTimeoutMs = 15_000
+const endpointPath = /^\/(?:[a-z\d._~-]+(?:\/[a-z\d._~-]+)*\/?)?$/i
+const jsonContentType = /^application\/(?:json|[a-z\d!#$%&'*.^_`|~-]+\+json)$/i
+
+type QueryValue = string | number | boolean | null | undefined
+type ResponseGuard<T> = (value: unknown) => value is T
+
+export type RequestOptions = {
+  method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS'
+  query?: Readonly<Record<string, QueryValue | readonly QueryValue[]>>
+  headers?: HeadersInit
+  json?: unknown
+  timeoutMs?: number
+  signal?: AbortSignal
+}
+
+export type ReadOptions = Pick<RequestOptions, 'timeoutMs' | 'signal'>
+
+function createRequest(path: string, options: RequestOptions, signal: AbortSignal): Request {
+  if (!endpointPath.test(path) || /\s/.test(path) || path.split('/').some((segment) => segment === '.' || segment === '..')) {
+    throw clientError('client')
+  }
+  const { apiBaseUrl } = getFrontendConfig()
+  const url = new URL(apiBaseUrl + path)
+  for (const [key, value] of Object.entries(options.query ?? {})) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (item != null) url.searchParams.append(key, String(item))
+    }
+  }
+
+  const headers = new Headers(options.headers)
+  headers.set('Accept', 'application/json')
+  let body: string | undefined
+  if (options.json !== undefined) {
+    headers.set('Content-Type', 'application/json')
+    body = JSON.stringify(options.json)
+    if (body === undefined) throw clientError('client')
+  }
+  return new Request(url, { method: options.method ?? 'GET', headers, body, signal, credentials: 'omit', redirect: 'error' })
+}
+
+async function readResponse<T>(
+  response: Response,
+  guard: ResponseGuard<T>,
+  metadata: ResponseMetadata,
+): Promise<T> {
+  const contentType = (response.headers.get('content-type') ?? '').split(';', 1)[0].trim()
+  if (!jsonContentType.test(contentType)) {
+    void response.body?.cancel().catch(() => undefined)
+    if (!response.ok) throw responseError(response.status, metadata.requestId)
+    throw clientError('invalid_response', metadata)
+  }
+
+  let text: string
+  try {
+    text = await response.text()
+  } catch {
+    if (!response.ok) throw responseError(response.status, metadata.requestId)
+    throw clientError('network', metadata)
+  }
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    if (!response.ok) throw responseError(response.status, metadata.requestId)
+    throw clientError('invalid_response', metadata)
+  }
+  if (!response.ok) throw responseError(response.status, metadata.requestId, data)
+  if (!guard(data)) throw clientError('invalid_response', metadata)
+  return data
+}
+
+export async function requestJson<T>(
+  path: string,
+  guard: ResponseGuard<T>,
+  options: RequestOptions = {},
+): Promise<T> {
+  const { signal, timeoutMs = defaultTimeoutMs } = options
+  if (signal?.aborted) throw clientError('cancelled')
+  if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647) throw clientError('client')
+
+  const controller = new AbortController()
+  let request: Request
+  try {
+    request = createRequest(path, options, controller.signal)
+  } catch {
+    throw clientError('client')
+  }
+  if (signal?.aborted) throw clientError('cancelled')
+
+  let metadata: ResponseMetadata | undefined
+  let interrupt!: (error: ApiError) => void
+  const interrupted = new Promise<never>((_, reject) => { interrupt = reject })
+  const abort = (kind: 'cancelled' | 'timeout') => {
+    interrupt(clientError(kind, metadata))
+    controller.abort()
+  }
+  const onAbort = () => abort('cancelled')
+  const timer = setTimeout(() => abort('timeout'), timeoutMs)
+  signal?.addEventListener('abort', onAbort, { once: true })
+
+  const execute = async () => {
+    let response: Response
+    try {
+      response = await fetch(request)
+    } catch {
+      throw clientError('network')
+    }
+    request.signal.throwIfAborted()
+    metadata = { status: response.status, requestId: readRequestId(response.headers.get('X-Request-ID')) }
+    return readResponse(response, guard, metadata)
+  }
+
+  try {
+    return await Promise.race([interrupted, execute()])
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw clientError('client', metadata)
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', onAbort)
+  }
+}

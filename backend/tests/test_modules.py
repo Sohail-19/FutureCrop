@@ -68,6 +68,10 @@ def test_versioned_routes_and_models_in_openapi(client: TestClient) -> None:
         schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
         assert operation["tags"] == [tag]
         assert schema["$ref"] == f"#/components/schemas/{response_model}"
+        assert operation["responses"]["500"]["content"]["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/ErrorResponse",
+        }
+        assert "422" not in operation["responses"]
 
     for path in ("/", "/health/live", "/health/ready"):
         assert paths[path]["get"]["tags"] == ["System"]
@@ -82,7 +86,10 @@ def test_versioned_routes_and_models_in_openapi(client: TestClient) -> None:
 
 @pytest.mark.parametrize("path", ["/api/v1/unknown/status", "/api/v1/crop/predict"])
 def test_unknown_module_route(client: TestClient, path: str) -> None:
-    assert client.get(path).status_code == 404
+    response = client.get(path)
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "NOT_FOUND"
+    assert response.json()["error"]["request_id"] == response.headers["x-request-id"]
 
 
 def test_startup_from_isolated_application_source(tmp_path: Path) -> None:

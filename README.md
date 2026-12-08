@@ -35,6 +35,7 @@ From `frontend/`, run the checks and build:
 ```sh
 npm run lint
 npm run typecheck
+node --test tests/api.test.mjs
 VITE_API_BASE_URL=https://api.example.com npm run build
 ```
 
@@ -49,7 +50,7 @@ From the repository root, install the dependencies and start the local server.
 ```sh
 cd backend
 uv sync --locked
-uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
 From another terminal, open [Swagger UI](http://127.0.0.1:8000/docs), [ReDoc](http://127.0.0.1:8000/redoc), or the [OpenAPI JSON](http://127.0.0.1:8000/openapi.json). FastAPI serves the documentation HTML and schema locally. The default interactive pages load their JavaScript and styles from CDNs when opened in a browser.
@@ -69,6 +70,8 @@ From another terminal, open [Swagger UI](http://127.0.0.1:8000/docs), [ReDoc](ht
 Liveness checks that the process responds. Readiness covers initialization of the current backend foundation. When a feature adds a required runtime dependency, extend readiness to check initialization of that dependency and return HTTP 503 while the service cannot accept requests. The current backend runs independently of credentials, legacy services, and data stores.
 
 The versioned routes report implementation status. For example, `GET /api/v1/weather/status` returns `{"id":"weather","name":"AgriWeather Intelligence","status":"planned","planned_features":23}`. The status endpoints provide development metadata while agricultural functionality is pending.
+
+Application errors use a standardized JSON envelope. Responses within the application boundary carry a server-generated `X-Request-ID`. The frontend client is available for future integration while the design-system showcase runs independently. See the [API contracts](docs/API_CONTRACTS.md).
 
 Run the in-process tests from `backend/`.
 
@@ -94,6 +97,7 @@ The frontend foundation uses React, TypeScript, Vite, Tailwind CSS, and ESLint, 
 - [Development instructions](AGENTS.md)
 - [Feature specification](docs/FEATURE_SPEC.md)
 - [Target architecture](docs/ARCHITECTURE.md)
+- [API contracts and shared client](docs/API_CONTRACTS.md)
 - [Frontend design system](docs/DESIGN_SYSTEM.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Progress and blockers](docs/PROGRESS.md)

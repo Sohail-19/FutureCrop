@@ -56,9 +56,18 @@ def test_openapi_response_schemas(client: TestClient) -> None:
         assert schema["$ref"] == f"#/components/schemas/{model}"
         assert schemas[model]["properties"]["status"]["const"] == status
         assert "status" in schemas[model]["required"]
+        assert operation["responses"]["500"]["content"]["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/ErrorResponse",
+        }
+        assert "422" not in operation["responses"]
 
 
 def test_unknown_endpoint(client: TestClient) -> None:
     response = client.get("/not-a-route")
 
     assert response.status_code == 404
+    assert response.json() == {"error": {
+        "code": "NOT_FOUND",
+        "message": "The requested resource was not found.",
+        "request_id": response.headers["x-request-id"],
+    }}

@@ -9,15 +9,22 @@ The backend foundation runs one FastAPI application in one Uvicorn process. The 
 | Location | Responsibility |
 |---|---|
 | [backend/app/main.py](../backend/app/main.py) | Exposes `app.main:app` for Uvicorn. FastAPI serves `/docs`, `/redoc`, and `/openapi.json`. |
-| [backend/app/factory.py](../backend/app/factory.py) | Creates the FastAPI application, applies validated settings and CORS, and mounts the system and versioned routers. Tests can supply isolated settings. |
+| [backend/app/factory.py](../backend/app/factory.py) | Creates the FastAPI application, registers shared middleware and error handlers, and mounts the system and versioned routers. Tests can supply isolated settings. |
 | [backend/app/modules/system/](../backend/app/modules/system) | Serves `GET /`, `GET /health/live`, and `GET /health/ready` with the original typed responses. Readiness covers the backend foundation. |
 | [backend/app/api/router.py](../backend/app/api/router.py) | Owns `/api/v1`, serves `GET /api/v1/modules`, and mounts the crop, weather, market, schemes, and assistant routers. |
 | [backend/app/modules/](../backend/app/modules) | Contains the five domain packages. Each router serves `GET /api/v1/{module}/status` for its domain. Shared schemas, one metadata registry, and a common status handler keep discovery and status consistent. |
 | [backend/app/core/config.py](../backend/app/core/config.py) | Validates typed backend settings from the process environment, optional backend dotenv file, and defaults before startup. |
+| [backend/app/core/errors.py](../backend/app/core/errors.py) and [middleware.py](../backend/app/core/middleware.py) | Define safe error responses and validation issues, assign request IDs, and handle unexpected HTTP request failures. |
 
 The registry supplies module identifiers, display names, implementation status, and planned feature counts. Discovery derives its total from those entries. Status is `planned` for all five product modules and describes implementation progress independently of liveness or readiness. Future cross-module business logic will be exposed through direct, in-process service functions.
 
 The backend applies an explicit CORS policy for GET requests and their preflights, with credentials disabled. The frontend reads the public `VITE_API_BASE_URL` through one typed configuration module. Vite and the browser share its validation rules, and production builds require an explicit HTTPS URL. The showcase remains independent of the API. See [environment configuration](CONFIGURATION.md).
+
+## Implemented communication layer
+
+HTTP requests pass through correlation, CORS, and the unexpected-error boundary before reaching FastAPI's exception handlers and routes. The ordering gives CORS access to standardized error responses, including unexpected 500s, and assigns an ID even to CORS preflights handled within the application. Unexpected failures log the server-controlled request ID without exception details. Startup faults and responses already sent to the client have separate handling limits. See [API contracts](API_CONTRACTS.md).
+
+The [frontend API layer](../frontend/src/api) uses native Fetch, a per-request deadline, caller cancellation, and runtime guards for the nine existing JSON routes. It preserves the configured backend base path, refuses redirects, and uses safe errors for invalid HTTP responses and transport failures. The API functions are ready for future callers. The showcase does not import them.
 
 ## Target system and domain boundaries
 
@@ -152,6 +159,7 @@ This layout describes the intended end state. The implemented backend files are 
 FutureCrop/
   frontend/
     src/
+      api/
       components/
       layouts/
       features/

@@ -188,6 +188,8 @@ def test_allowed_origin_headers(client: TestClient, origin: str) -> None:
     assert response.headers["access-control-allow-origin"] == origin
     assert "Origin" in response.headers["vary"]
     assert "access-control-allow-credentials" not in response.headers
+    assert response.headers["access-control-expose-headers"] == "X-Request-ID"
+    assert response.headers["x-request-id"]
 
 
 def test_disallowed_origin_has_no_permissions(client: TestClient) -> None:
@@ -209,6 +211,8 @@ def test_allowed_get_preflight(client: TestClient) -> None:
     assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
     assert response.headers["access-control-allow-methods"] == "GET"
     assert "access-control-allow-credentials" not in response.headers
+    assert response.headers["content-type"].startswith("text/plain")
+    assert response.headers["x-request-id"]
 
 
 @pytest.mark.parametrize(
@@ -227,5 +231,7 @@ def test_disallowed_preflight(client: TestClient, origin: str, method: str, head
     })
 
     assert response.status_code == 400
+    assert response.headers["content-type"].startswith("text/plain")
+    assert response.headers["x-request-id"]
     if origin != "http://localhost:5173":
         assert "access-control-allow-origin" not in response.headers
