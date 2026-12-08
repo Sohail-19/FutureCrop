@@ -14,7 +14,7 @@ FutureCrop is an AI-powered agricultural decision support platform for farmers. 
 
 ## Current development state
 
-The legacy audit, credential containment, and technical Git setup are complete. The standalone React frontend runs a temporary design-system preview with shared UI examples and the five planned modules. The unified API, product features, and independent deployment are pending. The workspace retains disconnected legacy pages and services as migration references, and publication holds still apply. See the [progress tracker](docs/PROGRESS.md) for verification and open release requirements.
+The legacy audit, credential containment, and technical Git setup are complete. The standalone React frontend runs a design-system preview with shared UI examples and the five planned modules. The standalone FastAPI foundation exposes application information, process health, and API documentation. Domain modules, frontend-to-API integration, and independent deployment are pending. The workspace retains disconnected legacy pages and services as migration references, and publication holds still apply. See the [progress tracker](docs/PROGRESS.md) for verification and open release requirements.
 
 ## Run the frontend
 
@@ -40,9 +40,39 @@ npm run build
 
 The production build is written to `frontend/dist/`.
 
+## Run the backend
+
+Use uv and Python 3.11. The project requires Python 3.11 or newer and defaults to 3.11 through [backend/.python-version](backend/.python-version). Verification used Python 3.11.17 and uv 0.13.1. The locked dependencies install into `backend/.venv`.
+
+From the repository root, install the dependencies and start the local server.
+
+```sh
+cd backend
+uv sync --locked
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+From another terminal, open [Swagger UI](http://127.0.0.1:8000/docs), [ReDoc](http://127.0.0.1:8000/redoc), or the [OpenAPI JSON](http://127.0.0.1:8000/openapi.json). FastAPI serves the documentation HTML and schema locally. The default interactive pages load their JavaScript and styles from CDNs when opened in a browser.
+
+| Endpoint | Response |
+|---|---|
+| `GET /` | `{"name":"FutureCrop API","status":"running"}` |
+| `GET /health/live` | `{"status":"alive"}` |
+| `GET /health/ready` | `{"status":"ready"}` |
+
+Liveness checks that the process responds. Readiness covers initialization of the current backend foundation. When a feature adds a required runtime dependency, extend readiness to check initialization of that dependency and return HTTP 503 while the service cannot accept requests. The current backend runs independently of credentials, legacy services, and data stores.
+
+Run the in-process tests from `backend/`.
+
+```sh
+uv run pytest -q
+```
+
+Starlette still supports the requested HTTPX dependency in `TestClient` and emits a deprecation warning for that integration. The locked smoke tests pass with the warning visible.
+
 ## Target stack
 
-The frontend foundation uses React, TypeScript, Vite, Tailwind CSS, and ESLint, with versions locked in [package-lock.json](frontend/package-lock.json). React Router, Recharts, i18next, and Vitest are planned. Python 3.11 is the proposed backend baseline, with FastAPI, Pydantic, HTTPX, uv, and Pytest. The target uses Firebase Authentication and Firestore for private documents, a versioned SQLite or equivalent market read model, Open-Meteo for forecasts, and server-side Gemini with curated retrieval. Vercel and Render are proposed hosts.
+The frontend foundation uses React, TypeScript, Vite, Tailwind CSS, and ESLint, with versions locked in [package-lock.json](frontend/package-lock.json). The backend foundation uses Python 3.11, FastAPI, Uvicorn, and Pydantic, with pytest and HTTPX for development and testing. Its environment is locked in [uv.lock](backend/uv.lock). React Router, Recharts, i18next, and Vitest are planned. The target uses Firebase Authentication and Firestore for private documents, a versioned SQLite or equivalent market read model, Open-Meteo for forecasts, and server-side Gemini with curated retrieval. Vercel and Render are proposed hosts.
 
 ## Security and configuration
 

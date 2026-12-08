@@ -1,0 +1,1 @@
+"""FutureCrop backend application package."""
