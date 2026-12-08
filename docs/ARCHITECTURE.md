@@ -1,0 +1,181 @@
+# FutureCrop target architecture
+
+This is the planned architecture. Phase 1.3 creates documentation only. The [feature specification](FEATURE_SPEC.md) defines approved behavior, the [decision log](DECISIONS.md) records rationale and conditions, and the [roadmap](ROADMAP.md) sequences implementation.
+
+## System and domain boundaries
+
+One React and TypeScript frontend talks to one modular FastAPI backend over typed JSON contracts. The backend is a modular monolith with five independently organized domains: Crop Intelligence, AgriWeather Intelligence, Market Intelligence, AI Farming Assistant, and Government Schemes Advisor. Each domain owns its request/response models, application services, and rules. Shared infrastructure handles configuration, token verification, request validation conventions, timeouts, caching, errors, and provider clients. Domain modules communicate through explicit service interfaces inside the process.
+
+```mermaid
+flowchart LR
+    Farmer["Farmer browser"] --> Frontend["React and TypeScript frontend"]
+    Frontend --> Auth["Firebase Authentication"]
+    Frontend -->|Typed JSON and ID token where required| API["FastAPI API and shared controls"]
+    subgraph Backend["One FastAPI modular monolith"]
+        API --> Crop["Crop Intelligence"]
+        API --> Weather["AgriWeather Intelligence"]
+        API --> Market["Market Intelligence"]
+        API --> Assistant["AI Farming Assistant"]
+        API --> Schemes["Government Schemes Advisor"]
+    end
+    API -->|Verify ID tokens| Auth
+    API -->|Owner-scoped documents| Firestore["Firestore"]
+    Crop --> CropModel["Trusted crop artifact and feature contract"]
+    Weather --> Provider["Open-Meteo"]
+    Market --> Prices["Versioned market read model"]
+    Assistant --> Corpus["Curated agricultural knowledge base"]
+    Assistant --> Gemini["Gemini API"]
+    Schemes --> Catalog["Curated scheme catalog"]
+```
+
+| Domain | Responsibilities and boundaries |
+|---|---|
+| Crop Intelligence | Validate measurement units and feature ranges, apply a trusted feature pipeline, rank supported crops, and combine model outputs with separately sourced suitability rules. Record model and rule versions. |
+| AgriWeather Intelligence | Resolve a selected location, normalize provider forecasts and units, and evaluate approved advisory rules. Distinguish observations, forecasts, model estimates, and official warnings. |
+| Market Intelligence | Query verified observations from a versioned read model, expose dates and provenance, and serve only validated forecast horizons and ranges. Preserve series identity across commodity, market, variety, grade, date, and units. |
+| AI Farming Assistant | Retrieve curated evidence and call approved internal read-only functions. Keep provider credentials and orchestration in the backend. |
+| Government Schemes Advisor | Manage the published, curated catalog and deterministic eligibility rules. Attach official links, administering authority, and last-verified dates to every published record. |
+
+## Request flow and access policy
+
+```mermaid
+sequenceDiagram
+    participant UI as React frontend
+    participant IDP as Firebase Auth
+    participant API as FastAPI shared boundary
+    participant Domain as Domain service
+    participant Source as Provider or approved read model
+    opt Private or AI route
+        UI->>IDP: Obtain Firebase ID token
+        IDP-->>UI: Return ID token
+    end
+    UI->>API: Send typed request and token where required
+    API->>API: Apply auth policy, validation and request limits
+    alt Invalid or unauthorized request
+        API-->>UI: Safe error and status
+    else Request allowed
+        API->>Domain: Pass validated inputs and verified scope
+        Domain->>Source: Read required data
+        Source-->>Domain: Data or unavailable signal
+        Domain-->>API: Typed response or domain error
+        API-->>UI: Data and provenance or safe error
+    end
+```
+
+- Public read-only weather, crop, market, and scheme capabilities may be accessible without login where appropriate. Limit request cost and provider usage even for public endpoints.
+- Private farmer and farm profiles, saved schemes, chat history, and personalized data require authentication. Verify Firebase ID tokens server-side on private routes. Derive owner identity from verified credentials and enforce it for each private read or write.
+- AI requests require authentication and appropriate abuse controls, including bounded request sizes, rate and cost controls, and validated tool arguments.
+- Finalize exact endpoint-level access during implementation. Review configured origins, token audience and issuer handling, secure storage policies, and Firebase rules or service IAM against the selected access path.
+- Validate both provider and user input. Use explicit units and timestamps, typed request/response models, and one public error convention. Distinguish stale, partial, and unavailable data. Cache public provider results by normalized inputs and freshness policy. Keep user-scoped results isolated. Redact secret-bearing URLs and internal errors from public responses and logs.
+
+## Storage, ingestion, and model training
+
+- **Firestore** stores private user documents such as profiles, saved schemes, and chat history. Store only data needed by approved features. Enforce owner scope in the backend and in Firestore rules where browser access is enabled. Scope server credentials and IAM separately.
+- **SQLite or an equivalent versioned market read model** serves verified observations. Each build preserves source, normalized identifiers, observation dates and units, and freshness metadata. A read-only snapshot can accompany a deployment. Any mutable ingestion store needs durable storage outside an ephemeral service filesystem.
+- **Government schemes and agricultural knowledge** use curated, attributable catalogs. Preserve canonical source links, permission and verification records, and effective dates or coverage where relevant.
+- **Model artifacts** come from reproducible training with approved data. Keep dataset, feature pipeline, runtime, evaluation, and artifact version records. Verify artifact integrity and compatibility before promotion.
+
+```mermaid
+flowchart LR
+    Source["Approved crop and real mandi sources"] --> Validate["Offline ingestion and provenance validation"]
+    Validate --> ReadModel["Versioned market read model"]
+    Validate --> Dataset["Versioned training datasets"]
+    Dataset --> Train["Offline crop and market training"]
+    Train --> Eval["Held-out or rolling-origin evaluation against baselines"]
+    Eval --> Gate{"Data rights and quality gates passed?"}
+    Gate -->|Yes| Artifact["Versioned trusted artifact and evaluation report"]
+    Gate -->|No| Hold["Record blocker and withhold artifact"]
+    Artifact --> Runtime["FastAPI inference"]
+    ReadModel --> Runtime
+```
+
+Market ingestion, evaluation, and training occur in separate offline or scheduled jobs. Normal API request handlers read released data and perform bounded inference only. Forecasting remains unavailable for series without adequate real history or an evaluated horizon. Legacy synthetic price records and untrusted serialized artifacts stay outside the serving pipeline.
+
+## AI Farming Assistant
+
+```mermaid
+flowchart LR
+    Request["Authenticated chat request"] --> Assistant["Assistant orchestration and context policy"]
+    Assistant --> Retrieve["Lightweight retrieval over curated sources"]
+    Assistant --> Tools["Allowlisted read-only service calls"]
+    Tools --> Weather["Weather service"]
+    Tools --> Crop["Crop service"]
+    Tools --> Market["Market service"]
+    Tools --> Schemes["Schemes service"]
+    Retrieve --> Evidence["Verified evidence and citations"]
+    Weather --> Evidence
+    Crop --> Evidence
+    Market --> Evidence
+    Schemes --> Evidence
+    Assistant -->|Authorized minimal context| Private["Private user documents"]
+    Evidence --> Answer["Server-side Gemini response generation"]
+    Answer --> Output["Answer with citations and uncertainty"]
+```
+
+Treat user messages, retrieved text, and tool results as untrusted input. Evaluate evidence and applicability before passing context to Gemini. Allow only vetted read-only service calls with validated arguments and authorization. Minimize private context according to provider data-use terms, and cite only evidence used in the answer. If permission, source coverage, or data quality is insufficient, surface the limitation. Keep text workflows available when browser speech is unsupported or declined.
+
+## Core technology stack
+
+| Area | Target and conditions |
+|---|---|
+| Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, Recharts, i18next, and Vitest. Keep chart data available in a readable text or table form. |
+| Backend | Python 3.11 is the proposed baseline. FastAPI, Pydantic, HTTPX, uv, and Pytest. |
+| ML and data processing | scikit-learn, pandas, and NumPy. SHAP depends on compatibility and measured resource use. XGBoost requires measured evaluation improvement and a viable serving footprint. |
+| AI | Gemini API, Retrieval-Augmented Generation, validated function calling, and initially lightweight retrieval. Embeddings and FAISS require evidence from retrieval evaluation and profiling. Web Speech API where browser support and consent permit. |
+| External services and data | Firebase Authentication, Firestore, Open-Meteo, AGMARKNET / Data.gov.in pending access and historical coverage verification, and verified government scheme sources. |
+| Development and deployment | Git, GitHub, GitHub Actions, Vercel as proposed frontend host, and Render as proposed backend host. Verify terms, memory, provider quotas and latency, cold starts, and storage requirements before release. |
+
+Resolve and lock package versions during foundation implementation. The named providers and proposed hosts require owned configuration and a release-time feasibility check.
+
+## Proposed repository structure
+
+This layout describes the target and does not create application directories during Phase 1.3.
+
+```text
+FutureCrop/
+  frontend/
+    src/
+      components/
+      layouts/
+      features/
+        auth/
+        dashboard/
+        crop/
+        weather/
+        market/
+        schemes/
+        assistant/
+      hooks/
+      services/
+      types/
+      locales/
+      routes/
+    tests/
+  backend/
+    app/
+      main.py
+      core/
+      modules/
+        crop/
+        weather/
+        market/
+        schemes/
+        assistant/
+      integrations/
+    tests/
+  ml/
+    crop/
+    market/
+    artifacts/
+  data/
+    crop/
+    market/
+    schemes/
+    knowledge_base/
+  scripts/
+  docs/
+  .github/workflows/
+  AGENTS.md
+  README.md
+  .gitignore
+```

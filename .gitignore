@@ -1,0 +1,109 @@
+# Local secrets and credentials
+.env
+.env.*
+*.env
+!.env.example
+*firebase-adminsdk*.json
+*firebase-service-account*.json
+*firebase_service_account*.json
+*service-account*.json
+*service_account*.json
+*serviceAccount*.json
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# Python environments and caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+
+# Node and frontend build output
+node_modules/
+.pnpm-store/
+.vite/
+dist/
+dist-ssr/
+build/
+*.tsbuildinfo
+
+# Tests and generated caches
+.cache/
+.pytest_cache/
+.hypothesis/
+.ipynb_checkpoints/
+.coverage
+.coverage.*
+coverage/
+htmlcov/
+.nyc_output/
+
+# Local editors and operating systems
+.idea/
+**/.vscode/*
+!**/.vscode/extensions.json
+!**/.vscode/tasks.json
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Unreviewed serialized models and generated local databases.
+# Add an exact allow rule at the end of this file only after publication review.
+*.pkl
+*.pickle
+*.joblib
+*.onnx
+*.safetensors
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-shm
+*.sqlite3-wal
+
+# Legacy datasets and catalog without source and redistribution records.
+/backendCrop/Crop_recommendation.csv
+/backendPrice/models/Price_Agriculture_commodities_Week.csv
+/backendWeather/weather.csv
+/crops.json
+
+# Legacy models and database held for artifact provenance and data review.
+/backendCrop/model.pkl
+/backendCrop/scaler.pkl
+/backendPrice/models/model_*.joblib
+/backendPrice/data/prices.db
+/backendWeather/models/*.pkl
+
+# Legacy crop media, branding, weather icons, and videos held for rights review.
+/images/*.jpg
+/images/*.jpeg
+/images/*.webp
+/images/AgriSenseLogo.png
+/images/tinda.png
+/videos/hero.mp4
+/backendWeather/static/backgrounds/bg_*.mp4
+/backendWeather/static/animated_weather_icon/*.svg
+
+# Exact source files held for embedded branding and publication claims review.
+/index.html
+/auth/login.html
+/auth/signup.html
+/auth/loginScript.js
