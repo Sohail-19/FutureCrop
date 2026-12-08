@@ -1,13 +1,10 @@
 import shutil
 import subprocess
 import sys
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-
-from app.main import app
 
 EXPECTED_MODULES = {
     "crop": ("Crop Intelligence", 10),
@@ -16,12 +13,6 @@ EXPECTED_MODULES = {
     "schemes": ("Government Schemes Advisor", 12),
     "assistant": ("AI Farming Assistant", 11),
 }
-
-
-@pytest.fixture
-def client() -> Iterator[TestClient]:
-    with TestClient(app) as test_client:
-        yield test_client
 
 
 def test_module_discovery(client: TestClient) -> None:

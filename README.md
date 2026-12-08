@@ -28,17 +28,17 @@ npm ci
 npm run dev
 ```
 
-Open the local URL Vite prints. The development preview runs independently of the legacy services and external application accounts.
+Open the local URL Vite prints. The development preview runs independently of the backend and external services. With no local override, the API base setting defaults to `http://127.0.0.1:8000`.
 
 From `frontend/`, run the checks and build:
 
 ```sh
 npm run lint
 npm run typecheck
-npm run build
+VITE_API_BASE_URL=https://api.example.com npm run build
 ```
 
-The production build is written to `frontend/dist/`.
+The production build requires an explicit HTTPS API base URL and writes to `frontend/dist/`. The example URL is for build verification. Use the approved public API URL when building for a deployment.
 
 ## Run the backend
 
@@ -80,10 +80,11 @@ Starlette still supports the requested HTTPX dependency in `TestClient` and emit
 
 ## Target stack
 
-The frontend foundation uses React, TypeScript, Vite, Tailwind CSS, and ESLint, with versions locked in [package-lock.json](frontend/package-lock.json). The backend foundation uses Python 3.11, FastAPI, Uvicorn, and Pydantic, with pytest and HTTPX for development and testing. Its environment is locked in [uv.lock](backend/uv.lock). React Router, Recharts, i18next, and Vitest are planned. The target uses Firebase Authentication and Firestore for private documents, a versioned SQLite or equivalent market read model, Open-Meteo for forecasts, and server-side Gemini with curated retrieval. Vercel and Render are proposed hosts.
+The frontend foundation uses React, TypeScript, Vite, Tailwind CSS, and ESLint, with versions locked in [package-lock.json](frontend/package-lock.json). The backend foundation uses Python 3.11, FastAPI, Uvicorn, Pydantic, and Pydantic Settings, with pytest and HTTPX for development and testing. Its environment is locked in [uv.lock](backend/uv.lock). React Router, Recharts, i18next, and Vitest are planned. The target uses Firebase Authentication and Firestore for private documents, a versioned SQLite or equivalent market read model, Open-Meteo for forecasts, and server-side Gemini with curated retrieval. Vercel and Render are proposed hosts.
 
 ## Security and configuration
 
+- Local development runs without dotenv files. See the [configuration guide](docs/CONFIGURATION.md) for environment precedence, production settings, and safe templates.
 - Keep private credentials server-side in approved secret stores or ignored local environment files. The [weather template](backendWeather/.env.example) contains empty placeholders.
 - [Legacy API configuration](legacy-config.js) and [Firebase web configuration](auth/firebase.js) are intentionally blank. Future integrations require accounts and services independently controlled by the owner.
 - Keep unapproved source material, datasets, models, databases, and media on hold. Legacy serialized models require provenance review or replacement before use. See the [publication review](docs/publication-review.md).

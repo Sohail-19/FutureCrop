@@ -4,17 +4,20 @@ The [feature specification](FEATURE_SPEC.md) defines approved behavior, the [dec
 
 ## Implemented backend foundation
 
-Phase 2.4 runs one FastAPI application in one Uvicorn process. The system routes are unversioned. Module metadata routes share the `/api/v1` prefix.
+The backend foundation runs one FastAPI application in one Uvicorn process. The system routes are unversioned. Module metadata routes share the `/api/v1` prefix.
 
 | Location | Responsibility |
 |---|---|
-| [backend/app/main.py](../backend/app/main.py) | Creates the FastAPI application and mounts the system and versioned routers. FastAPI exposes `/docs`, `/redoc`, and `/openapi.json`. |
+| [backend/app/main.py](../backend/app/main.py) | Exposes `app.main:app` for Uvicorn. FastAPI serves `/docs`, `/redoc`, and `/openapi.json`. |
+| [backend/app/factory.py](../backend/app/factory.py) | Creates the FastAPI application, applies validated settings and CORS, and mounts the system and versioned routers. Tests can supply isolated settings. |
 | [backend/app/modules/system/](../backend/app/modules/system) | Serves `GET /`, `GET /health/live`, and `GET /health/ready` with the original typed responses. Readiness covers the backend foundation. |
 | [backend/app/api/router.py](../backend/app/api/router.py) | Owns `/api/v1`, serves `GET /api/v1/modules`, and mounts the crop, weather, market, schemes, and assistant routers. |
 | [backend/app/modules/](../backend/app/modules) | Contains the five domain packages. Each router serves `GET /api/v1/{module}/status` for its domain. Shared schemas, one metadata registry, and a common status handler keep discovery and status consistent. |
-| [backend/app/core/](../backend/app/core) | Package boundary for shared infrastructure assigned to later phases. |
+| [backend/app/core/config.py](../backend/app/core/config.py) | Validates typed backend settings from the process environment, optional backend dotenv file, and defaults before startup. |
 
 The registry supplies module identifiers, display names, implementation status, and planned feature counts. Discovery derives its total from those entries. Status is `planned` for all five product modules and describes implementation progress independently of liveness or readiness. Future cross-module business logic will be exposed through direct, in-process service functions.
+
+The backend applies an explicit CORS policy for GET requests and their preflights, with credentials disabled. The frontend reads the public `VITE_API_BASE_URL` through one typed configuration module. Vite and the browser share its validation rules, and production builds require an explicit HTTPS URL. The showcase remains independent of the API. See [environment configuration](CONFIGURATION.md).
 
 ## Target system and domain boundaries
 
@@ -133,7 +136,7 @@ Treat user messages, retrieved text, and tool results as untrusted input. Evalua
 | Area | Target and conditions |
 |---|---|
 | Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, Recharts, i18next, and Vitest. Keep chart data available in a readable text or table form. |
-| Backend | Python 3.11 is the proposed baseline. FastAPI, Pydantic, HTTPX, uv, and Pytest. |
+| Backend | Python 3.11 is the baseline. FastAPI, Pydantic, Pydantic Settings, HTTPX, uv, and pytest. |
 | ML and data processing | scikit-learn, pandas, and NumPy. SHAP depends on compatibility and measured resource use. XGBoost requires measured evaluation improvement and a viable serving footprint. |
 | AI | Gemini API, Retrieval-Augmented Generation, validated function calling, and initially lightweight retrieval. Embeddings and FAISS require evidence from retrieval evaluation and profiling. Web Speech API where browser support and consent permit. |
 | External services and data | Firebase Authentication, Firestore, Open-Meteo, AGMARKNET / Data.gov.in pending access and historical coverage verification, and verified government scheme sources. |
