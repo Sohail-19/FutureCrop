@@ -1,8 +1,22 @@
-# FutureCrop target architecture
+# FutureCrop architecture
 
-This is the planned architecture. Phase 1.3 creates documentation only. The [feature specification](FEATURE_SPEC.md) defines approved behavior, the [decision log](DECISIONS.md) records rationale and conditions, and the [roadmap](ROADMAP.md) sequences implementation.
+The [feature specification](FEATURE_SPEC.md) defines approved behavior, the [decision log](DECISIONS.md) records rationale and conditions, and the [roadmap](ROADMAP.md) sequences implementation.
 
-## System and domain boundaries
+## Implemented backend foundation
+
+Phase 2.4 runs one FastAPI application in one Uvicorn process. The system routes are unversioned. Module metadata routes share the `/api/v1` prefix.
+
+| Location | Responsibility |
+|---|---|
+| [backend/app/main.py](../backend/app/main.py) | Creates the FastAPI application and mounts the system and versioned routers. FastAPI exposes `/docs`, `/redoc`, and `/openapi.json`. |
+| [backend/app/modules/system/](../backend/app/modules/system) | Serves `GET /`, `GET /health/live`, and `GET /health/ready` with the original typed responses. Readiness covers the backend foundation. |
+| [backend/app/api/router.py](../backend/app/api/router.py) | Owns `/api/v1`, serves `GET /api/v1/modules`, and mounts the crop, weather, market, schemes, and assistant routers. |
+| [backend/app/modules/](../backend/app/modules) | Contains the five domain packages. Each router serves `GET /api/v1/{module}/status` for its domain. Shared schemas, one metadata registry, and a common status handler keep discovery and status consistent. |
+| [backend/app/core/](../backend/app/core) | Package boundary for shared infrastructure assigned to later phases. |
+
+The registry supplies module identifiers, display names, implementation status, and planned feature counts. Discovery derives its total from those entries. Status is `planned` for all five product modules and describes implementation progress independently of liveness or readiness. Future cross-module business logic will be exposed through direct, in-process service functions.
+
+## Target system and domain boundaries
 
 One React and TypeScript frontend talks to one modular FastAPI backend over typed JSON contracts. The backend is a modular monolith with five independently organized domains: Crop Intelligence, AgriWeather Intelligence, Market Intelligence, AI Farming Assistant, and Government Schemes Advisor. Each domain owns its request/response models, application services, and rules. Shared infrastructure handles configuration, token verification, request validation conventions, timeouts, caching, errors, and provider clients. Domain modules communicate through explicit service interfaces inside the process.
 
@@ -129,7 +143,7 @@ Resolve and lock package versions during foundation implementation. The named pr
 
 ## Proposed repository structure
 
-This layout describes the target and does not create application directories during Phase 1.3.
+This layout describes the intended end state. The implemented backend files are listed in the foundation section above.
 
 ```text
 FutureCrop/
@@ -154,8 +168,10 @@ FutureCrop/
   backend/
     app/
       main.py
+      api/
       core/
       modules/
+        system/
         crop/
         weather/
         market/

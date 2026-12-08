@@ -14,7 +14,7 @@ FutureCrop is an AI-powered agricultural decision support platform for farmers. 
 
 ## Current development state
 
-The legacy audit, credential containment, and technical Git setup are complete. The standalone React frontend runs a design-system preview with shared UI examples and the five planned modules. The standalone FastAPI foundation exposes application information, process health, and API documentation. Domain modules, frontend-to-API integration, and independent deployment are pending. The workspace retains disconnected legacy pages and services as migration references, and publication holds still apply. See the [progress tracker](docs/PROGRESS.md) for verification and open release requirements.
+The legacy audit, credential containment, and technical Git setup are complete. The standalone React frontend runs a design-system preview with shared UI examples and the five planned modules. The standalone FastAPI foundation exposes application information, process health, API documentation, and versioned discovery and status for the five planned modules. Product functionality, frontend-to-API integration, and independent deployment are pending. The workspace retains disconnected legacy pages and services as migration references, and publication holds still apply. See the [progress tracker](docs/PROGRESS.md) for verification and open release requirements.
 
 ## Run the frontend
 
@@ -59,8 +59,16 @@ From another terminal, open [Swagger UI](http://127.0.0.1:8000/docs), [ReDoc](ht
 | `GET /` | `{"name":"FutureCrop API","status":"running"}` |
 | `GET /health/live` | `{"status":"alive"}` |
 | `GET /health/ready` | `{"status":"ready"}` |
+| `GET /api/v1/modules` | All five planned modules and the total of 64 planned features |
+| `GET /api/v1/crop/status` | Crop Intelligence metadata |
+| `GET /api/v1/weather/status` | AgriWeather Intelligence metadata |
+| `GET /api/v1/market/status` | Market Intelligence metadata |
+| `GET /api/v1/schemes/status` | Government Schemes Advisor metadata |
+| `GET /api/v1/assistant/status` | AI Farming Assistant metadata |
 
 Liveness checks that the process responds. Readiness covers initialization of the current backend foundation. When a feature adds a required runtime dependency, extend readiness to check initialization of that dependency and return HTTP 503 while the service cannot accept requests. The current backend runs independently of credentials, legacy services, and data stores.
+
+The versioned routes report implementation status. For example, `GET /api/v1/weather/status` returns `{"id":"weather","name":"AgriWeather Intelligence","status":"planned","planned_features":23}`. The status endpoints provide development metadata while agricultural functionality is pending.
 
 Run the in-process tests from `backend/`.
 

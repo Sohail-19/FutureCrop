@@ -1,24 +1,13 @@
 from fastapi import FastAPI
 
-from .schemas import ApplicationInfo, LivenessResponse, ReadinessResponse
+from .api.router import router as api_router
+from .modules.system.router import router as system_router
 
 app = FastAPI(
     title="FutureCrop API",
-    description="Backend foundation for FutureCrop with application information and health endpoints.",
+    description="Backend foundation for FutureCrop with application information, health, and module discovery.",
     version="0.1.0",
 )
 
-
-@app.get("/", response_model=ApplicationInfo)
-async def get_application_info() -> ApplicationInfo:
-    return ApplicationInfo(name=app.title, status="running")
-
-
-@app.get("/health/live", response_model=LivenessResponse)
-async def get_liveness() -> LivenessResponse:
-    return LivenessResponse(status="alive")
-
-
-@app.get("/health/ready", response_model=ReadinessResponse)
-async def get_readiness() -> ReadinessResponse:
-    return ReadinessResponse(status="ready")
+app.include_router(system_router)
+app.include_router(api_router)
