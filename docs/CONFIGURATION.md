@@ -1,6 +1,6 @@
 # FutureCrop environment configuration
 
-The frontend and backend start independently. The current frontend validates configuration and renders the design-system preview. API integration and authentication remain planned.
+The frontend and backend start independently. The current frontend validates configuration and renders the application shell and module placeholders. API integration and authentication remain planned.
 
 ## Backend settings
 

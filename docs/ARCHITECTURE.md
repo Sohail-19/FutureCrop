@@ -18,13 +18,21 @@ The backend foundation runs one FastAPI application in one Uvicorn process. The 
 
 The registry supplies module identifiers, display names, implementation status, and planned feature counts. Discovery derives its total from those entries. Status is `planned` for all five product modules and describes implementation progress independently of liveness or readiness. Future cross-module business logic will be exposed through direct, in-process service functions.
 
-The backend applies an explicit CORS policy for GET requests and their preflights, with credentials disabled. The frontend reads the public `VITE_API_BASE_URL` through one typed configuration module. Vite and the browser share its validation rules, and production builds require an explicit HTTPS URL. The showcase remains independent of the API. See [environment configuration](CONFIGURATION.md).
+The backend applies an explicit CORS policy for GET requests and their preflights, with credentials disabled. The frontend reads the public `VITE_API_BASE_URL` through one typed configuration module. Vite and the browser share its validation rules, and production builds require an explicit HTTPS URL. The frontend pages remain independent of the API. See [environment configuration](CONFIGURATION.md).
 
 ## Implemented communication layer
 
 HTTP requests pass through correlation, CORS, and the unexpected-error boundary before reaching FastAPI's exception handlers and routes. The ordering gives CORS access to standardized error responses, including unexpected 500s, and assigns an ID even to CORS preflights handled within the application. Unexpected failures log the server-controlled request ID without exception details. Startup faults and responses already sent to the client have separate handling limits. See [API contracts](API_CONTRACTS.md).
 
-The [frontend API layer](../frontend/src/api) uses native Fetch, a per-request deadline, caller cancellation, and runtime guards for the nine existing JSON routes. It preserves the configured backend base path, refuses redirects, and uses safe errors for invalid HTTP responses and transport failures. The API functions are ready for future callers. The showcase does not import them.
+The [frontend API layer](../frontend/src/api) uses native Fetch, a per-request deadline, caller cancellation, and runtime guards for the nine existing JSON routes. It preserves the configured backend base path, refuses redirects, and uses safe errors for invalid HTTP responses and transport failures. Phase 2.8 will connect the frontend to registry metadata through this client. The current shell and pages make no backend requests.
+
+## Implemented frontend routing and layout
+
+[App.tsx](../frontend/src/App.tsx) uses React Router in Declarative Mode with `BrowserRouter`, `Routes`, and nested routes. A persistent [application layout](../frontend/src/components/layout/AppLayout.tsx) provides a sidebar, responsive header, modal mobile drawer, and main content region. The `Outlet` switches pages while keeping the shell mounted. Path changes set the document title, return the viewport to the top, and move focus to the main landmark.
+
+[Navigation metadata](../frontend/src/navigation/modules.ts) defines Dashboard and the five product paths. Sidebar and mobile links, Dashboard cards, and module headings use the same names and route data. Module IDs align with the backend contract. Feature counts remain owned by the backend registry. The [pages directory](../frontend/src/pages) contains the Dashboard, a shared module placeholder, and the frontend catch-all.
+
+Vite enables `/dev/design-system` only when starting its development server. Production builds omit the route and the showcase code. Hosted deployment still needs a history fallback for nested frontend routes and separate verification of the HTTP status served for unknown URLs. See the [selected React Router routing documentation](https://reactrouter.com/7.18.7/start/declarative/routing).
 
 ## Target system and domain boundaries
 
@@ -161,7 +169,10 @@ FutureCrop/
     src/
       api/
       components/
-      layouts/
+        layout/
+        ui/
+      navigation/
+      pages/
       features/
         auth/
         dashboard/

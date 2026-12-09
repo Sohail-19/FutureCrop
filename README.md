@@ -14,7 +14,7 @@ FutureCrop is an AI-powered agricultural decision support platform for farmers. 
 
 ## Current development state
 
-The legacy audit, credential containment, and technical Git setup are complete. The standalone React frontend runs a design-system preview with shared UI examples and the five planned modules. The standalone FastAPI foundation exposes application information, process health, API documentation, and versioned discovery and status for the five planned modules. Product functionality, frontend-to-API integration, and independent deployment are pending. The workspace retains disconnected legacy pages and services as migration references, and publication holds still apply. See the [progress tracker](docs/PROGRESS.md) for verification and open release requirements.
+The legacy audit, credential containment, and technical Git setup are complete. The standalone React frontend has an application shell, a Dashboard, and placeholder pages for all five planned modules. The standalone FastAPI foundation exposes application information, process health, API documentation, and versioned module metadata. Product functionality, frontend-to-API integration, and independent deployment are pending. The workspace retains disconnected legacy pages and services as migration references, and publication holds still apply. See the [progress tracker](docs/PROGRESS.md) for verification and open release requirements.
 
 ## Run the frontend
 
@@ -28,7 +28,18 @@ npm ci
 npm run dev
 ```
 
-Open the local URL Vite prints. The development preview runs independently of the backend and external services. With no local override, the API base setting defaults to `http://127.0.0.1:8000`.
+Open the local URL Vite prints. The frontend runs independently of the backend and external services. With no local override, the API base setting defaults to `http://127.0.0.1:8000`. The current pages do not make API requests.
+
+| Path | Page |
+|---|---|
+| `/` | Dashboard |
+| `/crop` | Crop Intelligence placeholder |
+| `/weather` | AgriWeather Intelligence placeholder |
+| `/market` | Market Intelligence placeholder |
+| `/schemes` | Government Schemes Advisor placeholder |
+| `/assistant` | AI Farming Assistant placeholder |
+| `/dev/design-system` | Design-system showcase on the Vite development server only |
+| Other paths | Client-side Page not found |
 
 From `frontend/`, run the checks and build:
 
@@ -39,7 +50,9 @@ node --test tests/api.test.mjs
 VITE_API_BASE_URL=https://api.example.com npm run build
 ```
 
-The production build requires an explicit HTTPS API base URL and writes to `frontend/dist/`. The example URL is for build verification. Use the approved public API URL when building for a deployment.
+The production build requires an explicit HTTPS API base URL and writes to `frontend/dist/`. The example URL is for build verification. Use the approved public API URL when building for a deployment. Run `npm run preview` from `frontend/` to check the production build locally, including direct links and refreshes at nested routes.
+
+Future static hosting must serve `index.html` for client-side routes while serving existing assets normally. A client-side Page not found can appear on an HTTP 200 response when the host serves the SPA fallback. Hosted fallback and response status still need verification.
 
 ## Run the backend
 
@@ -71,7 +84,7 @@ Liveness checks that the process responds. Readiness covers initialization of th
 
 The versioned routes report implementation status. For example, `GET /api/v1/weather/status` returns `{"id":"weather","name":"AgriWeather Intelligence","status":"planned","planned_features":23}`. The status endpoints provide development metadata while agricultural functionality is pending.
 
-Application errors use a standardized JSON envelope. Responses within the application boundary carry a server-generated `X-Request-ID`. The frontend client is available for future integration while the design-system showcase runs independently. See the [API contracts](docs/API_CONTRACTS.md).
+Application errors use a standardized JSON envelope. Responses within the application boundary carry a server-generated `X-Request-ID`. The frontend pages run independently, and the typed client is available for future integration. See the [API contracts](docs/API_CONTRACTS.md).
 
 Run the in-process tests from `backend/`.
 
@@ -83,7 +96,7 @@ Starlette still supports the requested HTTPX dependency in `TestClient` and emit
 
 ## Target stack
 
-The frontend foundation uses React, TypeScript, Vite, Tailwind CSS, and ESLint, with versions locked in [package-lock.json](frontend/package-lock.json). The backend foundation uses Python 3.11, FastAPI, Uvicorn, Pydantic, and Pydantic Settings, with pytest and HTTPX for development and testing. Its environment is locked in [uv.lock](backend/uv.lock). React Router, Recharts, i18next, and Vitest are planned. The target uses Firebase Authentication and Firestore for private documents, a versioned SQLite or equivalent market read model, Open-Meteo for forecasts, and server-side Gemini with curated retrieval. Vercel and Render are proposed hosts.
+The frontend foundation uses React, TypeScript, Vite, Tailwind CSS, React Router, and ESLint, with versions locked in [package-lock.json](frontend/package-lock.json). The backend foundation uses Python 3.11, FastAPI, Uvicorn, Pydantic, and Pydantic Settings, with pytest and HTTPX for development and testing. Its environment is locked in [uv.lock](backend/uv.lock). Recharts, i18next, and Vitest are planned. The target uses Firebase Authentication and Firestore for private documents, a versioned SQLite or equivalent market read model, Open-Meteo for forecasts, and server-side Gemini with curated retrieval. Vercel and Render are proposed hosts.
 
 ## Security and configuration
 

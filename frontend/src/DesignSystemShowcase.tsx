@@ -10,14 +10,7 @@ import { PageHeader } from './components/ui/PageHeader'
 import { Select } from './components/ui/Select'
 import { Skeleton } from './components/ui/Skeleton'
 import { Spinner } from './components/ui/Spinner'
-
-const plannedModules = [
-  'Crop Intelligence',
-  'AgriWeather Intelligence',
-  'Market Intelligence',
-  'AI Farming Assistant',
-  'Government Schemes Advisor',
-]
+import { moduleNavigation } from './navigation/modules'
 
 const buttonVariants = [
   { variant: 'primary', label: 'Primary' },
@@ -100,7 +93,7 @@ export function DesignSystemShowcase() {
         <section aria-labelledby="planned-modules" className="min-w-0">
           <Card header={<h2 className={headingClass} id="planned-modules">Planned modules</h2>}>
             <ul className="grid list-disc gap-1.5 text-sm ps-5 marker:text-primary">
-              {plannedModules.map((module) => <li key={module}>{module}</li>)}
+              {moduleNavigation.map(({ id, name }) => <li key={id}>{name}</li>)}
             </ul>
           </Card>
         </section>

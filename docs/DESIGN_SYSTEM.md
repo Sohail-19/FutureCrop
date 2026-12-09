@@ -1,6 +1,6 @@
 # FutureCrop design system
 
-The frontend uses Tailwind CSS v4 and the official Vite plugin. The CSS-first theme lives in [frontend/src/index.css](../frontend/src/index.css). Shared UI lives in [frontend/src/components/ui](../frontend/src/components/ui). The [development preview](../frontend/src/DesignSystemShowcase.tsx) assembles examples with local state and can be replaced when module layouts are implemented.
+The frontend uses Tailwind CSS v4 and the official Vite plugin. The CSS-first theme lives in [frontend/src/index.css](../frontend/src/index.css). Shared UI lives in [frontend/src/components/ui](../frontend/src/components/ui). The [design-system showcase](../frontend/src/DesignSystemShowcase.tsx) assembles examples with local state and is available at `/dev/design-system` only on the Vite development server.
 
 ## Design principles
 
@@ -99,3 +99,10 @@ The field components generate unique IDs by default. Supply an explicit ID when 
 - Stack sections on the narrowest screens and add columns only when content fits. Check 320, 393, 768, 1024, and 1440px widths. Recheck equivalent layouts with Hindi text, zoom, and device input.
 - Prefer text explanations for states and decisions. Provide readable data alternatives for future charts and include source, unit, and freshness labels for product data.
 - Start future modules with the shared components and semantic tokens. Add an API variant or token when a repeated case calls for it. Review new UI with keyboard navigation, reduction of motion, and assistive technology where available.
+
+## Application layout and navigation
+
+- Keep the shell mounted across routes. Use the primary navigation landmark and the shared main content container. Retain the skip link as the first keyboard stop. Update the page title and reset scroll and focus to the named main region when the path changes.
+- Use the scrollable forest-green sidebar at widths of 64rem and above. Its active item uses the pale-green surface, forest-green text, and `aria-current="page"`. Light focus outlines distinguish keyboard focus on dark surfaces.
+- At narrower widths, use the header menu button and native modal dialog. The opener exposes its expanded state. Opening focuses the close button, and Tab and Shift+Tab wrap within the drawer. The modal makes underlying controls inert and locks page scrolling. Close, Escape, backdrop dismissal, and selection of the current route return focus to the opener. Changing routes focuses the next page. Resizing to desktop dismisses the drawer, restores scroll, and moves focus to main content. Transitions respect reduced motion.
+- Give dashboard modules one link per card. Use a shared `PageHeader` and a textual planned status on placeholder routes. Keep SVG icons decorative when their controls or links already have text labels. Follow the [navigation metadata](../frontend/src/navigation/modules.ts) for labels, routes, and icons.

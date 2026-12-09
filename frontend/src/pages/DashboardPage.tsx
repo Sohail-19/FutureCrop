@@ -1,0 +1,56 @@
+import { Link } from 'react-router'
+import { Icon } from '../components/Icon'
+import { Badge } from '../components/ui/Badge'
+import { moduleNavigation } from '../navigation/modules'
+
+export function DashboardPage() {
+  return (
+    <>
+      <section aria-labelledby="welcome-title" className="relative isolate overflow-hidden rounded-panel bg-primary text-on-primary">
+        <div className="relative z-10 px-5 pt-6 pb-1 sm:w-3/5 sm:px-8 sm:py-9 xl:px-10 xl:py-10">
+          <Badge variant="warning">Development preview</Badge>
+          <h1 id="welcome-title" className="mt-4 text-4xl leading-tight font-bold tracking-tight xl:text-5xl">
+            Welcome to FutureCrop
+          </h1>
+          <p className="mt-3 max-w-[36ch] text-base leading-relaxed text-on-primary/95 sm:text-lead">
+            An AI-powered decision support platform for farmers. Explore the tools planned for your next farm decision.
+          </p>
+        </div>
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 448 244" preserveAspectRatio="xMaxYMax meet"
+          className="pointer-events-none ms-auto block h-21 w-52 sm:absolute sm:inset-e-0 sm:bottom-0 sm:h-full sm:w-[47%]">
+          <circle cx="338" cy="75" r="36" className="fill-accent" />
+          <path d="M46 197c50-2 105-24 171-54 83-38 151-48 231-28v129H46Z" fill="#216341" />
+          <path d="M109 244c83-45 172-68 244-62 41 3 72 14 95 28v34Z" fill="#31714a" />
+          <path d="M192 244c70-39 148-61 256-68v68Z" fill="#458858" />
+          <path d="M234 244c61-31 127-47 214-53m-165 53c54-21 108-34 165-39m-113 39c39-11 77-19 113-23" fill="none" stroke="#8fb981" strokeWidth="1.8" opacity=".82" />
+          <path d="M46 197c89-5 146-45 229-73 59-20 117-23 173-9" fill="none" stroke="#8fb981" strokeWidth="1.4" opacity=".65" />
+          <path d="M278 142c37-15 81-22 129-20m-99 28c33-11 69-15 106-12" fill="none" stroke="#8fb981" strokeWidth="1.4" opacity=".65" />
+        </svg>
+      </section>
+
+      <section aria-labelledby="module-list-title" className="mt-7 sm:mt-8">
+        <h2 id="module-list-title" className="mb-4 text-2xl font-bold tracking-tight">Planned modules</h2>
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {moduleNavigation.map(({ id, path, name, description, icon }) => (
+            <li key={id} className="min-w-0">
+              <Link to={path} aria-labelledby={`${id}-title`} aria-describedby={`${id}-status ${id}-description`}
+                className="group flex h-full flex-col rounded-panel border border-line bg-surface p-4 shadow-panel hover:border-control motion-safe:transition-colors sm:p-5">
+                <div className="mb-3 flex items-start justify-between gap-2">
+                  <span className="flex size-11 items-center justify-center rounded-control bg-secondary-soft text-primary">
+                    <Icon name={icon} className="size-6" />
+                  </span>
+                  <Badge id={`${id}-status`}>Planned</Badge>
+                </div>
+                <h3 id={`${id}-title`} className="text-lg leading-snug font-bold tracking-tight">{name}</h3>
+                <p id={`${id}-description`} className="mt-1.5 mb-4 text-sm leading-relaxed text-muted">{description}</p>
+                <span className="mt-auto flex items-center gap-2 text-sm font-semibold text-primary group-hover:underline">
+                  View module <Icon name="forward" className="size-4" />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  )
+}

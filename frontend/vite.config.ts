@@ -14,6 +14,7 @@ export default defineConfig(({ command, mode, isPreview }) => {
 
   return {
     envDir,
+    define: { __FUTURECROP_DEV_SERVER__: command === 'serve' && !isPreview && process.env.NODE_ENV !== 'production' },
     plugins: [react(), tailwindcss()],
   }
 })

@@ -1,6 +1,6 @@
 # FutureCrop API contracts
 
-The modular FastAPI backend serves system and module metadata independently of the React design-system showcase. The shared frontend client is available for future integration. The showcase makes no API calls.
+The modular FastAPI backend serves system and module metadata independently of the React application shell and placeholders. The shared frontend client is available for planned integration. The current frontend pages make no API calls.
 
 ## Current routes
 

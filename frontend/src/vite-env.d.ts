@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 
+declare const __FUTURECROP_DEV_SERVER__: boolean
+
 interface ViteTypeOptions {
   strictImportMetaEnv: unknown
 }
