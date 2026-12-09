@@ -1,6 +1,6 @@
 # FutureCrop API contracts
 
-The modular FastAPI backend serves system and module metadata independently of the React application shell and placeholders. The shared frontend client is available for planned integration. The current frontend pages make no API calls.
+The React application shell and placeholder pages use the modular FastAPI backend for readiness and module metadata. The development-only design-system showcase makes no API requests.
 
 ## Current routes
 
@@ -98,6 +98,18 @@ const weatherRequest = getModuleStatus('weather', { signal: controller.signal, t
 // Call controller.abort() if the requesting view goes away before weatherRequest settles.
 // Await weatherRequest and handle ApiError in the requesting view.
 ```
+
+## Connected frontend routes
+
+| Frontend surface | Request | Visible result |
+|---|---|---|
+| Application header | `GET /health/ready` | Checking, foundation ready, backend not ready, or unable to connect |
+| Dashboard at `/` | `GET /api/v1/modules` | Registry module count, total planned features, and each module's registry status and count |
+| `/crop`, `/weather`, `/market`, `/schemes`, `/assistant` | `GET /api/v1/{module}/status` | The selected module's status and planned feature count |
+
+A valid `{"status":"ready"}` describes the foundation at the time of that check. The header uses **Backend not ready** for a 503 with a recognized API error envelope. The client verifies the code and request ID and checks that the ID agrees with the header when present. A generic 503 page, invalid success response, timeout, or failed connection leaves readiness unverified. The current backend checks only its own foundation. Its normal readiness response is HTTP 200. The frontend uses neither application info nor liveness for startup.
+
+Each surface has its own loading and failure state. On failure, the Dashboard retains module links from local navigation metadata, and module pages retain their planned-capability descriptions. Counts and backend status appear only after validation. Retry restarts only the failed request. The client aborts obsolete requests and silently discards cancellation. Safe support references come from the validated API error envelope or exposed response header. User-facing messages never display response bodies.
 
 ## Reproduce the checks
 

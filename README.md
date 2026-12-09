@@ -14,7 +14,7 @@ FutureCrop is an AI-powered agricultural decision support platform for farmers. 
 
 ## Current development state
 
-The legacy audit, credential containment, and technical Git setup are complete. The standalone React frontend has an application shell, a Dashboard, and placeholder pages for all five planned modules. The standalone FastAPI foundation exposes application information, process health, API documentation, and versioned module metadata. Product functionality, frontend-to-API integration, and independent deployment are pending. The workspace retains disconnected legacy pages and services as migration references, and publication holds still apply. See the [progress tracker](docs/PROGRESS.md) for verification and open release requirements.
+The legacy audit, credential containment, and technical Git setup are complete. The React shell checks FastAPI readiness, the Dashboard reads the module registry, and each placeholder page reads its module status. The backend also exposes application information, liveness, and API documentation. The five agricultural modules remain planned, and independent deployment is pending. The workspace retains disconnected legacy pages and services as migration references, and publication holds still apply. See the [progress tracker](docs/PROGRESS.md) for verification and open release requirements.
 
 ## Run the frontend
 
@@ -25,10 +25,10 @@ From the repository root, install the locked dependencies and start Vite:
 ```sh
 cd frontend
 npm ci
-npm run dev
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-Open the local URL Vite prints. The frontend runs independently of the backend and external services. With no local override, the API base setting defaults to `http://127.0.0.1:8000`. The current pages do not make API requests.
+Open `http://127.0.0.1:5173` and use the backend command below in a second terminal for live metadata. With no local override, the API base setting defaults to `http://127.0.0.1:8000`. If the backend is unavailable, the shell and module links remain usable. The header and the page offer separate retry controls, and live counts are hidden until validated responses arrive. The development-only showcase runs without API requests.
 
 | Path | Page |
 |---|---|
@@ -50,7 +50,7 @@ node --test tests/api.test.mjs
 VITE_API_BASE_URL=https://api.example.com npm run build
 ```
 
-The production build requires an explicit HTTPS API base URL and writes to `frontend/dist/`. The example URL is for build verification. Use the approved public API URL when building for a deployment. Run `npm run preview` from `frontend/` to check the production build locally, including direct links and refreshes at nested routes.
+The production build requires an explicit HTTPS API base URL and writes to `frontend/dist/`. The example URL is for build verification. Use the approved public API URL when building for deployment or testing live connectivity with `npm run preview`. Use the two local development servers to check connectivity without a hosted backend.
 
 Future static hosting must serve `index.html` for client-side routes while serving existing assets normally. A client-side Page not found can appear on an HTTP 200 response when the host serves the SPA fallback. Hosted fallback and response status still need verification.
 
@@ -84,7 +84,7 @@ Liveness checks that the process responds. Readiness covers initialization of th
 
 The versioned routes report implementation status. For example, `GET /api/v1/weather/status` returns `{"id":"weather","name":"AgriWeather Intelligence","status":"planned","planned_features":23}`. The status endpoints provide development metadata while agricultural functionality is pending.
 
-Application errors use a standardized JSON envelope. Responses within the application boundary carry a server-generated `X-Request-ID`. The frontend pages run independently, and the typed client is available for future integration. See the [API contracts](docs/API_CONTRACTS.md).
+The frontend uses `/health/ready`, `/api/v1/modules`, and the selected module's status endpoint. The header shows the last readiness check for the backend foundation. A ready result leaves each metadata request independent. Failed requests use safe messages and show a support reference when the API supplies a valid `X-Request-ID`. See the [API contracts](docs/API_CONTRACTS.md).
 
 Run the in-process tests from `backend/`.
 

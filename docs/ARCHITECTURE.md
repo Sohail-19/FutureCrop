@@ -18,13 +18,17 @@ The backend foundation runs one FastAPI application in one Uvicorn process. The 
 
 The registry supplies module identifiers, display names, implementation status, and planned feature counts. Discovery derives its total from those entries. Status is `planned` for all five product modules and describes implementation progress independently of liveness or readiness. Future cross-module business logic will be exposed through direct, in-process service functions.
 
-The backend applies an explicit CORS policy for GET requests and their preflights, with credentials disabled. The frontend reads the public `VITE_API_BASE_URL` through one typed configuration module. Vite and the browser share its validation rules, and production builds require an explicit HTTPS URL. The frontend pages remain independent of the API. See [environment configuration](CONFIGURATION.md).
+The backend applies an explicit CORS policy for GET requests and their preflights, with credentials disabled. The frontend reads the public `VITE_API_BASE_URL` through one typed configuration module. Vite and the browser share its validation rules, and production builds require an explicit HTTPS URL. Navigation remains usable when the API is unavailable. See [environment configuration](CONFIGURATION.md).
 
 ## Implemented communication layer
 
 HTTP requests pass through correlation, CORS, and the unexpected-error boundary before reaching FastAPI's exception handlers and routes. The ordering gives CORS access to standardized error responses, including unexpected 500s, and assigns an ID even to CORS preflights handled within the application. Unexpected failures log the server-controlled request ID without exception details. Startup faults and responses already sent to the client have separate handling limits. See [API contracts](API_CONTRACTS.md).
 
-The [frontend API layer](../frontend/src/api) uses native Fetch, a per-request deadline, caller cancellation, and runtime guards for the nine existing JSON routes. It preserves the configured backend base path, refuses redirects, and uses safe errors for invalid HTTP responses and transport failures. Phase 2.8 will connect the frontend to registry metadata through this client. The current shell and pages make no backend requests.
+The [frontend API layer](../frontend/src/api) uses native Fetch, a 15-second request deadline, caller cancellation, and runtime guards for the nine existing JSON routes. It preserves the configured backend base path, refuses redirects, and uses safe errors for invalid HTTP responses and transport failures.
+
+The persistent header owns one point-in-time readiness check for the backend foundation. The Dashboard separately fetches discovery and joins registry counts and statuses to the navigation metadata by module ID. A module route fetches only its own status and validates that the response ID matches. The development showcase sits outside the shell and makes no backend requests.
+
+The [request hook](../frontend/src/hooks/useApiRequest.ts) scopes results to the current request and attempt. It aborts on unmount, route changes that replace the request, and effect cleanup. Each error exposes manual retry for that request. Loading and failure preserve local navigation and hide live counts until a validated result arrives. Successful readiness and discovery are independent observations. There is no polling or automatic retry. See [API contracts](API_CONTRACTS.md).
 
 ## Implemented frontend routing and layout
 

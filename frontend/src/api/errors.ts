@@ -30,6 +30,7 @@ type ClientCode = (typeof clientErrors)[ClientErrorKind][0]
 type ApiErrorKind = 'http' | 'validation' | ClientErrorKind
 
 export type ResponseMetadata = { status?: number; requestId?: string }
+type ErrorMetadata = ResponseMetadata & { hasErrorEnvelope?: boolean }
 
 const validationSources = ['body', 'path', 'query', 'header', 'cookie', 'request'] as const
 type ValidationIssue = {
@@ -41,12 +42,13 @@ export class ApiError extends Error {
   readonly status?: number
   readonly requestId?: string
   readonly fieldErrors?: readonly ValidationIssue[]
+  readonly hasErrorEnvelope: boolean
 
   constructor(
     readonly kind: ApiErrorKind,
     readonly code: HttpCode | ClientCode,
     message: string,
-    { status, requestId }: ResponseMetadata = {},
+    { status, requestId, hasErrorEnvelope = false }: ErrorMetadata = {},
     fieldErrors?: readonly ValidationIssue[],
   ) {
     super(message)
@@ -54,6 +56,7 @@ export class ApiError extends Error {
     this.status = status
     this.requestId = requestId
     this.fieldErrors = fieldErrors
+    this.hasErrorEnvelope = hasErrorEnvelope
   }
 }
 
@@ -84,9 +87,10 @@ export function responseError(status: number, requestId?: string, value?: unknow
     ['HTTP_ERROR', 'The request could not be completed.']
   const error = isRecord(value) && isRecord(value.error) ? value.error : undefined
   const bodyId = error?.code === code && typeof error.message === 'string' ? readRequestId(error.request_id) : undefined
-  const fieldErrors = status === 422 && bodyId && (!requestId || requestId === bodyId)
+  const hasErrorEnvelope = bodyId !== undefined && (!requestId || requestId === bodyId)
+  const fieldErrors = status === 422 && hasErrorEnvelope
     ? readValidationIssues(error?.field_errors)
     : undefined
   return new ApiError(status === 422 ? 'validation' : 'http', code, message,
-    { status, requestId: requestId ?? bodyId }, fieldErrors)
+    { status, requestId: requestId ?? bodyId, hasErrorEnvelope }, fieldErrors)
 }

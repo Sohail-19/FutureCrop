@@ -160,6 +160,22 @@ test('HTML, empty and malformed errors preserve HTTP status with safe fallbacks'
   await assert.rejects(getLiveness(), expectedError('http', 'HTTP_ERROR', { status: 418 }))
 })
 
+test('readiness distinguishes a confirmed API 503 from a generic 503 response', async (t) => {
+  const responses = [
+    json(errorEnvelope('SERVICE_UNAVAILABLE'), { status: 503, headers: { 'X-Request-ID': requestId } }),
+    new Response(`<html>${sentinel}</html>`, { status: 503 }),
+    json(errorEnvelope('SERVICE_UNAVAILABLE'), { status: 503, headers: { 'X-Request-ID': anotherId } }),
+  ]
+  t.mock.method(globalThis, 'fetch', async () => responses.shift())
+
+  for (const [hasErrorEnvelope, id] of [[true, requestId], [false, undefined], [false, anotherId]]) {
+    await assert.rejects(getReadiness(), (error) => {
+      assert.equal(error.hasErrorEnvelope, hasErrorEnvelope)
+      return expectedError('http', 'SERVICE_UNAVAILABLE', { status: 503, requestId: id })(error)
+    })
+  }
+})
+
 test('malformed, unexpected, non-JSON and empty success responses are invalid', async (t) => {
   const responses = [
     new Response('{broken', { headers: { 'Content-Type': 'application/json', 'X-Request-ID': requestId } }),

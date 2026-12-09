@@ -1,6 +1,6 @@
 # FutureCrop environment configuration
 
-The frontend and backend start independently. The current frontend validates configuration and renders the application shell and module placeholders. API integration and authentication remain planned.
+The frontend and backend start independently. The frontend validates its public API base URL, uses the backend for readiness and module metadata, and keeps navigation available if the backend is offline. Authentication remains planned.
 
 ## Backend settings
 
@@ -42,10 +42,10 @@ In a separate terminal, start the frontend from the repository root.
 ```sh
 cd frontend
 npm ci
-npm run dev
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-Both services can start without a dotenv file. For local overrides, use [backend/.env.example](../backend/.env.example) as the starting point for `backend/.env`. Use [frontend/.env.example](../frontend/.env.example) as the starting point for `frontend/.env.development.local`, which keeps local HTTP settings out of production builds. If Vite selects a port other than 5173, add the exact resulting origin to the development backend allowlist when verifying CORS.
+Both services can start without a dotenv file. The frontend defaults to `http://127.0.0.1:8000` and both localhost frontend origins on port 5173 are allowed. For local overrides, use [backend/.env.example](../backend/.env.example) as the starting point for `backend/.env`. Use [frontend/.env.example](../frontend/.env.example) as the starting point for `frontend/.env.development.local`, which keeps local HTTP settings out of production builds. If you use a different Vite port, set `FUTURECROP_CORS_ORIGINS` to a JSON array including the exact frontend origin you open. For example, `["http://127.0.0.1:5174"]` permits only that frontend origin. Restart the backend after changing its settings.
 
 Run `uv run pytest -q` from `backend/` for configuration and CORS tests. The test suite isolates inherited FutureCrop settings and uses temporary dotenv files or injected settings. For a separate local test process, select `FUTURECROP_ENVIRONMENT=test` and set `FUTURECROP_CORS_ORIGINS=[]` if it needs no cross-origin browser access.
 
@@ -83,5 +83,6 @@ Every variable prefixed with `VITE_` is public and can appear in the browser bun
 ## Troubleshooting
 
 - If the backend exits at startup, check the setting named in the error, its supported value, and the JSON array syntax for CORS. An inherited process variable overrides the dotenv file.
-- If a browser CORS check fails, compare its full origin, including scheme and non-default port, with the backend allowlist. The allowlist expects origins without a final slash.
+- If the header shows that it cannot connect, confirm the backend is listening at the configured URL and that `curl -i http://127.0.0.1:8000/health/ready` returns the expected local response. Compare the browser's full origin, including scheme and port, with the backend allowlist if curl works but the browser cannot read the API response. The allowlist expects origins without a final slash.
+- After restarting the backend, use **Retry connection** and the page's retry control to refresh their independent requests. The header reflects the most recent readiness check, and a page can show a metadata failure even after readiness succeeds.
 - If the frontend stops on configuration, supply a valid absolute base URL for the selected mode. For a build, confirm that an HTTPS value is explicitly available to Vite and contains no `/api/v1` suffix.

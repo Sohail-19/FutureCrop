@@ -1,9 +1,17 @@
 import { Link } from 'react-router'
+import { getModules } from '../api/modules'
 import { Icon } from '../components/Icon'
+import { ApiErrorState } from '../components/shared/ApiErrorState'
 import { Badge } from '../components/ui/Badge'
+import { Skeleton } from '../components/ui/Skeleton'
+import { useApiRequest } from '../hooks/useApiRequest'
 import { moduleNavigation } from '../navigation/modules'
 
 export function DashboardPage() {
+  const { state, retry } = useApiRequest(getModules)
+  const discovery = state.status === 'success' ? state.data : undefined
+  const modulesById = new Map(discovery?.modules.map((module) => [module.id, module]))
+
   return (
     <>
       <section aria-labelledby="welcome-title" className="relative isolate overflow-hidden rounded-panel bg-primary text-on-primary">
@@ -29,26 +37,67 @@ export function DashboardPage() {
       </section>
 
       <section aria-labelledby="module-list-title" className="mt-7 sm:mt-8">
-        <h2 id="module-list-title" className="mb-4 text-2xl font-bold tracking-tight">Planned modules</h2>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+          <h2 id="module-list-title" className="text-2xl font-bold tracking-tight">Planned modules</h2>
+          {state.status !== 'error' && (
+            <dl aria-label="Module registry summary" aria-busy={state.status === 'loading'}
+              className="grid w-full grid-cols-2 divide-x divide-line rounded-control border border-line bg-surface sm:w-auto">
+              <div className="min-w-0 px-3 py-2 sm:px-4">
+                <dt className="text-xs font-semibold text-muted">Registered modules</dt>
+                <dd className="mt-0.5 flex min-h-6 items-center text-lg leading-6 font-bold text-primary">
+                  {discovery ? discovery.modules.length : <Skeleton className="h-4 w-5" />}
+                </dd>
+              </div>
+              <div className="min-w-0 px-3 py-2 sm:px-4">
+                <dt className="text-xs font-semibold text-muted">Planned features</dt>
+                <dd className="mt-0.5 flex min-h-6 items-center text-lg leading-6 font-bold text-primary">
+                  {discovery ? discovery.total_planned_features : <Skeleton className="h-4 w-7" />}
+                </dd>
+              </div>
+            </dl>
+          )}
+        </div>
+
+        <p role="status" className="sr-only">
+          {state.status === 'loading' && 'Loading module metadata…'}
+          {discovery && `${discovery.modules.length} registered modules, ${discovery.total_planned_features} planned features.`}
+        </p>
+        {state.status === 'error' && (
+          <div className="mb-4">
+            <ApiErrorState heading="Live module metadata unavailable" error={state.error}
+              onRetry={retry} retryLabel="Retry module discovery" />
+          </div>
+        )}
+
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {moduleNavigation.map(({ id, path, name, description, icon }) => (
-            <li key={id} className="min-w-0">
-              <Link to={path} aria-labelledby={`${id}-title`} aria-describedby={`${id}-status ${id}-description`}
-                className="group flex h-full flex-col rounded-panel border border-line bg-surface p-4 shadow-panel hover:border-control motion-safe:transition-colors sm:p-5">
-                <div className="mb-3 flex items-start justify-between gap-2">
-                  <span className="flex size-11 items-center justify-center rounded-control bg-secondary-soft text-primary">
-                    <Icon name={icon} className="size-6" />
-                  </span>
-                  <Badge id={`${id}-status`}>Planned</Badge>
-                </div>
-                <h3 id={`${id}-title`} className="text-lg leading-snug font-bold tracking-tight">{name}</h3>
-                <p id={`${id}-description`} className="mt-1.5 mb-4 text-sm leading-relaxed text-muted">{description}</p>
-                <span className="mt-auto flex items-center gap-2 text-sm font-semibold text-primary group-hover:underline">
-                  View module <Icon name="forward" className="size-4" />
-                </span>
-              </Link>
-            </li>
-          ))}
+          {moduleNavigation.map(({ id, path, name, description, icon }) => {
+            const metadata = modulesById.get(id)
+            return (
+              <li key={id} className="min-w-0">
+                <Link to={path} aria-labelledby={`${id}-title`} aria-describedby={metadata
+                  ? `${id}-status ${id}-description ${id}-count`
+                  : `${id}-description`}
+                  className="group flex h-full flex-col rounded-panel border border-line bg-surface p-4 shadow-panel hover:border-control motion-safe:transition-colors sm:p-5">
+                  <div className="mb-3 flex items-start justify-between gap-2">
+                    <span className="flex size-11 items-center justify-center rounded-control bg-secondary-soft text-primary">
+                      <Icon name={icon} className="size-6" />
+                    </span>
+                    {metadata && <Badge id={`${id}-status`} className="capitalize">{metadata.status}</Badge>}
+                    {state.status === 'loading' && <Skeleton className="h-6 w-14 rounded-full" />}
+                  </div>
+                  <h3 id={`${id}-title`} className="text-lg leading-snug font-bold tracking-tight">{name}</h3>
+                  <p id={`${id}-description`} className="mt-1.5 mb-3 text-sm leading-relaxed text-muted">{description}</p>
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    {metadata && <span id={`${id}-count`} className="text-xs font-semibold text-muted">{metadata.planned_features} planned features</span>}
+                    {state.status === 'loading' && <Skeleton className="h-3 w-20" />}
+                    <span className="flex items-center gap-2 text-sm font-semibold text-primary group-hover:underline">
+                      View module <Icon name="forward" className="size-4" />
+                    </span>
+                  </div>
+                </Link>
+              </li>
+            )
+          })}
         </ul>
       </section>
     </>
