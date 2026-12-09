@@ -41,6 +41,7 @@ In a separate terminal, start the frontend from the repository root.
 
 ```sh
 cd frontend
+nvm use
 npm ci
 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
@@ -48,6 +49,8 @@ npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 Both services can start without a dotenv file. The frontend defaults to `http://127.0.0.1:8000` and both localhost frontend origins on port 5173 are allowed. For local overrides, use [backend/.env.example](../backend/.env.example) as the starting point for `backend/.env`. Use [frontend/.env.example](../frontend/.env.example) as the starting point for `frontend/.env.development.local`, which keeps local HTTP settings out of production builds. If you use a different Vite port, set `FUTURECROP_CORS_ORIGINS` to a JSON array including the exact frontend origin you open. For example, `["http://127.0.0.1:5174"]` permits only that frontend origin. Restart the backend after changing its settings.
 
 Run `uv run pytest -q` from `backend/` for configuration and CORS tests. The test suite isolates inherited FutureCrop settings and uses temporary dotenv files or injected settings. For a separate local test process, select `FUTURECROP_ENVIRONMENT=test` and set `FUTURECROP_CORS_ORIGINS=[]` if it needs no cross-origin browser access.
+
+Run `npm test` under the Node.js 24 runtime pinned in `frontend/.nvmrc`. Vitest uses a separate configuration with a fixed fixture URL and dotenv loading disabled, so tests require neither local secrets nor a running backend. See the [testing guide](TESTING.md).
 
 Run `npm run lint` and `npm run typecheck` from `frontend/`. To verify a production build, pass an illustrative HTTPS URL inline.
 

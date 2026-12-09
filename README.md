@@ -18,12 +18,13 @@ The legacy audit, credential containment, and technical Git setup are complete. 
 
 ## Run the frontend
 
-Use a maintained Node.js LTS release, preferably Node.js 24, with npm. The initial checks ran with Node.js 20.20.2 and npm 10.8.2. Node.js 20 is end-of-life.
+Use Node.js 24 LTS. The project pins Node.js 24.24.0 in [frontend/.nvmrc](frontend/.nvmrc), and verification used npm 11.21.3. Use `nvm install` from `frontend/` if the pinned version is missing.
 
 From the repository root, install the locked dependencies and start Vite:
 
 ```sh
 cd frontend
+nvm use
 npm ci
 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
@@ -46,7 +47,8 @@ From `frontend/`, run the checks and build:
 ```sh
 npm run lint
 npm run typecheck
-node --test tests/api.test.mjs
+npm test
+npm run test:coverage
 VITE_API_BASE_URL=https://api.example.com npm run build
 ```
 
@@ -92,11 +94,11 @@ Run the in-process tests from `backend/`.
 uv run pytest -q
 ```
 
-Starlette still supports the requested HTTPX dependency in `TestClient` and emits a deprecation warning for that integration. The locked smoke tests pass with the warning visible.
+The backend's context-managed `TestClient` uses the supported `httpx2` test transport. Run `uv run pytest --cov=app --cov-report=term-missing --cov-report=html` from `backend/` to generate backend coverage. See the [testing guide](docs/TESTING.md) for both suites, watch mode, coverage baselines, and test isolation.
 
 ## Target stack
 
-The frontend foundation uses React, TypeScript, Vite, Tailwind CSS, React Router, and ESLint, with versions locked in [package-lock.json](frontend/package-lock.json). The backend foundation uses Python 3.11, FastAPI, Uvicorn, Pydantic, and Pydantic Settings, with pytest and HTTPX for development and testing. Its environment is locked in [uv.lock](backend/uv.lock). Recharts, i18next, and Vitest are planned. The target uses Firebase Authentication and Firestore for private documents, a versioned SQLite or equivalent market read model, Open-Meteo for forecasts, and server-side Gemini with curated retrieval. Vercel and Render are proposed hosts.
+The frontend foundation uses React, TypeScript, Vite, Tailwind CSS, React Router, and ESLint, with Vitest and Testing Library for development tests. Its dependencies are locked in [package-lock.json](frontend/package-lock.json). The backend foundation uses Python 3.11, FastAPI, Uvicorn, Pydantic, and Pydantic Settings, with pytest and pytest-cov for testing. Its environment is locked in [uv.lock](backend/uv.lock). Recharts and i18next are planned. The target uses Firebase Authentication and Firestore for private documents, a versioned SQLite or equivalent market read model, Open-Meteo for forecasts, and server-side Gemini with curated retrieval. Vercel and Render are proposed hosts.
 
 ## Security and configuration
 
@@ -111,6 +113,7 @@ The frontend foundation uses React, TypeScript, Vite, Tailwind CSS, React Router
 - [Feature specification](docs/FEATURE_SPEC.md)
 - [Target architecture](docs/ARCHITECTURE.md)
 - [API contracts and shared client](docs/API_CONTRACTS.md)
+- [Testing and coverage](docs/TESTING.md)
 - [Frontend design system](docs/DESIGN_SYSTEM.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Progress and blockers](docs/PROGRESS.md)

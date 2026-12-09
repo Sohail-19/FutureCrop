@@ -113,4 +113,4 @@ Each surface has its own loading and failure state. On failure, the Dashboard re
 
 ## Reproduce the checks
 
-Run `uv run pytest -q` from `backend/` to exercise application failures with test-only routes. Run `node --test tests/api.test.mjs` from `frontend/` after `npm ci` for the isolated mocked Fetch checks. The harness bundles the client with the installed Vite version and a reserved illustrative URL. All simulated Fetch calls are mocked.
+Run `uv run pytest -q` from `backend/` to exercise application failures with test-only routes. Run `npm test -- tests/api.test.ts` from `frontend/` after activating Node 24 and running `npm ci` for the isolated mocked Fetch checks. Run `npm test` for the full Vitest suite. See the [testing guide](TESTING.md).

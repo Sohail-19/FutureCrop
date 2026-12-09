@@ -25,6 +25,8 @@
 9. Suggest a meaningful Git commit message.
 10. Wait for explicit approval before proceeding to the next task.
 
+Use the Node.js 24 runtime pinned in `frontend/.nvmrc` for frontend checks. Use the commands and fixture conventions in the [testing guide](docs/TESTING.md). Keep automated tests independent of credentials and live providers.
+
 ## Git and publication
 
 - Initialize Git only on explicit instruction. The project owner controls Git operations, reviews changes, and performs manual testing.

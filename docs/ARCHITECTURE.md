@@ -163,6 +163,12 @@ Treat user messages, retrieved text, and tool results as untrusted input. Evalua
 
 Resolve and lock package versions during foundation implementation. The named providers and proposed hosts require owned configuration and a release-time feasibility check.
 
+## Automated testing
+
+The frontend uses Node.js 24 LTS and a dedicated Vitest configuration. Pure API tests run under Node with mocked Fetch, and component, hook, and routing tests use React Testing Library with jsdom. Tests have their own type-checking project and configuration. Production Vite continues to validate the public API base URL independently.
+
+Backend pytest fixtures use isolated configuration and in-process transports. Context-managed FastAPI TestClient uses `httpx2` for lifespan-aware tests. V8 and pytest-cov report coverage of the frontend and modern backend source. Live browser and hosted verification are separate checks. See the [testing guide](TESTING.md).
+
 ## Proposed repository structure
 
 This layout describes the intended end state. The implemented backend files are listed in the foundation section above.

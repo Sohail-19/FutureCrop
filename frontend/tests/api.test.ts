@@ -1,61 +1,20 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { after, test } from 'node:test'
-import { fileURLToPath, pathToFileURL } from 'node:url'
-import { build } from 'vite'
+import { test, vi } from 'vitest'
+import { requestJson } from '../src/api/client'
+import { ApiError } from '../src/api/errors'
+import { getModuleStatus, getModules } from '../src/api/modules'
+import { getApplicationInfo, getLiveness, getReadiness } from '../src/api/system'
+import { moduleIds } from '../src/api/types'
+import type { ModuleId } from '../src/api/types'
+import { isLiveness } from '../src/api/validators'
+import { errorEnvelope, jsonResponse as json, mockFetch, mockResponses, requestId, sentinel } from './fixtures/api'
 
-const baseUrl = 'https://api.example.com/preview'
-const requestId = 'a1'.repeat(16)
+const baseUrl = 'https://api.example.test/preview'
 const anotherId = 'b2'.repeat(16)
-const sentinel = 'harmless-private-fixture-value'
-const directory = await mkdtemp(join(tmpdir(), 'futurecrop-api-test-'))
-after(() => rm(directory, { recursive: true, force: true }))
+type ErrorDetails = Pick<ApiError, 'status' | 'requestId' | 'fieldErrors'>
 
-// Bundle the same source Vite serves, with a test-only base URL and no local dotenv inputs.
-const entry = fileURLToPath(new URL('api-test-entry.ts', import.meta.url))
-const modules = ['client', 'errors', 'modules', 'system', 'validators']
-const bundle = await build({
-  root: fileURLToPath(new URL('..', import.meta.url)),
-  configFile: false,
-  envFile: false,
-  publicDir: false,
-  logLevel: 'silent',
-  define: { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify(baseUrl) },
-  plugins: [{
-    name: 'futurecrop-api-test-entry',
-    resolveId(id) { if (id === entry) return '\0futurecrop-api-test-entry' },
-    load(id) {
-      if (id === '\0futurecrop-api-test-entry') {
-        return modules.map((name) => `export * from ${JSON.stringify(fileURLToPath(new URL(`../src/api/${name}.ts`, import.meta.url)))}`).join('\n')
-      }
-    },
-  }],
-  build: { lib: { entry, formats: ['es'], fileName: 'api' }, write: false, minify: false },
-})
-const [output] = Array.isArray(bundle) ? bundle : [bundle]
-const chunk = output.output.find((item) => item.type === 'chunk' && item.isEntry)
-assert.ok(chunk, 'Vite emitted the test fixture entry')
-const bundledPath = join(directory, 'api.mjs')
-await writeFile(bundledPath, chunk.code)
-const {
-  ApiError, getApplicationInfo, getLiveness, getModuleStatus, getModules, getReadiness,
-  isLiveness, requestJson,
-} = await import(pathToFileURL(bundledPath))
-
-function json(data, options = {}) {
-  const headers = new Headers(options.headers)
-  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
-  return new Response(JSON.stringify(data), { ...options, headers })
-}
-
-function errorEnvelope(code, extra = {}) {
-  return { error: { code, message: sentinel, request_id: requestId, ...extra } }
-}
-
-function expectedError(kind, code, details = {}) {
-  return (error) => {
+function expectedError(kind: ApiError['kind'], code: ApiError['code'], details: ErrorDetails = {}) {
+  return (error: unknown) => {
     assert.ok(error instanceof ApiError)
     assert.equal(error.kind, kind)
     assert.equal(error.code, code)
@@ -68,8 +27,8 @@ function expectedError(kind, code, details = {}) {
   }
 }
 
-test('successful JSON preserves base path and serializes query parameters', async (t) => {
-  const fetch = t.mock.method(globalThis, 'fetch', async (request) => {
+test('successful JSON preserves base path and serializes query parameters', async () => {
+  const fetch = mockFetch(async (request) => {
     assert.ok(request instanceof Request)
     assert.equal(request.url, `${baseUrl}/health/live?name=Rabi+%26+rice&limit=0&fresh=false&tags=a%2Fb&tags=b`)
     assert.equal(request.credentials, 'omit')
@@ -82,11 +41,11 @@ test('successful JSON preserves base path and serializes query parameters', asyn
   assert.deepEqual(await requestJson('/health/live', isLiveness, {
     query: { name: 'Rabi & rice', limit: 0, fresh: false, tags: ['a/b', null, 'b'], skip: undefined },
   }), { status: 'alive' })
-  assert.equal(fetch.mock.callCount(), 1)
+  assert.equal(fetch.mock.calls.length, 1)
 })
 
-test('JSON body and explicit headers use the caller-selected method', async (t) => {
-  t.mock.method(globalThis, 'fetch', async (request) => {
+test('JSON body and explicit headers use the caller-selected method', async () => {
+  mockFetch(async (request) => {
     assert.equal(request.method, 'POST')
     assert.equal(request.headers.get('Content-Type'), 'application/json')
     assert.equal(request.headers.get('X-Example'), 'fixture')
@@ -98,8 +57,8 @@ test('JSON body and explicit headers use the caller-selected method', async (t) 
   })
 })
 
-test('unsafe endpoints and invalid request options never call fetch', async (t) => {
-  const fetch = t.mock.method(globalThis, 'fetch', () => assert.fail('attempted network request'))
+test('unsafe endpoints and invalid request options never call fetch', async () => {
+  const fetch = mockFetch(() => assert.fail('attempted network request'))
   for (const path of ['https://wrong.example.com/', '//wrong.example.com', '/\\wrong.example.com',
     'health/live', '/./health/live', '/preview/../health/live', '/%2e%2e/health/live', '/%2Fbackend',
     '/%252e', '/health/live?unsafe=yes', '/health/live#fragment', '/health/live\n', '/health//live']) {
@@ -107,20 +66,21 @@ test('unsafe endpoints and invalid request options never call fetch', async (t) 
   }
   await assert.rejects(requestJson('/health/live', isLiveness, { timeoutMs: 0 }), expectedError('client', 'CLIENT_ERROR'))
   await assert.rejects(requestJson('/health/live', isLiveness, { json: {} }), expectedError('client', 'CLIENT_ERROR'))
-  await assert.rejects(getModuleStatus('unapproved'), expectedError('client', 'CLIENT_ERROR'))
-  assert.equal(fetch.mock.callCount(), 0)
+  await assert.rejects(getModuleStatus('unapproved' as ModuleId), expectedError('client', 'CLIENT_ERROR'))
+  assert.equal(fetch.mock.calls.length, 0)
 })
 
-test('standardized 404 uses known copy and reads the envelope request ID', async (t) => {
-  t.mock.method(globalThis, 'fetch', async () => json(errorEnvelope('NOT_FOUND'), { status: 404 }))
+test('standardized 404 uses known copy and reads the envelope request ID', async () => {
+  mockFetch(async () => json(errorEnvelope('NOT_FOUND'), { status: 404 }))
   await assert.rejects(getLiveness(), (error) => {
+    assert.ok(error instanceof ApiError)
     assert.equal(error.message, 'The requested resource was not found.')
     return expectedError('http', 'NOT_FOUND', { status: 404, requestId })(error)
   })
 })
 
-test('422 exposes only recognized validation sources and codes', async (t) => {
-  t.mock.method(globalThis, 'fetch', async () => json(errorEnvelope('VALIDATION_ERROR', { field_errors: [
+test('422 exposes only recognized validation sources and codes', async () => {
+  mockFetch(async () => json(errorEnvelope('VALIDATION_ERROR', { field_errors: [
     { source: 'query', code: 'REQUIRED', value: sentinel },
     { source: 'body', code: 'INVALID', message: sentinel },
     { source: 'body', code: 'INVALID' },
@@ -134,49 +94,49 @@ test('422 exposes only recognized validation sources and codes', async (t) => {
   }))
 })
 
-test('request ID header wins, malformed IDs and mismatched error metadata are ignored', async (t) => {
-  t.mock.method(globalThis, 'fetch', async () => json(errorEnvelope('VALIDATION_ERROR', { field_errors: [
+test('request ID header wins, malformed IDs and mismatched error metadata are ignored', async () => {
+  mockFetch(async () => json(errorEnvelope('VALIDATION_ERROR', { field_errors: [
     { source: 'body', code: 'INVALID' },
   ] }), { status: 422, headers: { 'X-Request-ID': anotherId } }))
   await assert.rejects(getLiveness(), expectedError('validation', 'VALIDATION_ERROR', { status: 422, requestId: anotherId }))
-  t.mock.restoreAll()
-  t.mock.method(globalThis, 'fetch', async () => json(errorEnvelope('FORBIDDEN'), {
+  mockFetch(async () => json(errorEnvelope('FORBIDDEN'), {
     status: 404, headers: { 'X-Request-ID': sentinel },
   }))
   await assert.rejects(getLiveness(), expectedError('http', 'NOT_FOUND', { status: 404 }))
 })
 
-test('HTML, empty and malformed errors preserve HTTP status with safe fallbacks', async (t) => {
+test('HTML, empty and malformed errors preserve HTTP status with safe fallbacks', async () => {
   const responses = [
     new Response(`<html>${sentinel}</html>`, { status: 500, headers: { 'Content-Type': 'text/html', 'X-Request-ID': requestId } }),
     new Response(null, { status: 503 }),
     new Response('{broken', { status: 502, headers: { 'Content-Type': 'application/json' } }),
     json({ message: sentinel }, { status: 418 }),
   ]
-  t.mock.method(globalThis, 'fetch', async () => responses.shift())
+  mockResponses(responses)
   await assert.rejects(getLiveness(), expectedError('http', 'INTERNAL_ERROR', { status: 500, requestId }))
   await assert.rejects(getLiveness(), expectedError('http', 'SERVICE_UNAVAILABLE', { status: 503 }))
   await assert.rejects(getLiveness(), expectedError('http', 'BAD_GATEWAY', { status: 502 }))
   await assert.rejects(getLiveness(), expectedError('http', 'HTTP_ERROR', { status: 418 }))
 })
 
-test('readiness distinguishes a confirmed API 503 from a generic 503 response', async (t) => {
+test('readiness distinguishes a confirmed API 503 from a generic 503 response', async () => {
   const responses = [
     json(errorEnvelope('SERVICE_UNAVAILABLE'), { status: 503, headers: { 'X-Request-ID': requestId } }),
     new Response(`<html>${sentinel}</html>`, { status: 503 }),
     json(errorEnvelope('SERVICE_UNAVAILABLE'), { status: 503, headers: { 'X-Request-ID': anotherId } }),
   ]
-  t.mock.method(globalThis, 'fetch', async () => responses.shift())
+  mockResponses(responses)
 
-  for (const [hasErrorEnvelope, id] of [[true, requestId], [false, undefined], [false, anotherId]]) {
+  for (const [hasErrorEnvelope, id] of [[true, requestId], [false, undefined], [false, anotherId]] as const) {
     await assert.rejects(getReadiness(), (error) => {
+      assert.ok(error instanceof ApiError)
       assert.equal(error.hasErrorEnvelope, hasErrorEnvelope)
       return expectedError('http', 'SERVICE_UNAVAILABLE', { status: 503, requestId: id })(error)
     })
   }
 })
 
-test('malformed, unexpected, non-JSON and empty success responses are invalid', async (t) => {
+test('malformed, unexpected, non-JSON and empty success responses are invalid', async () => {
   const responses = [
     new Response('{broken', { headers: { 'Content-Type': 'application/json', 'X-Request-ID': requestId } }),
     json({ status: 'ready' }),
@@ -184,102 +144,109 @@ test('malformed, unexpected, non-JSON and empty success responses are invalid', 
     new Response('', { headers: { 'Content-Type': 'application/json' } }),
     new Response(null, { status: 204 }),
   ]
-  t.mock.method(globalThis, 'fetch', async () => responses.shift())
+  mockResponses(responses)
   await assert.rejects(getLiveness(), expectedError('invalid_response', 'INVALID_RESPONSE', { status: 200, requestId }))
   for (const status of [200, 200, 200, 204]) {
     await assert.rejects(getLiveness(), expectedError('invalid_response', 'INVALID_RESPONSE', { status }))
   }
 })
 
-test('transport failures and unexpected parser errors are distinct and sanitized', async (t) => {
-  t.mock.method(globalThis, 'fetch', async () => { throw new TypeError(sentinel) })
+test('transport failures and unexpected parser errors are distinct and sanitized', async () => {
+  mockFetch(async () => { throw new TypeError(sentinel) })
   await assert.rejects(getLiveness(), expectedError('network', 'NETWORK_ERROR'))
-  t.mock.restoreAll()
-  t.mock.method(globalThis, 'fetch', async () => json({ status: 'alive' }))
-  await assert.rejects(requestJson('/health/live', () => { throw new Error(sentinel) }),
+  mockFetch(async () => json({ status: 'alive' }))
+  await assert.rejects(requestJson('/health/live', (value): value is never => {
+    throw new Error(`${sentinel} ${JSON.stringify(value)}`)
+  }),
     expectedError('client', 'CLIENT_ERROR', { status: 200 }))
 })
 
-test('the timeout aborts requests waiting for headers', async (t) => {
-  let signal
-  t.mock.method(globalThis, 'fetch', (request) => {
+test('the timeout aborts requests waiting for headers', async () => {
+  vi.useFakeTimers()
+  let signal: AbortSignal | undefined
+  mockFetch((request) => {
     signal = request.signal
     return new Promise(() => {})
   })
-  await assert.rejects(getLiveness({ timeoutMs: 20 }), expectedError('timeout', 'TIMEOUT'))
-  assert.ok(signal.aborted)
+  const rejected = assert.rejects(getLiveness({ timeoutMs: 20 }), expectedError('timeout', 'TIMEOUT'))
+  await vi.advanceTimersByTimeAsync(20)
+  await rejected
+  assert.ok(signal?.aborted)
 })
 
-test('the timeout also covers reading a stalled JSON response body', async (t) => {
-  let signal
-  t.mock.method(globalThis, 'fetch', async (request) => {
+test('the timeout also covers reading a stalled JSON response body', async () => {
+  vi.useFakeTimers()
+  let signal: AbortSignal | undefined
+  mockFetch(async (request) => {
     signal = request.signal
     const body = new ReadableStream({
       start(controller) {
         controller.enqueue(new TextEncoder().encode('{"status":'))
-        signal.addEventListener('abort', () => controller.error(signal.reason), { once: true })
+        request.signal.addEventListener('abort', () => controller.error(request.signal.reason), { once: true })
       },
     })
     return new Response(body, { headers: { 'Content-Type': 'application/json', 'X-Request-ID': requestId } })
   })
-  await assert.rejects(getLiveness({ timeoutMs: 20 }), expectedError('timeout', 'TIMEOUT', { status: 200, requestId }))
-  assert.ok(signal.aborted)
+  const rejected = assert.rejects(getLiveness({ timeoutMs: 20 }), expectedError('timeout', 'TIMEOUT', { status: 200, requestId }))
+  await vi.advanceTimersByTimeAsync(20)
+  await rejected
+  assert.ok(signal?.aborted)
 })
 
-test('caller cancellation aborts fetch and already-aborted signals avoid it', async (t) => {
+test('caller cancellation aborts fetch and already-aborted signals avoid it', async () => {
   const controller = new AbortController()
-  let transportSignal
-  const fetch = t.mock.method(globalThis, 'fetch', (request) => {
+  let transportSignal: AbortSignal | undefined
+  const fetch = mockFetch((request) => {
     transportSignal = request.signal
     return new Promise(() => {})
   })
   const pending = getLiveness({ signal: controller.signal })
   controller.abort(sentinel)
   await assert.rejects(pending, expectedError('cancelled', 'CANCELLED'))
-  assert.ok(transportSignal.aborted)
+  assert.ok(transportSignal?.aborted)
   await assert.rejects(getLiveness({ signal: controller.signal }), expectedError('cancelled', 'CANCELLED'))
-  assert.equal(fetch.mock.callCount(), 1)
+  assert.equal(fetch.mock.calls.length, 1)
 })
 
-test('request timers and caller listeners are removed on success and failure', async (t) => {
-  const token = {}
-  const setTimeout = t.mock.method(globalThis, 'setTimeout', () => token)
-  const clearTimeout = t.mock.method(globalThis, 'clearTimeout', () => {})
+test('request timers and caller listeners are removed on success and failure', async () => {
+  vi.useFakeTimers()
+  const setTimeout = vi.spyOn(globalThis, 'setTimeout')
+  const clearTimeout = vi.spyOn(globalThis, 'clearTimeout')
   const caller = new AbortController()
-  const add = t.mock.method(caller.signal, 'addEventListener')
-  const remove = t.mock.method(caller.signal, 'removeEventListener')
-  let transportSignal
-  t.mock.method(globalThis, 'fetch', async (request) => {
+  const add = vi.spyOn(caller.signal, 'addEventListener')
+  const remove = vi.spyOn(caller.signal, 'removeEventListener')
+  let transportSignal: AbortSignal | undefined
+  mockFetch(async (request) => {
     if (transportSignal) throw new TypeError(sentinel)
     transportSignal = request.signal
     return json({ status: 'alive' })
   })
   await getLiveness({ signal: caller.signal })
   await assert.rejects(getLiveness({ signal: caller.signal, timeoutMs: 24 }), expectedError('network', 'NETWORK_ERROR'))
-  assert.deepEqual(setTimeout.mock.calls.map(({ arguments: [, delay] }) => delay), [15_000, 24])
-  assert.deepEqual(clearTimeout.mock.calls.map(({ arguments: [handle] }) => handle), [token, token])
-  assert.equal(add.mock.callCount(), 2)
-  assert.equal(remove.mock.callCount(), 2)
-  assert.deepEqual(remove.mock.calls.map(({ arguments: args }) => args),
-    add.mock.calls.map(({ arguments: [event, listener] }) => [event, listener]))
+  assert.deepEqual(setTimeout.mock.calls.map(([, delay]) => delay), [15_000, 24])
+  assert.deepEqual(clearTimeout.mock.calls.map(([handle]) => handle), setTimeout.mock.results.map(({ value }) => value))
+  assert.equal(add.mock.calls.length, 2)
+  assert.equal(remove.mock.calls.length, 2)
+  assert.deepEqual(remove.mock.calls,
+    add.mock.calls.map(([event, listener]) => [event, listener]))
   caller.abort()
-  assert.equal(transportSignal.aborted, false)
+  assert.equal(transportSignal?.aborted, false)
 })
 
-const metadata = ['crop', 'weather', 'market', 'schemes', 'assistant'].map((id, index) => ({
+const metadata = moduleIds.map((id, index) => ({
   id, name: `${id} fixture`, status: 'planned', planned_features: index + 1,
 }))
 const discovery = { modules: metadata, total_planned_features: 15 }
 
-test('typed system and module functions validate all nine endpoint contracts', async (t) => {
-  const fixtures = {
+test('typed system and module functions validate all nine endpoint contracts', async () => {
+  const fixtures: Record<string, unknown> = {
     '/': { name: 'FutureCrop API', status: 'running' },
     '/health/live': { status: 'alive' },
     '/health/ready': { status: 'ready' },
     '/api/v1/modules': discovery,
     ...Object.fromEntries(metadata.map((item) => [`/api/v1/${item.id}/status`, item])),
   }
-  const fetch = t.mock.method(globalThis, 'fetch', async (request) => {
+  const fetch = mockFetch(async (request) => {
     assert.ok(request.url.startsWith(baseUrl + '/'))
     return json(fixtures[request.url.slice(baseUrl.length)])
   })
@@ -288,12 +255,12 @@ test('typed system and module functions validate all nine endpoint contracts', a
   assert.deepEqual(await getReadiness(), fixtures['/health/ready'])
   assert.deepEqual(await getModules(), discovery)
   for (const module of metadata) assert.deepEqual(await getModuleStatus(module.id), module)
-  assert.equal(fetch.mock.callCount(), 9)
+  assert.equal(fetch.mock.calls.length, 9)
 })
 
-test('invalid module membership, totals, metadata and system responses are rejected', async (t) => {
-  let value
-  t.mock.method(globalThis, 'fetch', async () => json(value))
+test('invalid module membership, totals, metadata and system responses are rejected', async () => {
+  let value: unknown
+  mockFetch(async () => json(value))
   const invalid = expectedError('invalid_response', 'INVALID_RESPONSE', { status: 200 })
   for (value of [
     { ...discovery, total_planned_features: 64 },

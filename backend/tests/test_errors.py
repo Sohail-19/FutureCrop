@@ -4,8 +4,9 @@ import re
 from collections.abc import Iterator
 
 import httpx
+import httpx2
 import pytest
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -18,13 +19,13 @@ LOCAL_ORIGIN = "http://localhost:5173"
 OTHER_ORIGIN = "https://other.example.com"
 
 
-def assert_request_id(response: httpx.Response) -> str:
+def assert_request_id(response: httpx.Response | httpx2.Response) -> str:
     request_id = response.headers["x-request-id"]
     assert re.fullmatch(r"[0-9a-f]{32}", request_id)
     return request_id
 
 
-def assert_error(response: httpx.Response, status: int, code: str) -> dict:
+def assert_error(response: httpx2.Response, status: int, code: str) -> dict:
     assert response.status_code == status
     request_id = assert_request_id(response)
     payload = response.json()
@@ -190,10 +191,9 @@ def test_client_supplied_id_is_ignored(client: TestClient) -> None:
     assert error["request_id"] not in {client_id, success.headers["x-request-id"]}
 
 
-def test_concurrent_requests_have_unique_server_ids() -> None:
+def test_concurrent_requests_have_unique_server_ids(application: FastAPI) -> None:
     async def check() -> None:
-        app = create_app(Settings(_env_file=None))
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api.test") as client:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=application), base_url="http://api.test") as client:
             responses = await asyncio.gather(*(client.get("/health/live") for _ in range(16)))
         assert all(response.status_code == 200 for response in responses)
         assert len({assert_request_id(response) for response in responses}) == len(responses)
