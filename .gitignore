@@ -47,6 +47,8 @@ build/
 coverage/
 htmlcov/
 .nyc_output/
+/frontend/playwright-report/
+/frontend/test-results/
 
 # Local editors and operating systems
 .idea/

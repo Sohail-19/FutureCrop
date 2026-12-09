@@ -96,6 +96,19 @@ uv run pytest -q
 
 The backend's context-managed `TestClient` uses the supported `httpx2` test transport. Run `uv run pytest --cov=app --cov-report=term-missing --cov-report=html` from `backend/` to generate backend coverage. See the [testing guide](docs/TESTING.md) for both suites, watch mode, coverage baselines, and test isolation.
 
+## Run integration tests
+
+After `uv sync --locked` in `backend/` and `npm ci` in `frontend/`, run the browser suite from `frontend/` with Node.js 24 active.
+
+```sh
+npx playwright install chromium firefox webkit
+npm run test:e2e
+npm run test:e2e:production
+npm run test:e2e:report
+```
+
+Playwright starts and stops its own loopback servers. The development suite reads actual FastAPI metadata and verifies offline recovery. The production suite runs the built SPA in local preview with controlled API responses. See the [testing guide](docs/TESTING.md) for ports and reports and the [foundation acceptance review](docs/FOUNDATION_ACCEPTANCE.md) for results and release limits.
+
 ## Target stack
 
 The frontend foundation uses React, TypeScript, Vite, Tailwind CSS, React Router, and ESLint, with Vitest and Testing Library for development tests. Its dependencies are locked in [package-lock.json](frontend/package-lock.json). The backend foundation uses Python 3.11, FastAPI, Uvicorn, Pydantic, and Pydantic Settings, with pytest and pytest-cov for testing. Its environment is locked in [uv.lock](backend/uv.lock). Recharts and i18next are planned. The target uses Firebase Authentication and Firestore for private documents, a versioned SQLite or equivalent market read model, Open-Meteo for forecasts, and server-side Gemini with curated retrieval. Vercel and Render are proposed hosts.
@@ -114,6 +127,7 @@ The frontend foundation uses React, TypeScript, Vite, Tailwind CSS, React Router
 - [Target architecture](docs/ARCHITECTURE.md)
 - [API contracts and shared client](docs/API_CONTRACTS.md)
 - [Testing and coverage](docs/TESTING.md)
+- [Foundation acceptance review](docs/FOUNDATION_ACCEPTANCE.md)
 - [Frontend design system](docs/DESIGN_SYSTEM.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Progress and blockers](docs/PROGRESS.md)

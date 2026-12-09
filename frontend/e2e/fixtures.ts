@@ -1,0 +1,47 @@
+import { expect, test as base } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { apiOrigin, devOrigin, previewOrigin, recoveryApi, recoveryOrigin } from './servers'
+
+const localOrigins = new Set([apiOrigin, devOrigin, previewOrigin, recoveryApi, recoveryOrigin])
+
+export const test = base.extend<{ verifyBrowser: void }>({
+  verifyBrowser: [async ({ context, page }, use) => {
+    const externalOrigins: string[] = []
+    const pageErrors: string[] = []
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    await context.route(/^https?:/, async (route) => {
+      const { origin } = new URL(route.request().url())
+      if (localOrigins.has(origin)) {
+        await route.continue()
+      } else {
+        externalOrigins.push(origin)
+        await route.abort('blockedbyclient')
+      }
+    })
+    await use()
+    expect(externalOrigins, 'Unexpected external browser requests').toEqual([])
+    expect(pageErrors, 'Uncaught browser errors').toEqual([])
+  }, { auto: true }],
+})
+
+export { expect }
+
+// These are expected results for the current registry, not substitutes for live responses.
+export const modules = [
+  { id: 'crop', name: 'Crop Intelligence', status: 'planned', planned_features: 10 },
+  { id: 'weather', name: 'AgriWeather Intelligence', status: 'planned', planned_features: 23 },
+  { id: 'market', name: 'Market Intelligence', status: 'planned', planned_features: 8 },
+  { id: 'schemes', name: 'Government Schemes Advisor', status: 'planned', planned_features: 12 },
+  { id: 'assistant', name: 'AI Farming Assistant', status: 'planned', planned_features: 11 },
+] as const
+
+export const readinessPath = '/health/ready'
+export const registryPath = '/api/v1/modules'
+export const modulePath = (id: string) => `/api/v1/${id}/status`
+export const dashboard = (page: Page) => page.getByRole('main', { name: 'Dashboard' })
+export const readiness = (page: Page) => page.getByRole('banner').getByRole('status')
+
+export async function expectRegistry(page: Page, plannedFeatures = 64) {
+  await expect(dashboard(page).locator('dl dd')).toHaveText(['5', String(plannedFeatures)])
+  await expect(dashboard(page).getByRole('link')).toHaveCount(5)
+}

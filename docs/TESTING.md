@@ -46,13 +46,48 @@ uv run pytest --cov=app --cov-report=term-missing --cov-report=html
 | Hook and component tests | `frontend/tests/*.test.tsx` opts into jsdom. React Testing Library renders the hooks and components directly. Shared fixtures control fetch responses and provide deferred promises for races and retries. |
 | Frontend routing tests | `App.test.tsx` exercises the real router and uses controlled API responses. The test supplies minimal missing jsdom dialog methods and dispatches cancel and backdrop events. Browser-native modality, viewport behavior, and assistive technology require separate verification. |
 | Backend API integration tests | `backend/tests/` uses isolated FastAPI instances and in-process ASGI transports. Context-managed `TestClient` runs startup and shutdown. Tests for rendered server errors retain `raise_server_exceptions=False`. The existing concurrent request-ID case uses HTTPX `ASGITransport` without lifecycle dependencies. |
-| Browser testing | Phase 2.9 uses a small localhost smoke check for live metadata, an offline state, and recovery. Full browser end-to-end infrastructure is assigned to Phase 2.10. |
+| Browser integration tests | `frontend/e2e/*.spec.ts` runs through Playwright only. Ordinary live tests use the actual local FastAPI backend, controlled failures use route interception, and the production preview uses isolated HTTPS fixtures. |
 
 The [Vitest configuration](../frontend/vitest.config.ts) uses its own React transform, disables dotenv loading, and supplies `https://api.example.test/preview` as a deterministic fixture base. [Setup](../frontend/tests/setup.ts) installs DOM matchers in jsdom, rejects unmocked Fetch and XMLHttpRequest, and resets the rendered DOM, spies, timers, globals, and environment stubs after each test. An attempted unmocked call fails the case even if application code handles the error. Browser document loading and physical interactions are outside these tests. [Vitest configuration](https://vitest.dev/config/) · [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/)
 
 The backend fixture removes inherited `FUTURECROP_` variables, loads settings without the real dotenv file, and rejects socket connections, outbound datagrams, and host lookup for in-process tests. Tests that exercise dotenv write only synthetic values in temporary directories. The existing isolated startup subprocess also guards network operations. No test requires credentials or a provider integration.
 
 Starlette 1.10.0 prefers `httpx2` and deprecated its plain HTTPX fallback for `TestClient`. The backend uses development-only `httpx2==2.18.1` with the existing fixtures. The separate locked HTTPX dependency stays available for the concurrent ASGI test. Direct verification confirmed FastAPI's `TestClient` inherits from `httpx2.Client` and imports without the previous warning. HTTPX `ASGITransport` does not manage lifespan. [Starlette TestClient](https://starlette.dev/testclient/) · [HTTPX ASGI transport](https://www.python-httpx.org/advanced/transports/#asgi-transport)
+
+## Playwright browser tests
+
+Run `uv sync --locked` first from `backend/`. From `frontend/`, use Node.js 24 through `nvm use` and run `npm ci`. Browser binaries are installed in Playwright's per-user cache outside the repository. `PLAYWRIGHT_SKIP_BROWSER_GC=1` can preserve cached browsers used by earlier Playwright versions.
+
+```sh
+PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install chromium firefox webkit
+npm run test:e2e
+npm run test:e2e:chromium
+npm run test:e2e:headed
+npm run test:e2e:production
+```
+
+`test:e2e` runs the three desktop and two mobile projects. `test:e2e:chromium` runs desktop and mobile Chromium. `test:e2e:headed` uses the same development matrix in visible windows. `test:e2e:production` builds and serves a separate production bundle and runs the Chromium preview project. The configuration uses two workers, zero retries, isolated contexts, named locators, and retrying assertions. Chromium handles the longer fault-injection and process-lifecycle cases once. Desktop projects begin at 1440 × 900 and also check 768 px, 1024 px, and a short 1024 × 330 viewport. The Pixel 7 Chromium and iPhone 15 WebKit profiles check 393 px and 320 px wide layouts. WebKit on macOS uses Option-Tab in the desktop keyboard test to include links. [Playwright projects](https://playwright.dev/docs/test-projects) · [Apple keyboard shortcuts](https://support.apple.com/guide/safari/keyboard-shortcuts-and-gestures-cpsh003/mac)
+
+| Run | Frontend URL and command | API and environment |
+|---|---|---|
+| Development | `http://127.0.0.1:45173` via `npm run dev -- --host 127.0.0.1 --port 45173 --strictPort` | `http://127.0.0.1:48001` via `uv run --locked --offline --no-python-downloads uvicorn app.main:app --host 127.0.0.1 --port 48001 --no-access-log`. The frontend API URL points at this backend. |
+| Shutdown and recovery | `http://127.0.0.1:45174` via a worker-owned Vite server with a temporary optimizer cache | Dedicated Uvicorn process on `http://127.0.0.1:48002` using the same Uvicorn command with port 48002. Only that process is stopped and restarted. |
+| Production preview | `http://127.0.0.1:44173` via `npm run build && npm run preview -- --host 127.0.0.1 --port 44173 --strictPort` | The build uses the reserved `https://api.example.test` URL. Playwright fulfills its requests with fixtures and blocks unhandled external browser requests. |
+
+Both live backends use `FUTURECROP_ENVIRONMENT=test`, `FUTURECROP_DEBUG=false`, `FUTURECROP_LOG_LEVEL=INFO`, and a `FUTURECROP_CORS_ORIGINS` JSON array containing only their paired frontend origin. The runner waits for readiness and refuses to reuse an occupied server. The recovery case also checks that its backend port is free before starting and cleans up both owned services even when assertions fail. Free the reported test port or stop the other test run if one is occupied. Stop your normal Vite server before testing from the same checkout because Vite holds a project lock even on a different port. [Playwright web server configuration](https://playwright.dev/docs/test-webserver)
+
+The controlled tests intercept individual requests on the development servers. They exercise delayed loading, failed fetches, unsafe error details, invalid payloads, and aborts. The timeout case advances Playwright's clock through the existing 15-second application deadline. The dedicated shutdown case makes real network requests and stops the actual temporary Uvicorn process. The production preview tests the actual compiled SPA with controlled responses. Hosted HTTPS connectivity and hosting-level SPA rewrites require deployment verification.
+
+### Reports and traces
+
+```sh
+npm run test:e2e:report
+npx playwright show-report playwright-report/production
+trace_file=$(find test-results -name trace.zip -print -quit)
+if [ -n "$trace_file" ]; then npx playwright show-trace "$trace_file"; fi
+```
+
+HTML reports are in `frontend/playwright-report/development/index.html` and `frontend/playwright-report/production/index.html`. Failure screenshots, traces, and diagnostic context are under `frontend/test-results/development/` and `frontend/test-results/production/`. These folders are ignored by Git. A clean run produces a report and may have no failure traces. [Playwright Trace Viewer](https://playwright.dev/docs/trace-viewer)
 
 ## Adding tests for future modules
 

@@ -1,0 +1,38 @@
+import { fileURLToPath } from 'node:url'
+
+export const frontendDirectory = fileURLToPath(new URL('../', import.meta.url))
+const backendDirectory = fileURLToPath(new URL('../../backend/', import.meta.url))
+const host = '127.0.0.1'
+
+export const devOrigin = `http://${host}:45173`
+export const apiOrigin = `http://${host}:48001`
+export const recoveryOrigin = `http://${host}:45174`
+export const recoveryApi = `http://${host}:48002`
+export const previewOrigin = `http://${host}:44173`
+export const previewApi = 'https://api.example.test'
+
+export type LocalServer = { args: string[]; cwd: string; env: Record<string, string>; url: string }
+
+export function frontendServer(origin: string, api: string): LocalServer {
+  return {
+    args: ['npm', 'run', 'dev', '--', '--host', host, '--port', new URL(origin).port, '--strictPort'],
+    cwd: frontendDirectory,
+    env: { NODE_ENV: 'development', VITE_API_BASE_URL: api },
+    url: origin,
+  }
+}
+
+export function backendServer(api: string, origin: string): LocalServer {
+  return {
+    args: ['uv', 'run', '--locked', '--offline', '--no-python-downloads', 'uvicorn', 'app.main:app',
+      '--host', host, '--port', new URL(api).port, '--no-access-log'],
+    cwd: backendDirectory,
+    env: {
+      FUTURECROP_ENVIRONMENT: 'test',
+      FUTURECROP_DEBUG: 'false',
+      FUTURECROP_LOG_LEVEL: 'INFO',
+      FUTURECROP_CORS_ORIGINS: JSON.stringify([origin]),
+    },
+    url: `${api}/health/ready`,
+  }
+}
