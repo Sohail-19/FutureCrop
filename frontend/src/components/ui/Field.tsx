@@ -7,10 +7,11 @@ type FieldProps = {
   helperText?: string
   error?: string
   describedBy?: string
+  required?: boolean
   children: (attributes: { id: string; 'aria-describedby'?: string }) => ReactNode
 }
 
-export function Field({ id, label, helperText, error, describedBy, children }: FieldProps) {
+export function Field({ id, label, helperText, error, describedBy, required, children }: FieldProps) {
   const generatedId = useId()
   const controlId = id ?? generatedId
   const helperId = helperText ? `${controlId}-hint` : undefined
@@ -19,10 +20,12 @@ export function Field({ id, label, helperText, error, describedBy, children }: F
 
   return (
     <div className="grid min-w-0 gap-1.5">
-      <label className="text-sm font-semibold text-ink" htmlFor={controlId}>{label}</label>
+      <label className="text-sm font-semibold text-ink wrap-anywhere" htmlFor={controlId}>
+        {label}{required && <span aria-hidden="true" className="ms-1 text-error-ink">*</span>}
+      </label>
       {children({ id: controlId, 'aria-describedby': descriptions || undefined })}
-      {helperText && <p className="text-sm text-muted" id={helperId}>{helperText}</p>}
-      {error && <p className="text-sm font-medium text-error-ink" id={errorId}>{error}</p>}
+      {helperText && <p className="text-sm text-muted wrap-anywhere" id={helperId}>{helperText}</p>}
+      {error && <p className="text-sm font-medium text-error-ink wrap-anywhere" id={errorId}>{error}</p>}
     </div>
   )
 }

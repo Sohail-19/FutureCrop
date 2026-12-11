@@ -1,6 +1,8 @@
 @import "tailwindcss" source("./");
 @import './styles/themes.css';
 @import './styles/typography.css';
+@import './styles/surfaces.css';
+@import './styles/motion.css';
 
 @theme static {
   --font-sans: 'Inter', 'Noto Sans Devanagari', system-ui, 'Devanagari Sangam MN', Mangal, sans-serif;
@@ -16,9 +18,6 @@
 
   --radius-control: 0.625rem;
   --radius-panel: 1rem;
-  --ease-control: cubic-bezier(0.2, 0, 0, 1);
-  --default-transition-duration: 150ms;
-  --duration-theme: 350ms;
 }
 
 @theme inline {
@@ -113,6 +112,11 @@
 
   .field-control::placeholder {
     color: var(--fc-muted);
+    opacity: 1;
+  }
+
+  .field-control:enabled:hover {
+    border-color: var(--fc-action-ink);
   }
 
   .field-control:disabled {
@@ -121,5 +125,9 @@
 
   .field-control[aria-invalid="true"]:not(:disabled) {
     border-color: var(--fc-error-ink);
+  }
+
+  .skeleton-shimmer {
+    background-color: var(--fc-skeleton);
   }
 }

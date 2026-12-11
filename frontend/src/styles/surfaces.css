@@ -1,0 +1,53 @@
+:root {
+  --fc-glass-blur: 8px;
+}
+
+@media (min-width: 48rem) {
+  :root { --fc-glass-blur: 12px; }
+}
+
+@media (min-width: 64rem) {
+  :root { --fc-glass-blur: 16px; }
+}
+
+@layer components {
+  .glass-surface {
+    background-color: var(--fc-glass-fallback);
+    border-color: var(--fc-glass-border);
+    box-shadow: var(--fc-glass-highlight), var(--fc-glass-shadow);
+  }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass-surface {
+      background-color: var(--fc-glass);
+      -webkit-backdrop-filter: blur(var(--fc-glass-blur));
+      backdrop-filter: blur(var(--fc-glass-blur));
+    }
+  }
+
+  .surface-specimen {
+    background: linear-gradient(120deg, var(--fc-specimen-from), var(--fc-specimen-to));
+  }
+
+  .elevated-surface {
+    box-shadow: var(--fc-elevated-shadow);
+  }
+
+  .interactive-card {
+    background-color: var(--fc-surface);
+    border-color: var(--fc-line);
+    box-shadow: var(--fc-shadow);
+  }
+
+  .interactive-card:focus-visible {
+    border-color: var(--fc-focus);
+  }
+
+  @media (hover: hover) {
+    .interactive-card:hover {
+      background-color: var(--fc-interactive-hover);
+      border-color: var(--fc-control);
+      box-shadow: var(--fc-elevated-shadow);
+    }
+  }
+}

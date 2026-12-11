@@ -9,10 +9,10 @@ type EmptyStateProps = {
 
 export function EmptyState({ heading, description, action, visual }: EmptyStateProps) {
   return (
-    <div className="grid justify-items-center gap-2 rounded-panel border border-dashed border-line px-4 py-6 text-center">
-      {visual != null && <div aria-hidden="true">{visual}</div>}
-      <h3 className="text-lg font-semibold">{heading}</h3>
-      <p className="max-w-sm text-sm text-muted">{description}</p>
+    <div className="grid min-w-0 justify-items-center gap-2 rounded-panel border border-dashed border-line bg-neutral-soft px-4 py-6 text-center">
+      {visual != null && <div aria-hidden="true" className="mb-1 grid size-11 place-items-center rounded-control bg-secondary-soft text-action-ink">{visual}</div>}
+      <h3 className="max-w-full text-lg font-semibold wrap-anywhere">{heading}</h3>
+      <p className="max-w-full text-sm leading-relaxed wrap-anywhere text-muted">{description}</p>
       {action != null && <div className="mt-2">{action}</div>}
     </div>
   )

@@ -77,7 +77,7 @@ export function DashboardPage() {
                 <Link to={path} aria-labelledby={`${id}-title`} aria-describedby={metadata
                   ? `${id}-status ${id}-description ${id}-count`
                   : `${id}-description`}
-                  className="group flex h-full flex-col rounded-panel border border-line bg-surface p-4 shadow-panel hover:border-control motion-safe:transition-colors sm:p-5">
+                  className="interactive-card group flex h-full flex-col rounded-panel border p-4 sm:p-5">
                   <div className="mb-3 flex items-start justify-between gap-2">
                     <span className="flex size-11 items-center justify-center rounded-control bg-secondary-soft text-primary">
                       <Icon name={icon} className="size-6" />

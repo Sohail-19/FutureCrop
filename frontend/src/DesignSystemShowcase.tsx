@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Brand } from './components/layout/Brand'
+import { Icon } from './components/Icon'
 import { Alert } from './components/ui/Alert'
 import { Badge } from './components/ui/Badge'
 import { Button } from './components/ui/Button'
@@ -87,7 +88,7 @@ export function DesignSystemShowcase() {
         <div className="rounded-panel bg-hero px-5 py-6 text-hero-ink sm:px-8 sm:py-8">
           <PageHeader
             title="FutureCrop"
-            description="AI-powered agricultural decision support platform."
+            description="Design system for the agricultural decision support platform."
             action={<Badge>Development preview</Badge>}
           />
         </div>
@@ -105,6 +106,21 @@ export function DesignSystemShowcase() {
         <Brand />
         <ThemeSelector />
       </div>
+
+      <section aria-labelledby="surfaces" className="mt-9">
+        <h2 id="surfaces" className="mb-4 text-2xl font-bold tracking-tight">Card surfaces</h2>
+        <div className="surface-specimen grid gap-4 rounded-panel border border-line p-4 md:grid-cols-3">
+          <Card header={<h3 className={headingClass}>Standard</h3>}>
+            <p className="text-sm text-muted">An opaque surface for forms and detailed content.</p>
+          </Card>
+          <Card surface="glass" header={<h3 className={headingClass}>Glass</h3>}>
+            <p className="text-sm text-muted">A translucent surface for short content on a controlled background.</p>
+          </Card>
+          <Card surface="elevated" header={<h3 className={headingClass}>Elevated</h3>}>
+            <p className="text-sm text-muted">An opaque surface with a stronger shadow.</p>
+          </Card>
+        </div>
+      </section>
 
       <section className="mt-9" aria-labelledby="components">
         <h2 id="components" className="mb-4 text-2xl font-bold tracking-tight">Shared components</h2>
@@ -124,19 +140,23 @@ export function DesignSystemShowcase() {
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button disabled size="sm">Disabled</Button>
-              <Button loading size="sm" loadingText="Loading preview" />
+              <Button loading size="sm" loadingText="Loading preview">Prepare preview</Button>
             </div>
             <p role="status" className="mt-4 min-h-5 text-sm text-muted">{buttonFeedback}</p>
+            <a href="#form-controls" className="interactive-card mt-4 flex min-h-11 items-center justify-between gap-2 rounded-control border px-3 py-2 text-sm font-semibold text-action-ink">
+              Go to form controls <Icon name="forward" className="size-4" />
+            </a>
           </Card>
 
-          <Card header={<h3 className={headingClass}>Form controls</h3>}
+          <Card id="form-controls" className="scroll-mt-20" header={<h3 className={headingClass}>Form controls</h3>}
             footer={<p className="text-sm text-muted">This example stays in the browser.</p>}>
-            <form className="grid gap-4" onSubmit={submitPreview}>
+            <form className="grid gap-4" noValidate onSubmit={submitPreview}>
               <Input
                 label="Preview label"
                 placeholder="Example card"
                 helperText="Use a short label for the example."
                 error={labelError}
+                required
                 ref={labelInput}
                 value={label}
                 onChange={(event) => {
@@ -159,6 +179,10 @@ export function DesignSystemShowcase() {
               </div>
               <p role="status" className="text-sm wrap-anywhere text-muted">{formFeedback}</p>
             </form>
+            <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
+              <Input label="Disabled input" placeholder="Unavailable" disabled />
+              <Select label="Disabled select" options={densities} disabled />
+            </div>
           </Card>
 
           <Card header={<h3 className={headingClass}>Status badges</h3>}>
@@ -186,6 +210,10 @@ export function DesignSystemShowcase() {
               <Skeleton className="h-4 w-2/3" />
               <Skeleton className="h-3 w-full" />
               <Skeleton className="h-3 w-4/5" />
+              <p className="mt-1 text-sm">
+                <span className="motion-reduce:hidden">Motion follows your device preference.</span>
+                <span className="hidden motion-reduce:inline">Reduced motion is on. Loading indicators stay visible.</span>
+              </p>
             </div>
           </Card>
 
@@ -199,6 +227,7 @@ export function DesignSystemShowcase() {
               <EmptyState
                 heading="No preview items"
                 description="Try a sample label in the form controls above."
+                visual={<Icon name="dashboard" />}
                 action={<Button variant="outline" onClick={useExample}>Use sample label</Button>}
               />
             )}

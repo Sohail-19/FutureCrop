@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { Alert } from '../src/components/ui/Alert'
+import { Badge } from '../src/components/ui/Badge'
 import { Button } from '../src/components/ui/Button'
+import { Card } from '../src/components/ui/Card'
 import { EmptyState } from '../src/components/ui/EmptyState'
 import { Input } from '../src/components/ui/Input'
 import { PageHeader } from '../src/components/ui/PageHeader'
 import { Select } from '../src/components/ui/Select'
+import { Skeleton } from '../src/components/ui/Skeleton'
 import { Spinner } from '../src/components/ui/Spinner'
 
 test('the button calls its handler and is keyboard operable', async () => {
@@ -106,4 +109,69 @@ test('page header exposes a level-one heading, description, and optional action'
   expect(screen.getByRole('heading', { level: 1, name: 'Market Intelligence' })).toBeInTheDocument()
   expect(screen.getByText('Planned market tools.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Return to modules' })).toBeInTheDocument()
+})
+
+test.each(['standard', 'glass', 'elevated'] as const)('a %s Card preserves its slots and remains static', async (surface) => {
+  const user = userEvent.setup()
+  const open = vi.fn()
+  render(<Card surface={surface} aria-label="Specimen" role="region" header={<h2>Surface</h2>}
+    footer={<Button onClick={open}>Continue</Button>}>
+    <p>Card contents.</p>
+  </Card>)
+  const card = screen.getByRole('region', { name: 'Specimen' })
+  expect(within(card).getByRole('heading', { name: 'Surface' })).toBeInTheDocument()
+  expect(within(card).getByText('Card contents.')).toBeVisible()
+  expect(card).not.toHaveAttribute('tabindex')
+  expect(card).not.toHaveAttribute('surface')
+  await user.click(within(card).getByRole('button', { name: 'Continue' }))
+  expect(open).toHaveBeenCalledOnce()
+})
+
+test('busy and idle render the same button with one accessible label per state', async () => {
+  const user = userEvent.setup()
+  const click = vi.fn()
+  const button = (loading: boolean) => <Button type="submit" loading={loading} loadingText="Loading profile" onClick={click}>Load</Button>
+  const { rerender } = render(button(false))
+  const idle = screen.getByRole('button', { name: 'Load' })
+  expect(idle).toBeEnabled()
+  expect(idle).toHaveAttribute('type', 'submit')
+  rerender(button(true))
+  const busy = screen.getByRole('button', { name: 'Loading profile' })
+  expect(busy).toBe(idle)
+  expect(busy).toBeDisabled()
+  await user.click(busy)
+  rerender(button(false))
+  await user.click(idle)
+  expect(click).toHaveBeenCalledOnce()
+})
+
+test('required and disabled fields preserve native semantics and accessible labels', () => {
+  render(<>
+    <Input label="Farm name" required error="Enter a name." />
+    <Select label="District" required disabled options={[{ value: '', label: 'Choose a district' }]} />
+  </>)
+  const input = screen.getByRole('textbox', { name: 'Farm name' })
+  expect(input).toBeRequired()
+  expect(input).toHaveAccessibleDescription('Enter a name.')
+  expect(screen.getByRole('combobox', { name: 'District' })).toBeDisabled()
+  expect(screen.getByRole('combobox', { name: 'District' })).toBeRequired()
+})
+
+test('multiple select retains native listbox selection', async () => {
+  const user = userEvent.setup()
+  render(<Select label="Example choices" multiple options={[{ value: 'one', label: 'One' }, { value: 'two', label: 'Two' }]} />)
+  const options = screen.getByRole('listbox', { name: 'Example choices' })
+  await user.selectOptions(options, ['one', 'two'])
+  expect(options).toHaveValue(['one', 'two'])
+})
+
+test('badges communicate their labels without adding live regions and skeletons are decorative', () => {
+  const { container } = render(<>
+    <Badge>Planned</Badge><Badge variant="success">Ready</Badge><Badge variant="warning">Review</Badge>
+    <Badge variant="error">Unavailable</Badge><Badge variant="info">Information</Badge>
+    <Skeleton />
+  </>)
+  for (const label of ['Planned', 'Ready', 'Review', 'Unavailable', 'Information']) expect(screen.getByText(label)).toBeVisible()
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  expect(container.querySelector('div[aria-hidden="true"]')).toBeInTheDocument()
 })

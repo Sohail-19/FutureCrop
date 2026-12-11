@@ -12,6 +12,10 @@ const artwork = {
   chevronDown: <path d="m6 9 6 6 6-6" />,
   forward: <path d="M5 12h14m-6-6 6 6-6 6" />,
   back: <path d="M19 12H5m6-6-6 6 6 6" />,
+  info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-8h.01" /></>,
+  success: <><circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16 9" /></>,
+  warning: <path d="M12 3 2.5 20h19L12 3Zm0 7v4m0 3h.01" />,
+  error: <><circle cx="12" cy="12" r="9" /><path d="M9 9l6 6m0-6-6 6" /></>,
 } satisfies Record<string, ReactNode>
 
 export type IconName = keyof typeof artwork

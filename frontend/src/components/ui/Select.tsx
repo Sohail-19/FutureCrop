@@ -1,5 +1,6 @@
 import type { ComponentPropsWithRef } from 'react'
 import { Field } from './Field'
+import { Icon } from '../Icon'
 
 type SelectProps = Omit<ComponentPropsWithRef<'select'>, 'children'> & {
   label: string
@@ -14,23 +15,29 @@ export function Select({
   options,
   helperText,
   error,
+  required,
   className = '',
   'aria-describedby': describedBy,
   ...props
 }: SelectProps) {
+  const dropdown = !props.multiple && (props.size ?? 1) <= 1
   return (
-    <Field id={id} label={label} helperText={helperText} error={error} describedBy={describedBy}>
+    <Field id={id} label={label} helperText={helperText} error={error} describedBy={describedBy} required={required}>
       {(attributes) => (
-        <select
-          {...props}
-          {...attributes}
-          aria-invalid={error ? true : props['aria-invalid']}
-          className={`field-control ${className}`}
-        >
-          {options.map(({ value, label, disabled }) => (
-            <option key={value} value={value} disabled={disabled}>{label}</option>
-          ))}
-        </select>
+        <div className="relative">
+          <select
+            {...props}
+            {...attributes}
+            required={required}
+            aria-invalid={error ? true : props['aria-invalid']}
+            className={`field-control ${dropdown ? 'appearance-none pe-9' : ''} ${className}`}
+          >
+            {options.map(({ value, label, disabled }) => (
+              <option key={value} value={value} disabled={disabled}>{label}</option>
+            ))}
+          </select>
+          {dropdown && <Icon name="chevronDown" className={`pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 ${props.disabled ? 'text-disabled-ink' : 'text-muted'}`} />}
+        </div>
       )}
     </Field>
   )

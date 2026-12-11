@@ -1,4 +1,5 @@
 import type { ComponentPropsWithoutRef } from 'react'
+import { Icon } from '../Icon'
 
 const variants = {
   info: 'border-info-ink bg-info-soft text-info-ink',
@@ -27,10 +28,13 @@ export function Alert({
     <div
       {...props}
       role={role}
-      className={`rounded-control border-s-4 px-3 py-3 text-sm ${variants[variant]} ${className}`}
+      className={`flex items-start gap-2.5 rounded-control border-s-4 px-3 py-3 text-sm ${variants[variant]} ${className}`}
     >
-      {heading && <p className="font-semibold">{heading}</p>}
-      <div>{children}</div>
+      <Icon name={variant} className="mt-0.5 size-4" />
+      <div className="min-w-0 wrap-anywhere">
+        {heading && <p className="font-semibold">{heading}</p>}
+        <div>{children}</div>
+      </div>
     </div>
   )
 }

@@ -97,6 +97,14 @@ The theme tests compare actual element bounds at identical viewport sizes and da
 
 To reproduce the owner smoke check, start the modern frontend and backend as described in the [README](../README.md). Use a clean browser context to check System, then select Light and Dark and reload a module URL after each change. Change the OS appearance to verify that only System follows it. At 320 and 393 px check that Theme and the navigation drawer both fit in the header. Use Tab to reach Theme and the browser's normal select-menu keys to choose and confirm an option. Open `/dev/design-system`, enter a preview label, select a density, and change the theme before submitting. Verify the input remains and review the Hindi and rupee specimens. Stop and restart the backend and check that the two Retry controls still work from the Dashboard. During a theme change with stable data, Network should show no new readiness, registry, or module-status request.
 
+## Component surface and motion verification
+
+Run `npm test -- tests/ui.test.tsx` and `npm run test:e2e -- e2e/components.spec.ts e2e/mobile.spec.ts e2e/theme.spec.ts` from `frontend/`. VF.3 adds seven Vitest cases covering Card surfaces and static semantics, idle/busy button identity, required/disabled fields, native multiple selection, and labeled badges and decorative skeletons. The four new Playwright definitions cover geometry and form state, motion, glass and its fallback, and mobile layout. All 38 prior Playwright definitions remain.
+
+The browser suite checks Light/Dark bounds within 0.6 CSS px at 320, 393, 768, 1024, and 1440 px after font loading, plus scroll, drafts, density, button activation, and zero showcase API requests. The glass test samples composited screenshot pixels behind text over the actual showcase gradient. To exercise fallback, it intercepts the served Vite stylesheet, makes the backdrop-filter `@supports` condition evaluate false, and reruns the page without changing the base rule. It verifies the opaque color, border, unchanged geometry, contrast, and link/form operation in both themes. The theme contrast test also checks opaque control, status, and API error states.
+
+The VF.3 browser run passed 80 development and four production-preview executions across 42 unique definitions, with zero failures, skips, flaky results, or retries. The full regression suites passed 86 Vitest and 83 pytest cases. Review screenshots are local in `frontend/test-results/vf3-review/` and remain ignored.
+
 ## Adding tests for future modules
 
 1. Add API contract cases to the Node suite when request construction, validation, or error handling changes. Keep fixtures typed or deliberately malformed as required by the case.

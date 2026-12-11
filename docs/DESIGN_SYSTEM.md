@@ -27,7 +27,15 @@ The app has one React tree and one router. The [ThemeProvider](../frontend/src/t
 | `line`, `control`, `focus` | `#CBDED4`, `#69867A`, `#087553` | `#345448`, `#789B8B`, `#68E7B8` | Decorative divider, control boundary, and focus outline |
 | `nav`, `nav-active` | `#E4F1E9`, `#CAEADB` | `#0D251E`, `#1B4034` | Sidebar and drawer backgrounds and selected destination |
 
-Use the explicit semantic pairs for success, warning, error, information, and disabled states. Use labeled states alongside color. The theme defines tint, an opaque fallback, and shadow values for later glass work. The current interface uses readable opaque surfaces.
+Use the explicit semantic pairs for success, warning, error, information, and disabled states. Use labeled states alongside color. Forms, alerts, and dense content use opaque surfaces.
+
+## Surface variants
+
+`Card` accepts a `surface` prop with `standard` (default), `elevated`, and `glass`. All three preserve the same slots and padding. Standard is opaque with a subtle border and shadow. Elevated is opaque with a distinct elevation shadow. Glass uses `--fc-glass`, `--fc-glass-opacity`, `--fc-glass-border`, `--fc-glass-shadow`, and `--fc-glass-highlight`. Its default `--fc-glass-fallback` is opaque. A CSS feature query enables the 76% tint and backdrop filter when supported. The blur is 8 px below 768 px, 12 px from 768 px, and 16 px from 1024 px at the default root font size. [Surface CSS](../frontend/src/styles/surfaces.css) · [Theme tokens](../frontend/src/styles/themes.css)
+
+Glass is used on one development showcase specimen over a controlled theme-specific gradient. Dashboard navigation cards remain solid and use the same interactive treatment as the showcase's native link. Static cards have no default focus stop or hover lift. Keep glass separate from opaque fields, alerts, and reading surfaces. Any additional use over artwork requires a fresh contrast check.
+
+## Rendered contrast
 
 The Light muted foreground changed from `#52796F` to `#4B7066`. Solid canvas contrast increased from 4.48:1 to 5.08:1, and the browser-measured panel pair was 5.51:1. Using `#07694C` for Light action text retains the approved `#087F5B` primary fill and increases secondary-button contrast from 4.27:1 to 5.72:1. These measurements describe individual rendered states and palette pairs. Recheck new surfaces and states as components evolve.
 
@@ -42,11 +50,17 @@ The Light muted foreground changed from `#52796F` to `#4B7066`. Solid canvas con
 | Active navigation link | 6.68:1 | 8.20:1 |
 | Backend readiness badge | 7.21:1 | 8.74:1 |
 | Input text | 14.31:1 | 13.84:1 |
+| Input placeholder | 5.51:1 | 6.85:1 |
 | Validation error | 8.31:1 | 10.04:1 |
+| Empty state description | 4.76:1 | 5.79:1 |
+| API error message | 7.51:1 | 8.51:1 |
 | Theme selector boundary | 3.97:1 | 4.92:1 |
 | Theme selector focus outline | 5.71:1 | 9.84:1 |
+| Glass heading over the specimen gradient | 13.60:1 | 12.87:1 |
+| Glass description over the specimen gradient | 5.25:1 | 6.30:1 |
+| Solid fallback description | 5.51:1 | 5.82:1 |
 
-The browser checks used actual foregrounds and composited ancestor backgrounds in Chromium, Firefox, and WebKit. The targets were 4.5:1 for normal text and 3:1 for relevant control boundaries and focus. These checks cover representative states. Physical-device and actual screen-reader verification remain open.
+The tests use the actual foreground and composed background in Chromium, Firefox, and WebKit. For glass, the reported minimum is sampled behind the heading or paragraph from the actual filtered browser screenshot with the text temporarily transparent. The targets were 4.5:1 for normal text and 3:1 for relevant control boundaries and focus. The glass figures apply to the showcase gradient. Accessibility review on physical devices and with actual screen readers remains open. [Test method](TESTING.md#component-surface-and-motion-verification)
 
 ## Typography, spacing, and motion
 
@@ -58,7 +72,9 @@ The browser checks used actual foregrounds and composited ancestor backgrounds i
 | Spacing | Use the 4px scale. Start with 16px page gutters and card padding on small screens. Increase gutters before widening text measures. |
 | Radii and elevation | 10px controls and 16px panels. Use the subtle panel shadow on cards and a solid border to delineate surfaces. |
 | Focus | Use the shared 2px outline with 3px offset. Check contrast if placing a control on a new background. |
-| Motion | Keep existing 150ms control transitions. The decorative mark may transition its tint over 350ms. Theme surfaces and text change together to preserve readability. The mark transition and existing spinner/skeleton motion are disabled when reduced motion is requested. |
+| Motion | Buttons use 150 ms for color, shadow, and a one-pixel press. Interactive cards use 180 ms for color, shadow, and a two-pixel hover lift on hover-capable devices. The brand tint uses 350 ms. The spinner rotates every 900 ms and the skeleton shimmer sweeps every 1,800 ms while rendered. |
+
+Control easing is `cubic-bezier(0.2, 0, 0, 1)` and emphasis easing is `cubic-bezier(0.2, 0.65, 0.3, 1)`. The 150 ms tooltip, 220 ms modal, 250 ms drawer and page, 300 ms card reveal, and 700 ms chart reveal durations are reserved tokens. Reduced motion stops decorative transitions, press and hover translation, rotation, and shimmer. Focus, pressed shadow feedback, and loading text and shapes remain visible. [Motion tokens](../frontend/src/styles/motion.css)
 
 ### Local font files and brand assets
 
@@ -70,9 +86,9 @@ The [Orbit Crop SVG](../frontend/src/assets/brand/orbit-crop-mark.svg) uses one 
 
 | Component | Use and API |
 |---|---|
-| [Button](../frontend/src/components/ui/Button.tsx) | Primary, secondary, outline, ghost, and danger variants. Sizes `sm`, `md`, and `lg`. Accepts native button attributes and defaults to `type="button"`. Loading disables activation, sets `aria-busy`, and displays a loading label. |
-| [Card](../frontend/src/components/ui/Card.tsx) | Consistent surface and spacing. Pass body content as children and supply optional `header` and `footer` slots. |
-| [Input](../frontend/src/components/ui/Input.tsx) and [Select](../frontend/src/components/ui/Select.tsx) | Native controls with labels, helper text, errors, and disabled states. Select takes an `options` array. Both associate supplied descriptions and errors with the control. |
+| [Button](../frontend/src/components/ui/Button.tsx) | Primary, secondary, outline, ghost, and danger variants. Sizes `sm`, `md`, and `lg`. Accepts native button attributes and defaults to `type="button"`. When `loading` is supplied for idle and busy states, both labels reserve space. Loading disables activation, sets `aria-busy`, and exposes the loading label. |
+| [Card](../frontend/src/components/ui/Card.tsx) | `standard`, `elevated`, and `glass` surface options with unchanged children, `header`, and `footer` slots. For navigation or actions, use a native link or button with its own focus. |
+| [Input](../frontend/src/components/ui/Input.tsx) and [Select](../frontend/src/components/ui/Select.tsx) | Native controls with labels, required markers, helper text, errors, and disabled states. Select takes an `options` array and retains native listbox behavior for multiple/size. Both associate supplied descriptions and errors with the control. |
 | [Badge](../frontend/src/components/ui/Badge.tsx) | Neutral, success, warning, error, and information status labels. |
 | [Alert](../frontend/src/components/ui/Alert.tsx) | Information, success, warning, and error messages. Use `announcement="polite"` for live status updates and `"assertive"` for urgent messages. Static messages default to ordinary content. |
 | [Spinner](../frontend/src/components/ui/Spinner.tsx) | Standalone loading status with visible text. Set `decorative` when the parent supplies the loading text. |

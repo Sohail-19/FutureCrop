@@ -1,4 +1,9 @@
 import { dashboard, expect, expectRegistry, readiness, test } from './fixtures'
+import { expectShowcaseGeometry } from './componentChecks'
+
+test('showcase controls and identical theme geometry fit both mobile widths', async ({ page }) => {
+  await expectShowcaseGeometry(page, [320, 393])
+})
 
 test('the theme selector fits beside navigation at both mobile widths and keeps card geometry', async ({ page }) => {
   await page.goto('/')

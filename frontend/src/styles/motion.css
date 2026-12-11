@@ -1,0 +1,64 @@
+@theme static {
+  --ease-control: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasis: cubic-bezier(0.2, 0.65, 0.3, 1);
+  --default-transition-duration: 150ms;
+  --duration-button: 150ms;
+  --duration-card-hover: 180ms;
+  --duration-tooltip: 150ms;
+  --duration-modal: 220ms;
+  --duration-drawer: 250ms;
+  --duration-page: 250ms;
+  --duration-card-reveal: 300ms;
+  --duration-theme: 350ms;
+  --duration-chart-reveal: 700ms;
+  --duration-spinner: 900ms;
+  --duration-shimmer: 1800ms;
+}
+
+@keyframes spinner-rotate {
+  to { transform: rotate(1turn); }
+}
+
+@keyframes skeleton-sweep {
+  to { transform: translateX(100%); }
+}
+
+@layer components {
+  .ui-button:enabled:active {
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .ui-button:enabled {
+      transition: background-color var(--duration-button) var(--ease-control),
+        color var(--duration-button) var(--ease-control),
+        border-color var(--duration-button) var(--ease-control),
+        box-shadow var(--duration-button) var(--ease-control),
+        transform var(--duration-button) var(--ease-control);
+    }
+
+    .ui-button:enabled:active { transform: translateY(1px); }
+
+    .interactive-card {
+      transition: border-color var(--duration-card-hover) var(--ease-emphasis),
+        background-color var(--duration-card-hover) var(--ease-emphasis),
+        box-shadow var(--duration-card-hover) var(--ease-emphasis),
+        transform var(--duration-card-hover) var(--ease-emphasis);
+    }
+
+    @media (hover: hover) {
+      .interactive-card:hover { transform: translateY(-2px); }
+    }
+
+    .spinner-mark { animation: spinner-rotate var(--duration-spinner) linear infinite; }
+
+    .skeleton-shimmer::after {
+      position: absolute;
+      inset: 0;
+      content: '';
+      background: linear-gradient(105deg, transparent 30%, var(--fc-shimmer) 50%, transparent 70%);
+      transform: translateX(-100%);
+      animation: skeleton-sweep var(--duration-shimmer) var(--ease-emphasis) infinite;
+    }
+  }
+}

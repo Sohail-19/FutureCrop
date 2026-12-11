@@ -99,14 +99,14 @@ test('the showcase retains the draft and density, loads local type, and honors r
   expect(paths).not.toContain(apiOrigin)
 })
 
-async function renderedContrast(locator: Locator, part: 'text' | 'border' | 'focus' = 'text') {
+async function renderedContrast(locator: Locator, part: 'text' | 'placeholder' | 'border' | 'focus' = 'text') {
   return locator.evaluate((element, part) => {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 1
     const context = canvas.getContext('2d', { willReadFrequently: true })!
     const style = getComputedStyle(element)
     const backgrounds: string[] = []
-    let current = part === 'text' ? element : element.parentElement
+    let current = part === 'text' || part === 'placeholder' ? element : element.parentElement
     while (current) {
       backgrounds.unshift(getComputedStyle(current).backgroundColor)
       current = current.parentElement
@@ -125,7 +125,9 @@ async function renderedContrast(locator: Locator, part: 'text' | 'border' | 'foc
     paint('white')
     backgrounds.forEach(paint)
     const background = luminance()
-    paint(part === 'text' ? style.color : part === 'border' ? style.borderTopColor : style.outlineColor)
+    if (part === 'placeholder') context.globalAlpha = Number(getComputedStyle(element, '::placeholder').opacity)
+    paint(part === 'placeholder' ? getComputedStyle(element, '::placeholder').color
+      : part === 'text' ? style.color : part === 'border' ? style.borderTopColor : style.outlineColor)
     const foreground = luminance()
     return (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05)
   }, part)
@@ -137,7 +139,7 @@ test('normal text, control boundaries and focus meet measured contrast in both t
   await expectRegistry(page)
   const theme = page.getByRole('combobox', { name: 'Theme' })
   const measurements: Record<string, number> = {}
-  async function measure(key: string, locator: Locator, target: number, part?: 'border' | 'focus') {
+  async function measure(key: string, locator: Locator, target: number, part?: 'placeholder' | 'border' | 'focus') {
     const value = await renderedContrast(locator, part)
     measurements[key] = Number(value.toFixed(3))
     expect.soft(value, key).toBeGreaterThanOrEqual(target)
@@ -171,7 +173,12 @@ test('normal text, control boundaries and focus meet measured contrast in both t
   for (const appearance of ['light', 'dark']) {
     await theme.selectOption(appearance)
     await expect(page.locator('html')).toHaveAttribute('data-theme', appearance)
-    await measure(`${appearance} primary button`, page.getByRole('button', { name: 'Primary', exact: true }), 4.5)
+    const primary = page.getByRole('button', { name: 'Primary', exact: true })
+    await measure(`${appearance} primary button`, primary, 4.5)
+    await page.keyboard.press('Tab')
+    await primary.focus()
+    await expect(primary).toHaveCSS('outline-style', 'solid')
+    await measure(`${appearance} primary button focus`, primary, 3, 'focus')
     const secondary = page.getByRole('button', { name: 'Secondary', exact: true })
     await measure(`${appearance} secondary button`, secondary, 4.5)
     await secondary.hover()
@@ -179,8 +186,27 @@ test('normal text, control boundaries and focus meet measured contrast in both t
     await page.mouse.move(1, 1)
     await measure(`${appearance} muted text on elevated surface`, page.getByText('Muted text for supporting details.'), 4.5)
     await measure(`${appearance} input text`, input, 4.5)
+    await measure(`${appearance} input placeholder`, input, 4.5, 'placeholder')
     await measure(`${appearance} invalid input border`, input, 3, 'border')
     await measure(`${appearance} validation error`, error, 4.5)
+    const density = page.getByRole('combobox', { name: 'Display density' })
+    await measure(`${appearance} native select text`, density, 4.5)
+    await measure(`${appearance} native select boundary`, density, 3, 'border')
+    await measure(`${appearance} empty state text`, page.getByText('Try a sample label in the form controls above.'), 4.5)
+    for (const badge of ['Neutral', 'Success', 'Warning', 'Error', 'Information']) {
+      await measure(`${appearance} ${badge} badge`, page.getByRole('listitem').getByText(badge, { exact: true }), 4.5)
+    }
+    for (const [variant, label] of Object.entries({ info: 'A note about the current view.', success: 'An action completed.', warning: 'Review before continuing.', error: 'Check the required input.' })) {
+      await measure(`${appearance} ${variant} alert`, page.getByText(label, { exact: true }), 4.5)
+    }
+  }
+  await page.route(apiOrigin + registryPath, (route) => route.abort('failed'))
+  await page.goto('/')
+  const unavailable = page.getByRole('status').filter({ hasText: 'Live module metadata unavailable' })
+  for (const appearance of ['light', 'dark']) {
+    await theme.selectOption(appearance)
+    await expect(unavailable).toContainText('The backend could not be reached.')
+    await measure(`${appearance} API error`, unavailable.getByText('The backend could not be reached. Check the connection and try again.'), 4.5)
   }
   await testInfo.attach('rendered-contrast', { body: JSON.stringify(measurements, null, 2), contentType: 'application/json' })
 })

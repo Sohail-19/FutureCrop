@@ -47,8 +47,18 @@
   --fc-field-mid: light-dark(#2c7851, #286c50);
   --fc-field-near: light-dark(#438e5e, #378062);
   --fc-field-lines: light-dark(#a7ce97, #7fb890);
-  --fc-glass: light-dark(rgb(255 255 255 / 76%), rgb(16 43 36 / 76%));
+  --fc-glass-opacity: 76%;
+  --fc-glass: light-dark(rgb(255 255 255 / var(--fc-glass-opacity)), rgb(16 43 36 / var(--fc-glass-opacity)));
   --fc-glass-fallback: var(--fc-elevated);
+  --fc-glass-border: light-dark(#9ebfaf, #557e6e);
+  --fc-glass-highlight: inset 0 1px light-dark(rgb(255 255 255 / 85%), rgb(145 215 187 / 18%));
+  --fc-glass-shadow: 0 8px 24px light-dark(rgb(13 48 38 / 11%), rgb(0 0 0 / 24%));
+  --fc-elevated-shadow: 0 5px 18px light-dark(rgb(13 48 38 / 11%), rgb(0 0 0 / 28%));
+  --fc-interactive-hover: light-dark(#edf7f1, #16382e);
+  --fc-specimen-from: light-dark(#d5ece0, #102f25);
+  --fc-specimen-to: light-dark(#f3ead3, #26503f);
+  --fc-skeleton: light-dark(#dceae2, #294b3e);
+  --fc-shimmer: light-dark(rgb(255 255 255 / 57%), rgb(118 196 164 / 22%));
   --fc-shadow: 0 1px 3px light-dark(rgb(13 48 38 / 9%), rgb(0 0 0 / 35%));
 }
 

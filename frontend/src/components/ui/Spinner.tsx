@@ -13,7 +13,7 @@ export function Spinner({ label = 'Loading…', decorative = false, className = 
     >
       <span
         aria-hidden="true"
-        className="size-4 shrink-0 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin"
+        className="spinner-mark size-4 shrink-0 rounded-full border-2 border-current border-r-transparent"
       />
       {!decorative && <span>{label}</span>}
     </span>

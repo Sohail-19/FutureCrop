@@ -6,7 +6,7 @@ export function Skeleton({ className = '' }: SkeletonProps) {
   return (
     <div
       aria-hidden="true"
-      className={`min-h-3 rounded-control bg-line motion-safe:animate-pulse ${className}`}
+      className={`skeleton-shimmer relative min-h-3 overflow-hidden rounded-control ${className}`}
     />
   )
 }

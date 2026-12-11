@@ -12,16 +12,18 @@ export function Input({
   label,
   helperText,
   error,
+  required,
   className = '',
   'aria-describedby': describedBy,
   ...props
 }: InputProps) {
   return (
-    <Field id={id} label={label} helperText={helperText} error={error} describedBy={describedBy}>
+    <Field id={id} label={label} helperText={helperText} error={error} describedBy={describedBy} required={required}>
       {(attributes) => (
         <input
           {...props}
           {...attributes}
+          required={required}
           aria-invalid={error ? true : props['aria-invalid']}
           className={`field-control ${className}`}
         />
