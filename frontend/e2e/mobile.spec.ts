@@ -1,5 +1,38 @@
 import { dashboard, expect, expectRegistry, readiness, test } from './fixtures'
 
+test('the theme selector fits beside navigation at both mobile widths and keeps card geometry', async ({ page }) => {
+  await page.goto('/')
+  await expectRegistry(page)
+  await page.evaluate(() => document.fonts.ready)
+  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const drawer = page.getByRole('button', { name: 'Open navigation' })
+  const card = dashboard(page).getByRole('link', { name: 'Crop Intelligence' })
+  for (const width of [320, 393]) {
+    await page.setViewportSize({ width, height: 852 })
+    await theme.selectOption('light')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    const before = await card.boundingBox()
+    await theme.selectOption('dark')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    const after = await card.boundingBox()
+    expect(before).not.toBeNull()
+    expect(after).not.toBeNull()
+    if (before && after) {
+      for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(before[key] - after[key])).toBeLessThan(0.6)
+    }
+    const header = await page.getByRole('banner').evaluate((element) => {
+      const brand = element.querySelector('a')!.getBoundingClientRect()
+      const select = element.querySelector('select')!.getBoundingClientRect()
+      const menu = element.querySelector('button[aria-controls="mobile-navigation"]')!.getBoundingClientRect()
+      return { overlaps: brand.right > select.left || select.right > menu.left, overflow: document.documentElement.scrollWidth > innerWidth, touchHeight: select.height }
+    })
+    expect(header).toEqual({ overlaps: false, overflow: false, touchHeight: 44 })
+    await drawer.click()
+    await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible()
+    await page.getByRole('button', { name: 'Close navigation' }).click()
+  }
+})
+
 test('both mobile widths fit the connected Dashboard', async ({ page }) => {
   await page.goto('/')
   await expectRegistry(page)

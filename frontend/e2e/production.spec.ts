@@ -52,3 +52,39 @@ test('production does not expose the development showcase', async ({ page }) => 
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Use sample label' })).toBeHidden()
 })
+
+test('same-origin bootstrap applies the saved theme and paints its canvas before the app module loads', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.addInitScript(() => localStorage.setItem('futurecrop.theme', 'dark'))
+  await page.route('**/weather', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, headers: {
+      ...response.headers(),
+      'content-security-policy': "script-src 'self'; style-src 'self'; font-src 'self'",
+    } })
+  })
+  const gate = Promise.withResolvers<void>()
+  await page.route('**/assets/index-*.js', async (route) => {
+    await gate.promise
+    await route.continue()
+  })
+  const bootstrap = page.waitForResponse('**/theme-init.js')
+  try {
+    await page.goto('/weather', { waitUntil: 'commit' })
+    const response = await bootstrap
+    expect(response.ok()).toBe(true)
+    expect(response.headers()['content-type']).toMatch(/javascript/)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(7, 23, 19)')
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
+    await expect(page.locator('#root')).toBeEmpty()
+  } finally {
+    gate.resolve()
+  }
+  await expect(page.getByRole('main', { name: 'AgriWeather Intelligence' })).toContainText('23 planned features')
+  await expect(page.getByRole('combobox', { name: 'Theme' })).toHaveValue('dark')
+  const favicon = await page.request.get('/favicon.svg')
+  expect(favicon.ok()).toBe(true)
+  expect(favicon.headers()['content-type']).toContain('image/svg+xml')
+  expect(await favicon.text()).toContain('viewBox="0 0 48 48"')
+})

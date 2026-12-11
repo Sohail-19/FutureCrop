@@ -1,0 +1,186 @@
+import type { Locator } from '@playwright/test'
+import { dashboard, expect, expectRegistry, modulePath, readiness, readinessPath, registryPath, test } from './fixtures'
+import { apiOrigin } from './servers'
+
+test('System follows the browser, and both explicit settings persist and override it', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/')
+  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const root = page.locator('html')
+  await expect(theme).toHaveValue('system')
+  await expect(root).toHaveCSS('color-scheme', 'dark')
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(root).toHaveAttribute('data-theme', 'light')
+  await theme.selectOption('dark')
+  await page.reload()
+  await expect(theme).toHaveValue('dark')
+  await expect(root).toHaveCSS('color-scheme', 'dark')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await theme.focus()
+  await expect(theme).toBeFocused()
+  await theme.press('l')
+  await expect(theme).toHaveValue('light')
+  await expect(root).toHaveAttribute('data-theme', 'light')
+  await page.reload()
+  await expect(theme).toHaveValue('light')
+  await expect(root).toHaveCSS('color-scheme', 'light')
+  await theme.selectOption('system')
+  await page.reload()
+  await expect(theme).toHaveValue('system')
+  await expect(root).toHaveCSS('color-scheme', 'dark')
+})
+
+test('Light and Dark preserve Dashboard geometry, scroll, module status and API requests', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  const requests: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.origin === apiOrigin) requests.push(url.pathname)
+  })
+  await page.goto('/')
+  await expect(readiness(page)).toHaveText('Backend foundation ready')
+  await expectRegistry(page)
+  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const measure = () => dashboard(page).evaluate(async (main) => {
+    await document.fonts.ready
+    const surfaces = [main, ...document.querySelectorAll('header, aside'), ...main.querySelectorAll('section, a[href]')]
+    return surfaces.map((element) => element.getBoundingClientRect().toJSON() as { x: number; y: number; width: number; height: number })
+  })
+  for (const width of [768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 450 })
+    await theme.selectOption('light')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    await page.evaluate(() => window.scrollTo(0, 125))
+    const scroll = await page.evaluate(() => window.scrollY)
+    expect(scroll).toBeGreaterThan(0)
+    const before = await measure()
+    await theme.selectOption('dark')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    const after = await measure()
+    expect(after).toHaveLength(before.length)
+    for (const [index, box] of after.entries()) {
+      for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(box[key] - before[index][key])).toBeLessThan(0.6)
+    }
+    expect(await page.evaluate(() => ({ y: window.scrollY, overflow: document.documentElement.scrollWidth > innerWidth }))).toEqual({ y: scroll, overflow: false })
+    await expectRegistry(page)
+  }
+  expect(requests.sort()).toEqual([readinessPath, registryPath].sort())
+  const weatherMetadata = page.waitForResponse(apiOrigin + modulePath('weather'))
+  await dashboard(page).getByRole('link', { name: 'AgriWeather Intelligence' }).click()
+  expect((await weatherMetadata).ok()).toBe(true)
+  const weather = page.getByRole('main', { name: 'AgriWeather Intelligence' })
+  await expect(weather).toContainText('23 planned features')
+  await theme.selectOption('light')
+  await expect(page).toHaveURL(/\/weather$/)
+  await expect(weather).toContainText('23 planned features')
+  expect(requests.sort()).toEqual([readinessPath, registryPath, modulePath('weather')].sort())
+})
+
+test('the showcase retains the draft and density, loads local type, and honors reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' })
+  const paths: string[] = []
+  page.on('request', (request) => paths.push(new URL(request.url()).origin))
+  await page.goto('/dev/design-system')
+  const draft = page.getByRole('textbox', { name: 'Preview label' })
+  const density = page.getByRole('combobox', { name: 'Display density' })
+  await draft.fill('A retained preview')
+  await density.selectOption('compact')
+  const theme = page.getByRole('combobox', { name: 'Theme' })
+  await theme.selectOption('dark')
+  await expect(draft).toHaveValue('A retained preview')
+  await expect(density).toHaveValue('compact')
+  await expect(page.locator('.brand-mark')).toHaveCSS('transition-duration', '0s')
+  await page.getByRole('button', { name: 'Apply preview' }).click()
+  await expect(page.getByRole('heading', { name: 'A retained preview' })).toBeVisible()
+  expect(await page.evaluate(async () => {
+    const samples = [['700 18px Manrope', 'FutureCrop'], ['400 16px Inter', 'Body'], ['400 16px "Noto Sans Devanagari"', 'खेती ₹']]
+    return Promise.all(samples.map(async ([font, text]) => (await document.fonts.load(font, text)).some((face) => face.status === 'loaded')))
+  })).toEqual([true, true, true])
+  expect(paths).not.toContain(apiOrigin)
+})
+
+async function renderedContrast(locator: Locator, part: 'text' | 'border' | 'focus' = 'text') {
+  return locator.evaluate((element, part) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    const context = canvas.getContext('2d', { willReadFrequently: true })!
+    const style = getComputedStyle(element)
+    const backgrounds: string[] = []
+    let current = part === 'text' ? element : element.parentElement
+    while (current) {
+      backgrounds.unshift(getComputedStyle(current).backgroundColor)
+      current = current.parentElement
+    }
+    const paint = (color: string) => {
+      context.fillStyle = color
+      context.fillRect(0, 0, 1, 1)
+    }
+    const luminance = () => {
+      const rgb = [...context.getImageData(0, 0, 1, 1).data].slice(0, 3).map((value) => {
+        const channel = value / 255
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+      })
+      return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722
+    }
+    paint('white')
+    backgrounds.forEach(paint)
+    const background = luminance()
+    paint(part === 'text' ? style.color : part === 'border' ? style.borderTopColor : style.outlineColor)
+    const foreground = luminance()
+    return (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05)
+  }, part)
+}
+
+test('normal text, control boundaries and focus meet measured contrast in both themes', async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' })
+  await page.goto('/')
+  await expectRegistry(page)
+  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const measurements: Record<string, number> = {}
+  async function measure(key: string, locator: Locator, target: number, part?: 'border' | 'focus') {
+    const value = await renderedContrast(locator, part)
+    measurements[key] = Number(value.toFixed(3))
+    expect.soft(value, key).toBeGreaterThanOrEqual(target)
+  }
+
+  for (const appearance of ['light', 'dark']) {
+    await theme.selectOption(appearance)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', appearance)
+    await measure(`${appearance} module text`, dashboard(page).getByRole('heading', { name: 'Planned modules' }), 4.5)
+    await measure(`${appearance} muted text on panel`, dashboard(page).getByText('Registered modules', { exact: true }), 4.5)
+    const navigation = page.getByRole('navigation', { name: 'Primary navigation' })
+    await measure(`${appearance} navigation`, navigation.getByRole('link', { name: 'Crop Intelligence' }), 4.5)
+    await measure(`${appearance} active navigation`, navigation.getByRole('link', { name: 'Dashboard' }), 4.5)
+    await measure(`${appearance} readiness badge`, readiness(page).getByText('Backend foundation ready'), 4.5)
+    await measure(`${appearance} theme selector text`, theme, 4.5)
+    await measure(`${appearance} theme selector border`, theme, 3, 'border')
+    await theme.focus()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Shift+Tab')
+    await theme.focus()
+    await expect(theme).toHaveCSS('outline-style', 'solid')
+    await measure(`${appearance} theme selector focus`, theme, 3, 'focus')
+  }
+
+  await page.goto('/dev/design-system')
+  const input = page.getByRole('textbox', { name: 'Preview label' })
+  const apply = page.getByRole('button', { name: 'Apply preview' })
+  await apply.click()
+  const error = page.getByText('Enter a preview label.', { exact: true })
+  await expect(error).toBeVisible()
+  for (const appearance of ['light', 'dark']) {
+    await theme.selectOption(appearance)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', appearance)
+    await measure(`${appearance} primary button`, page.getByRole('button', { name: 'Primary', exact: true }), 4.5)
+    const secondary = page.getByRole('button', { name: 'Secondary', exact: true })
+    await measure(`${appearance} secondary button`, secondary, 4.5)
+    await secondary.hover()
+    await measure(`${appearance} secondary button hover`, secondary, 4.5)
+    await page.mouse.move(1, 1)
+    await measure(`${appearance} muted text on elevated surface`, page.getByText('Muted text for supporting details.'), 4.5)
+    await measure(`${appearance} input text`, input, 4.5)
+    await measure(`${appearance} invalid input border`, input, 3, 'border')
+    await measure(`${appearance} validation error`, error, 4.5)
+  }
+  await testInfo.attach('rendered-contrast', { body: JSON.stringify(measurements, null, 2), contentType: 'application/json' })
+})

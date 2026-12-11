@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 
 const artwork = {
-  brand: <><path d="M12 20v-8m0 4c-4 0-7-3-7-7 4 0 7 3 7 7Zm0-3c0-4 3-7 7-7 0 4-3 7-7 7Z" /><path d="M6 20h12" opacity=".65" /></>,
   dashboard: <><rect x="3.5" y="3.5" width="7" height="7" rx="1" /><rect x="13.5" y="3.5" width="7" height="7" rx="1" /><rect x="3.5" y="13.5" width="7" height="7" rx="1" /><rect x="13.5" y="13.5" width="7" height="7" rx="1" /></>,
   crop: <><path d="M12 21v-9m0 3c-4.5 0-8-3.5-8-8 4.5 0 8 3.5 8 8Zm0-2c0-5 3.5-8 8-8 0 4.5-3.5 8-8 8ZM8 21h8" /></>,
   weather: <><path d="M13.5 7a4 4 0 0 0-6.7 3M8 4l.5-1m5.5 2 1-1m1.5 4H18M4 7 3 6m15.5 13.5H7a4 4 0 1 1 .8-7.9 5.5 5.5 0 0 1 10.4.9 3.5 3.5 0 1 1 .3 7Z" /></>,
@@ -10,6 +9,7 @@ const artwork = {
   assistant: <><path d="M12.5 5H6a3 3 0 0 0-3 3v7a3 3 0 0 0 3 3h1v3l4-3h4a3 3 0 0 0 3-3v-2m0-10 1.2 3.8L23 8l-3.8 1.2L18 13l-1.2-3.8L13 8l3.8-1.2L18 3ZM7 13h5" /></>,
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
+  chevronDown: <path d="m6 9 6 6 6-6" />,
   forward: <path d="M5 12h14m-6-6 6 6-6 6" />,
   back: <path d="M19 12H5m6-6-6 6 6 6" />,
 } satisfies Record<string, ReactNode>

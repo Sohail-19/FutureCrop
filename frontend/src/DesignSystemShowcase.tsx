@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Brand } from './components/layout/Brand'
 import { Alert } from './components/ui/Alert'
 import { Badge } from './components/ui/Badge'
 import { Button } from './components/ui/Button'
@@ -10,6 +11,7 @@ import { PageHeader } from './components/ui/PageHeader'
 import { Select } from './components/ui/Select'
 import { Skeleton } from './components/ui/Skeleton'
 import { Spinner } from './components/ui/Spinner'
+import { ThemeSelector } from './components/ui/ThemeSelector'
 import { moduleNavigation } from './navigation/modules'
 
 const buttonVariants = [
@@ -82,7 +84,7 @@ export function DesignSystemShowcase() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="rounded-panel bg-primary px-5 py-6 text-on-primary sm:px-8 sm:py-8">
+        <div className="rounded-panel bg-hero px-5 py-6 text-hero-ink sm:px-8 sm:py-8">
           <PageHeader
             title="FutureCrop"
             description="AI-powered agricultural decision support platform."
@@ -97,6 +99,11 @@ export function DesignSystemShowcase() {
             </ul>
           </Card>
         </section>
+      </div>
+
+      <div className="sticky top-0 z-10 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-line bg-elevated px-4 py-2">
+        <Brand />
+        <ThemeSelector />
       </div>
 
       <section className="mt-9" aria-labelledby="components">
@@ -204,10 +211,12 @@ export function DesignSystemShowcase() {
         <div className="grid gap-4 md:grid-cols-2">
           <Card header={<h3 className={headingClass}>Typography</h3>}>
             <div className="grid gap-3">
-              <p className="text-display font-bold tracking-tight text-primary">Display</p>
-              <p className="text-lead font-semibold">Section heading</p>
+              <p className="font-heading text-display font-bold tracking-tight text-primary">Display</p>
+              <p className="font-heading text-lead font-semibold">Intelligence for smarter farming</p>
               <p>Body text for instructions and explanations.</p>
               <p className="text-sm text-muted">Muted text for supporting details.</p>
+              <p lang="hi" className="leading-relaxed">खेती के लिए सही जानकारी</p>
+              <p className="font-heading tabular-nums"><span lang="hi">₹ ०१२३४५६७८९</span> · 0123456789</p>
             </div>
           </Card>
 

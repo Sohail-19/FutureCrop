@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import App from '../src/App'
+import { ThemeProvider } from '../src/theme/ThemeProvider'
 import { jsonResponse, mockFetch, registryModules } from './fixtures/api'
 
 const missingDialogMethods = (['showModal', 'close'] as const).filter(
@@ -40,7 +41,7 @@ beforeEach(() => {
 
 function renderAt(path: string) {
   window.history.replaceState({}, '', path)
-  return render(<App />)
+  return render(<ThemeProvider><App /></ThemeProvider>)
 }
 
 function routeFixtures() {

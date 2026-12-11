@@ -3,9 +3,9 @@ import { Spinner } from './Spinner'
 
 const variants = {
   primary: 'border-transparent bg-primary text-on-primary hover:bg-primary-hover',
-  secondary: 'border-transparent bg-secondary-soft text-primary hover:bg-secondary-hover',
-  outline: 'border-control bg-surface text-primary hover:bg-neutral-soft',
-  ghost: 'border-transparent text-primary hover:bg-neutral-soft',
+  secondary: 'border-transparent bg-secondary-soft text-action-ink hover:bg-secondary-hover',
+  outline: 'border-control bg-surface text-action-ink hover:bg-neutral-soft',
+  ghost: 'border-transparent text-action-ink hover:bg-neutral-soft',
   danger: 'border-transparent bg-danger text-on-danger hover:bg-danger-hover',
 }
 

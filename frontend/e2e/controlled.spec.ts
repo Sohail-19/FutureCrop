@@ -33,6 +33,7 @@ test('delayed discovery announces loading at 320px and restores actual counts', 
 
 test('network failure leaves navigation available and one keyboard retry per attempt', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 })
+  await page.emulateMedia({ colorScheme: 'light' })
   let requests = 0
   const gate = Promise.withResolvers<void>()
   await page.route(apiOrigin + registryPath, async (route) => {
@@ -50,6 +51,11 @@ test('network failure leaves navigation available and one keyboard retry per att
     await expect(dashboard(page).getByText(/Reference/)).toBeHidden()
     await expect(dashboard(page).locator('dl')).toHaveCount(0)
     await expect(dashboard(page).getByRole('link')).toHaveCount(5)
+    const theme = page.getByRole('combobox', { name: 'Theme' })
+    await theme.selectOption('dark')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(discoveryError(page)).toContainText('could not be reached')
+    expect(requests).toBe(1)
     const retry = page.getByRole('button', { name: 'Retry module discovery' })
     await retry.focus()
     await expect(retry).toBeFocused()
@@ -61,6 +67,10 @@ test('network failure leaves navigation available and one keyboard retry per att
     await page.keyboard.press('Enter')
     await expect(dashboard(page).getByRole('status')).toHaveText('Loading module metadata…')
     await expect.poll(() => requests).toBe(2)
+    await theme.selectOption('light')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    await expect(dashboard(page).getByRole('status')).toHaveText('Loading module metadata…')
+    expect(requests).toBe(2)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   } finally {
     gate.resolve()

@@ -1,48 +1,70 @@
 # FutureCrop design system
 
-The frontend uses Tailwind CSS v4 and the official Vite plugin. The CSS-first theme lives in [frontend/src/index.css](../frontend/src/index.css). Shared UI lives in [frontend/src/components/ui](../frontend/src/components/ui). The [design-system showcase](../frontend/src/DesignSystemShowcase.tsx) assembles examples with local state and is available at `/dev/design-system` only on the Vite development server.
+The frontend uses Tailwind CSS v4 and the official Vite plugin. This document describes the implemented system. The [approved UI/UX blueprint](UI_UX_BLUEPRINT.md) defines later visual work. Tailwind maps utilities to semantic CSS variables in [index.css](../frontend/src/index.css) and [themes.css](../frontend/src/styles/themes.css). The [development showcase](../frontend/src/DesignSystemShowcase.tsx) has working controls, Light/Dark/System, and English and Hindi type specimens. It works without the API and is excluded from production.
 
 ## Design principles
 
 - Start with a single-column mobile layout. Give inputs, primary actions, and important status messages clear placement.
-- Use agricultural green for primary actions, warm neutrals for surfaces, and amber for limited emphasis. Reserve stronger colors for their intended meanings.
+- Use Emerald Frost and Midnight Emerald semantic surfaces, emerald primary actions, and a harvest accent for limited decorative emphasis.
 - Keep text readable, tap targets generous, layout spacing consistent, and shadow and motion restrained.
-- Use system fonts and lightweight local presentation. Keep development examples clearly labeled and use verified data when building product modules.
+- Serve local fonts with system fallbacks. Keep development examples clearly labeled and use verified data when building product modules.
+
+## Theme preference and first paint
+
+The app has one React tree and one router. The [ThemeProvider](../frontend/src/theme/ThemeProvider.tsx) holds a typed Light, Dark, or System preference above the router. The header and development showcase use the same labeled native selector. Explicit settings and System persist under `futurecrop.theme`. An absent or invalid stored value uses System. When storage is blocked, the page can still change theme for the session. System observes `prefers-color-scheme` changes and removes its listener when the preference changes or the provider unmounts. Explicit choices stay stable as the OS appearance changes.
+
+[The small same-origin bootstrap](../frontend/public/theme-init.js) executes from the HTML head before the app module. It validates the stored preference and supplies `data-theme-preference` and resolved `data-theme` on the document root. The stylesheet sets the matching `color-scheme`. Before attributes exist, CSS can follow the system preference. Production-shaped browser testing held the application script back and observed the expected dark canvas and root attributes with the React root empty. The test used a same-origin script, style, and font policy. Theme selection does not depend on the API, change routes, or recreate the shell.
 
 ## Semantic colors
 
-| Token | Value | Use |
-|---|---|---|
-| `primary`, `on-primary` | `#14532D`, `#FFFFFF` | Primary actions and dark branded surfaces with white text |
-| `secondary`, `secondary-soft` | `#16A34A`, `#E6F4E7` | Secondary brand accents and soft control backgrounds. Use dark primary text on the soft surface. |
-| `accent` | `#D97706` | Limited visual emphasis, including the palette sample |
-| `canvas`, `surface` | `#F7F8F2`, `#FFFFFF` | Page background and card/form surfaces |
-| `ink`, `muted` | `#17251D`, `#48584E` | Main text and readable supporting text |
-| `line`, `control` | `#D8E1D7`, `#758678` | Decorative separators and stronger interactive boundaries |
-| `focus` | `#166534` | Visible focus outline on light surfaces |
-| `neutral-soft`, `neutral-ink` | `#EEF2ED`, `#34483A` | Neutral status |
-| `success-soft`, `success-ink` | `#E6F4E7`, `#14532D` | Successful operations |
-| `warning-soft`, `warning-ink` | `#FFF1D2`, `#78350F` | Caution and review needed |
-| `error-soft`, `error-ink` | `#FCE9E7`, `#991B1B` | Errors and validation feedback |
-| `info-soft`, `info-ink` | `#E9F1FB`, `#1E426E` | Information and help |
-| `danger`, `on-danger` | `#B42318`, `#FFFFFF` | Destructive action styling |
-| `disabled-surface`, `disabled-ink` | `#EDF0EB`, `#526055` | Disabled controls and their labels |
+| Token | Emerald Frost | Midnight Emerald | Use |
+|---|---|---|---|
+| `canvas`, `surface`, `elevated` | `#F1F7F4`, `#FFFFFF`, `#FFFFFF` | `#071713`, `#102B24`, `#16382E` | Canvas, panels and controls, and elevated surfaces |
+| `ink`, `muted` | `#0D3026`, `#4B7066` | `#ECF8F2`, `#91B7A8` | Primary and supporting text |
+| `primary`, `on-primary` | `#087F5B`, `#FFFFFF` | `#36D399`, `#071713` | Primary button fill and foreground |
+| `action-ink`, `secondary-soft` | `#07694C`, `#D9F3E6` | `#36D399`, `#1B4034` | Action text and soft controls |
+| `accent` | `#B7791F` | `#F4C76B` | Decorative harvest accent |
+| `line`, `control`, `focus` | `#CBDED4`, `#69867A`, `#087553` | `#345448`, `#789B8B`, `#68E7B8` | Decorative divider, control boundary, and focus outline |
+| `nav`, `nav-active` | `#E4F1E9`, `#CAEADB` | `#0D251E`, `#1B4034` | Sidebar and drawer backgrounds and selected destination |
 
-Pair colors by role. For normal text, target at least 4.5:1. For meaningful control boundaries and focus indicators, target at least 3:1 against adjacent colors. Use dark text on the soft secondary and status surfaces. Reserve saturated secondary and accent for decorative use unless a specific text pairing has been verified. Give each status a text label so its meaning survives without color.
+Use the explicit semantic pairs for success, warning, error, information, and disabled states. Use labeled states alongside color. The theme defines tint, an opaque fallback, and shadow values for later glass work. The current interface uses readable opaque surfaces.
 
-The showcase's tested token pairs reached minimum contrast ratios of **5.77:1 for text** and **3.86:1 for focus and control boundaries**. Recheck new pairings, hover states, and surfaces as modules are added.
+The Light muted foreground changed from `#52796F` to `#4B7066`. Solid canvas contrast increased from 4.48:1 to 5.08:1, and the browser-measured panel pair was 5.51:1. Using `#07694C` for Light action text retains the approved `#087F5B` primary fill and increases secondary-button contrast from 4.27:1 to 5.72:1. These measurements describe individual rendered states and palette pairs. Recheck new surfaces and states as components evolve.
+
+| Browser-measured foreground and background | Light | Dark |
+|---|---:|---:|
+| Section heading on canvas | 13.18:1 | 16.89:1 |
+| Muted text on panel | 5.51:1 | 6.85:1 |
+| Primary button label | 5.00:1 | 9.58:1 |
+| Secondary button label | 5.72:1 | 5.98:1 |
+| Secondary button label on hover | 5.26:1 | 4.77:1 |
+| Navigation link | 9.19:1 | 13.30:1 |
+| Active navigation link | 6.68:1 | 8.20:1 |
+| Backend readiness badge | 7.21:1 | 8.74:1 |
+| Input text | 14.31:1 | 13.84:1 |
+| Validation error | 8.31:1 | 10.04:1 |
+| Theme selector boundary | 3.97:1 | 4.92:1 |
+| Theme selector focus outline | 5.71:1 | 9.84:1 |
+
+The browser checks used actual foregrounds and composited ancestor backgrounds in Chromium, Firefox, and WebKit. The targets were 4.5:1 for normal text and 3:1 for relevant control boundaries and focus. These checks cover representative states. Physical-device and actual screen-reader verification remain open.
 
 ## Typography, spacing, and motion
 
 | Foundation | Convention |
 |---|---|
-| Typeface | System UI with locally available Devanagari fallbacks including Noto Sans Devanagari, Devanagari Sangam MN, and Mangal. |
+| Typeface | Manrope for headings and registry metrics, Inter for body, navigation, and controls, and Noto Sans Devanagari for Hindi and the rupee glyph. Fallbacks include system UI, Devanagari Sangam MN, and Mangal. |
 | Type scale | Fluid display heading from 2.5rem to 4.5rem, 1.125rem lead, 1rem body and form controls, and 0.875rem supporting text. Use the 0.75rem badge size for short, high-contrast labels. |
 | Weight | 500 for emphasis, 600 for controls and section headings, and 700 for display headings. |
 | Spacing | Use the 4px scale. Start with 16px page gutters and card padding on small screens. Increase gutters before widening text measures. |
 | Radii and elevation | 10px controls and 16px panels. Use the subtle panel shadow on cards and a solid border to delineate surfaces. |
 | Focus | Use the shared 2px outline with 3px offset. Check contrast if placing a control on a new background. |
-| Motion | Use short 150ms color transitions. Spinner and skeleton motion use `motion-safe:` so they stay visible without animation when reduced motion is requested. |
+| Motion | Keep existing 150ms control transitions. The decorative mark may transition its tint over 350ms. Theme surfaces and text change together to preserve readability. The mark transition and existing spinner/skeleton motion are disabled when reduced motion is requested. |
+
+### Local font files and brand assets
+
+The WOFF2 files were copied byte-for-byte from checksum-verified Fontsource archives and are self-hosted with `font-display: swap`. No additional subset or modification was made in FutureCrop. Only normal variable-weight faces are served. Source notices ship with the built frontend. See [font provenance and checksums](../frontend/src/assets/fonts/README.md).
+
+The [Orbit Crop SVG](../frontend/src/assets/brand/orbit-crop-mark.svg) uses one monochrome geometry for the seedling, orbital ring, and nodes. CSS supplies its theme tint, and the [Brand component](../frontend/src/components/layout/Brand.tsx) combines it with the live FutureCrop wordmark. [The favicon](../frontend/public/favicon.svg) uses the same motif and a compact backing for browser tabs. The reference boards remain external. The implemented artwork is ready for owner review. Trademark clearance remains open.
 
 ## Component inventory
 
@@ -57,6 +79,7 @@ The showcase's tested token pairs reached minimum contrast ratios of **5.77:1 fo
 | [Skeleton](../frontend/src/components/ui/Skeleton.tsx) | Decorative shape for expected content. Provide dimensions and pair it with a named loading state on the region. |
 | [EmptyState](../frontend/src/components/ui/EmptyState.tsx) | Heading and description with optional action and decorative visual. |
 | [PageHeader](../frontend/src/components/ui/PageHeader.tsx) | Responsive page title, optional description, and action area. Use once per view. |
+| [ThemeSelector](../frontend/src/components/ui/ThemeSelector.tsx) | Labeled native Light, Dark, and System selector with a 44 CSS px minimum touch height. |
 
 ### Form controls and status
 
@@ -103,6 +126,6 @@ The field components generate unique IDs by default. Supply an explicit ID when 
 ## Application layout and navigation
 
 - Keep the shell mounted across routes. Use the primary navigation landmark and the shared main content container. Retain the skip link as the first keyboard stop. Update the page title and reset scroll and focus to the named main region when the path changes.
-- Use the scrollable forest-green sidebar at widths of 64rem and above. Its active item uses the pale-green surface, forest-green text, and `aria-current="page"`. Light focus outlines distinguish keyboard focus on dark surfaces.
+- Use the scrollable, theme-aware sidebar at widths of 64rem and above. Its current destination uses distinct active tokens and `aria-current="page"`. The header keeps readiness visible, using a separate row below 48rem to make room for Theme and navigation. VF.2 retains the existing module order.
 - At narrower widths, use the header menu button and native modal dialog. The opener exposes its expanded state. Opening focuses the close button, and Tab and Shift+Tab wrap within the drawer. The modal makes underlying controls inert and locks page scrolling. Close, Escape, backdrop dismissal, and selection of the current route return focus to the opener. Changing routes focuses the next page. Resizing to desktop dismisses the drawer, restores scroll, and moves focus to main content. Transitions respect reduced motion.
 - Give dashboard modules one link per card. Use a shared `PageHeader` and a textual planned status on placeholder routes. Keep SVG icons decorative when their controls or links already have text labels. Follow the [navigation metadata](../frontend/src/navigation/modules.ts) for labels, routes, and icons.

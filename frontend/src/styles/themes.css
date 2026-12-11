@@ -1,0 +1,56 @@
+:root {
+  color-scheme: light dark;
+
+  --fc-canvas: light-dark(#f1f7f4, #071713);
+  --fc-surface: light-dark(#fff, #102b24);
+  --fc-elevated: light-dark(#fff, #16382e);
+  --fc-ink: light-dark(#0d3026, #ecf8f2);
+  --fc-muted: light-dark(#4b7066, #91b7a8);
+  --fc-primary: light-dark(#087f5b, #36d399);
+  --fc-primary-hover: light-dark(#07694c, #61e4b6);
+  --fc-on-primary: light-dark(#fff, #071713);
+  --fc-action-ink: light-dark(#07694c, #36d399);
+  --fc-secondary: light-dark(#0c9067, #52d5a4);
+  --fc-secondary-soft: light-dark(#d9f3e6, #1b4034);
+  --fc-secondary-hover: light-dark(#c9ecda, #225042);
+  --fc-accent: light-dark(#b7791f, #f4c76b);
+  --fc-line: light-dark(#cbded4, #345448);
+  --fc-control: light-dark(#69867a, #789b8b);
+  --fc-focus: light-dark(#087553, #68e7b8);
+
+  --fc-nav: light-dark(#e4f1e9, #0d251e);
+  --fc-nav-ink: light-dark(#164637, #d9eee4);
+  --fc-nav-active: light-dark(#caeadb, #1b4034);
+  --fc-nav-active-ink: light-dark(#07573e, #90ecc6);
+  --fc-nav-hover: light-dark(#d5ebdf, #183b2f);
+  --fc-scrim: light-dark(rgb(7 23 19 / 64%), rgb(0 0 0 / 66%));
+
+  --fc-neutral-soft: light-dark(#e9f0eb, #1a382e);
+  --fc-neutral-ink: light-dark(#304f43, #d1e7db);
+  --fc-success-soft: light-dark(#dcf1e4, #153b2c);
+  --fc-success-ink: light-dark(#15573d, #9be9bf);
+  --fc-warning-soft: light-dark(#fff1d2, #49371a);
+  --fc-warning-ink: light-dark(#754011, #ffda91);
+  --fc-error-soft: light-dark(#fce9e7, #492a2b);
+  --fc-error-ink: light-dark(#991b1b, #ffc5bf);
+  --fc-info-soft: light-dark(#e9f1fb, #223945);
+  --fc-info-ink: light-dark(#20436c, #bce1ff);
+  --fc-danger: light-dark(#b42318, #a83432);
+  --fc-danger-hover: light-dark(#912018, #902b2b);
+  --fc-on-danger: #fff;
+  --fc-disabled-surface: light-dark(#e9efeb, #233d35);
+  --fc-disabled-ink: light-dark(#4b665b, #b0c6bd);
+
+  --fc-hero: light-dark(#10523e, #102f25);
+  --fc-hero-ink: #f6fff9;
+  --fc-field-far: light-dark(#206747, #1d5844);
+  --fc-field-mid: light-dark(#2c7851, #286c50);
+  --fc-field-near: light-dark(#438e5e, #378062);
+  --fc-field-lines: light-dark(#a7ce97, #7fb890);
+  --fc-glass: light-dark(rgb(255 255 255 / 76%), rgb(16 43 36 / 76%));
+  --fc-glass-fallback: var(--fc-elevated);
+  --fc-shadow: 0 1px 3px light-dark(rgb(13 48 38 / 9%), rgb(0 0 0 / 35%));
+}
+
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }

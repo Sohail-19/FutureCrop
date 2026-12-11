@@ -38,6 +38,8 @@ The [request hook](../frontend/src/hooks/useApiRequest.ts) scopes results to the
 
 Vite enables `/dev/design-system` only when starting its development server. Production builds omit the route and the showcase code. Hosted deployment still needs a history fallback for nested frontend routes and separate verification of the HTTP status served for unknown URLs. See the [selected React Router routing documentation](https://reactrouter.com/7.18.7/start/declarative/routing).
 
+VF.2 adds a theme provider above the router and a same-origin pre-React bootstrap. The provider changes root appearance attributes and stores only a validated local preference in `futurecrop.theme`. Tailwind utilities read theme-aware semantic variables. Routes and backend requests stay independent of appearance. See the [implemented design system](DESIGN_SYSTEM.md) for the token roles, font provenance, and first-paint evidence.
+
 ## Target system and domain boundaries
 
 One React and TypeScript frontend talks to one modular FastAPI backend over typed JSON contracts. The backend is a modular monolith with five independently organized domains: Crop Intelligence, AgriWeather Intelligence, Market Intelligence, AI Farming Assistant, and Government Schemes Advisor. Each domain owns its request/response models, application services, and rules. Shared infrastructure handles configuration, token verification, request validation conventions, timeouts, caching, errors, and provider clients. Domain modules communicate through explicit service interfaces inside the process.

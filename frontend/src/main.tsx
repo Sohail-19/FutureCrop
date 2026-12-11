@@ -2,7 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { getFrontendConfig } from './config/env'
-import './index.css'
+import { ThemeProvider } from './theme/ThemeProvider'
 
 getFrontendConfig()
 
@@ -14,6 +14,6 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <ThemeProvider><App /></ThemeProvider>
   </StrictMode>,
 )

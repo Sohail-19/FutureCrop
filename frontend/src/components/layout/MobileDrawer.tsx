@@ -73,11 +73,11 @@ export function MobileDrawer({ onDesktopClose }: { onDesktopClose: () => void })
     <div className="lg:hidden">
       <button ref={triggerRef} type="button" onClick={showDrawer} aria-label="Open navigation"
         aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-navigation"
-        className="flex size-11 items-center justify-center rounded-control border border-control text-primary hover:bg-neutral-soft motion-safe:transition-colors">
+        className="flex size-11 items-center justify-center rounded-control border border-control text-action-ink hover:bg-neutral-soft motion-safe:transition-colors">
         <Icon name="menu" />
       </button>
       <dialog ref={dialogRef} id="mobile-navigation" aria-labelledby="mobile-navigation-title"
-        className="fixed inset-y-0 start-0 end-auto m-0 h-dvh max-h-dvh w-[min(20rem,87.5vw)] max-w-none overflow-y-auto overscroll-contain border-0 bg-primary p-0 text-on-primary backdrop:bg-ink/65"
+        className="fixed inset-y-0 start-0 end-auto m-0 h-dvh max-h-dvh w-[min(20rem,87.5vw)] max-w-none overflow-y-auto overscroll-contain border-0 bg-nav p-0 text-nav-ink backdrop:bg-scrim"
         onCancel={(event) => { event.preventDefault(); dismiss() }}
         onClose={() => setOpen(dialogRef.current?.open ?? false)}
         onClick={(event) => { if (event.target === event.currentTarget) dismiss() }}
@@ -87,7 +87,7 @@ export function MobileDrawer({ onDesktopClose }: { onDesktopClose: () => void })
             <h2 id="mobile-navigation-title" className="sr-only">Navigation</h2>
             <Brand />
             <button ref={closeRef} type="button" onClick={dismiss} aria-label="Close navigation"
-              className="flex size-11 shrink-0 items-center justify-center rounded-control hover:bg-primary-hover focus-visible:outline-on-primary motion-safe:transition-colors">
+              className="flex size-11 shrink-0 items-center justify-center rounded-control hover:bg-nav-hover motion-safe:transition-colors">
               <Icon name="close" />
             </button>
           </div>

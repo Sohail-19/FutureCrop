@@ -1,9 +1,9 @@
 # FutureCrop — Master UI/UX Design Blueprint
 
-**Design checkpoint:** D1–D10 complete · D10 owner-approved  
-**Technical baseline:** Phase 2 complete, commit `4ef6c16` on `main` / `origin/main`  
-**Product:** FutureCrop · Agricultural intelligence and decision support  
-**Design direction approved by owner:** B+C — Futuristic AgriTech × Modern Agricultural Intelligence. Orbit Crop logo concept. Emerald Frost (Light), Midnight Emerald (Dark), and System preference. Premium adaptive glassmorphism, optimized motion and micro-interactions, and identical component hierarchy and layout across themes.
+- **Design checkpoint:** D1–D10 complete · D10 owner-approved
+- **Technical baseline:** Phase 2 complete, commit `4ef6c16` on `main` / `origin/main`
+- **Product:** FutureCrop · Agricultural intelligence and decision support
+- **Design direction approved by owner:** B+C — Futuristic AgriTech × Modern Agricultural Intelligence. Orbit Crop logo concept. Emerald Frost (Light), Midnight Emerald (Dark), and System preference. Premium adaptive glassmorphism, optimized motion and micro-interactions, and identical component hierarchy and layout across themes.
 
 ## 1. Purpose, authority and scope
 
