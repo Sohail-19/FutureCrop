@@ -10,7 +10,7 @@ test('Dashboard reads the real registry and readiness without polling', async ({
   const healthResponse = page.waitForResponse(apiOrigin + readinessPath)
   const registryResponse = page.waitForResponse(apiOrigin + registryPath)
   await page.goto('/')
-  await expect(dashboard(page).getByRole('heading', { level: 1 })).toHaveText('Welcome to FutureCrop')
+  await expect(dashboard(page).getByRole('heading', { level: 1 })).toHaveText('Intelligence for smarter farming.')
   await expect(readiness(page)).toHaveText('Backend foundation ready')
   await expectRegistry(page)
 

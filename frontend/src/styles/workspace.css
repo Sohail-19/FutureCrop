@@ -1,0 +1,182 @@
+:root {
+  --fc-workspace-halo: light-dark(#d8eee0, #13392d);
+  --fc-sidebar-top: light-dark(#f4faf5, #142e25);
+  --fc-sidebar-bottom: light-dark(#e1efe5, #091e18);
+  --fc-hero-copy-start: light-dark(#f4fbf2, #12352b);
+  --fc-hero-copy-end: light-dark(#dfefe4, #0c2a23);
+  --fc-hero-emphasis: light-dark(#086247, #83e5b7);
+  --fc-hero-heading: light-dark(#103a2d, #f0faf4);
+  --fc-hero-description: light-dark(#335d50, #bbd7ca);
+  --fc-hero-outline: light-dark(#b5d5c2, #396755);
+  --fc-registry-start: light-dark(#ceeade, #164233);
+  --fc-registry-end: light-dark(#e2ecca, #224837);
+  --fc-weather-surface: light-dark(#edf8f6, #14382f);
+  --fc-orbit-line: light-dark(#397e76, #88cfb2);
+}
+
+@layer components {
+  .workspace-shell {
+    background: radial-gradient(ellipse 66rem 32rem at 92% 11rem, var(--fc-workspace-halo), transparent 84%), var(--fc-canvas);
+  }
+
+  .workspace-sidebar,
+  .workspace-drawer {
+    background: linear-gradient(168deg, var(--fc-sidebar-top), var(--fc-sidebar-bottom));
+  }
+
+  .sidebar-landscape {
+    display: none;
+    block-size: 7.25rem;
+    object-fit: cover;
+    object-position: 57% 56%;
+  }
+
+  @media (min-height: 47rem) {
+    .sidebar-landscape { display: block; }
+  }
+
+  .dashboard-hero {
+    border-color: var(--fc-hero-outline);
+    box-shadow: var(--fc-elevated-shadow);
+  }
+
+  .dashboard-hero-copy {
+    color: var(--fc-hero-heading);
+    background: linear-gradient(132deg, var(--fc-hero-copy-start), var(--fc-hero-copy-end));
+  }
+
+  .dashboard-hero-emphasis { color: var(--fc-hero-emphasis); }
+  .dashboard-hero-description { color: var(--fc-hero-description); }
+
+  .dashboard-hero-art {
+    min-block-size: clamp(9rem, 44vw, 14rem);
+    background-color: var(--fc-hero-copy-end);
+  }
+
+  .dashboard-hero-art img {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    object-position: 60% center;
+  }
+
+  @media (min-width: 48rem) {
+    .dashboard-hero-art { min-block-size: 19rem; }
+  }
+
+  .registry-glass-backdrop {
+    border-radius: var(--radius-panel);
+    background: radial-gradient(ellipse at 15% 125%, var(--fc-registry-end), transparent 60%),
+      linear-gradient(100deg, var(--fc-registry-start), var(--fc-registry-end));
+  }
+
+  .registry-glass { --fc-glass: light-dark(rgb(250 255 252 / 72%), rgb(16 43 36 / 72%)); }
+
+  .module-link .module-card > div { block-size: 100%; }
+  .module-card-content { grid-template-rows: auto 1fr auto; }
+
+  .module-intro {
+    box-shadow: inset 0 2px var(--domain-ink), var(--fc-elevated-shadow);
+  }
+
+  .module-intro h1 { font-size: clamp(2rem, 4.6vw, 3.4rem); }
+
+  .module-link:focus-visible .module-card {
+    border-color: var(--fc-focus);
+  }
+
+  .domain-mark {
+    background-color: var(--domain-background, var(--fc-secondary-soft));
+    color: var(--domain-ink, var(--fc-action-ink));
+  }
+
+  [data-domain='weather'] {
+    --domain-background: light-dark(#d8eee9, #205247);
+    --domain-ink: light-dark(#176454, #9debd1);
+  }
+
+  [data-domain='crop'] {
+    --domain-background: light-dark(#e1efd8, #2c4d2b);
+    --domain-ink: light-dark(#38612d, #c0e6a2);
+  }
+
+  [data-domain='market'] {
+    --domain-background: var(--fc-warning-soft);
+    --domain-ink: var(--fc-warning-ink);
+  }
+
+  [data-domain='schemes'] {
+    --domain-background: var(--fc-info-soft);
+    --domain-ink: var(--fc-info-ink);
+  }
+
+  [data-domain='assistant'] {
+    --domain-background: light-dark(#eee7f6, #3b3551);
+    --domain-ink: light-dark(#5e467b, #e0c9ff);
+  }
+
+  .module-link[data-domain='weather'] > .module-card { --fc-elevated: var(--fc-weather-surface); }
+
+  .module-orbit {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    display: none;
+    inline-size: 29%;
+    place-items: center;
+    overflow: hidden;
+    color: var(--fc-orbit-line);
+    background: repeating-radial-gradient(circle, transparent 0 17px, color-mix(in srgb, currentColor 24%, transparent) 18px 19px, transparent 20px 34px);
+    mask-image: linear-gradient(90deg, transparent, black 28%);
+    pointer-events: none;
+  }
+
+  .module-orbit svg {
+    padding: 0.5rem;
+    border-radius: 50%;
+    background-color: var(--fc-weather-surface);
+  }
+
+  @media (min-width: 48rem) {
+    .module-orbit { display: grid; }
+  }
+
+  @media (hover: hover) {
+    .module-link:hover .module-card {
+      border-color: var(--fc-control);
+      box-shadow: var(--fc-elevated-shadow);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .module-link { transition: transform var(--duration-card-hover) var(--ease-emphasis); }
+    .module-card {
+      transition: border-color var(--duration-card-hover) var(--ease-emphasis),
+        box-shadow var(--duration-card-hover) var(--ease-emphasis);
+    }
+
+    @media (hover: hover) {
+      .module-link:hover { transform: translateY(-2px); }
+    }
+
+    @supports (transition-behavior: allow-discrete) {
+      .workspace-drawer {
+        transform: translateX(-100%);
+        opacity: 0;
+        transition: transform var(--duration-drawer) var(--ease-emphasis),
+          opacity var(--duration-drawer) var(--ease-emphasis),
+          overlay var(--duration-drawer) allow-discrete,
+          display var(--duration-drawer) allow-discrete;
+      }
+
+      .workspace-drawer[open] { transform: translateX(0); opacity: 1; }
+      .workspace-drawer:not([open]), .workspace-drawer:not([open])::backdrop { pointer-events: none; }
+
+      @starting-style {
+        .workspace-drawer[open] { transform: translateX(-100%); opacity: 0; }
+      }
+    }
+  }
+}

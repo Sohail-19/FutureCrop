@@ -53,6 +53,34 @@ test('production does not expose the development showcase', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Use sample label' })).toBeHidden()
 })
 
+test('the built Dashboard ships local artwork and an opaque registry glass fallback', async ({ page }) => {
+  let queries = 0
+  await page.route('**/assets/index-*.css', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.text()).replace(/@supports\s*[^{}]*backdrop-filter[^{}]*\{/gu, () => {
+      queries++
+      return '@supports (futurecrop-unsupported-property: none) {'
+    })
+    await route.fulfill({ response, body })
+  })
+  const artwork = page.waitForResponse('**/assets/field-orbit-*.svg')
+  await page.goto('/')
+  expect((await artwork).ok()).toBe(true)
+  expect(queries).toBeGreaterThanOrEqual(1)
+  await expectRegistry(page)
+  const glass = page.locator('.registry-glass')
+  const theme = page.getByRole('combobox', { name: 'Theme' })
+  for (const [appearance, background] of Object.entries({ light: 'rgb(255, 255, 255)', dark: 'rgb(22, 56, 46)' })) {
+    await theme.selectOption(appearance)
+    await expect(glass).toHaveCSS('backdrop-filter', 'none')
+    await expect(glass).toHaveCSS('background-color', background)
+    await expect(glass).toHaveCSS('border-top-width', '1px')
+    await expectRegistry(page)
+  }
+  await dashboard(page).getByRole('button', { name: 'Explore modules' }).click()
+  await expect(dashboard(page).getByRole('heading', { name: 'Planned modules' })).toBeFocused()
+})
+
 test('same-origin bootstrap applies the saved theme and paints its canvas before the app module loads', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await page.addInitScript(() => localStorage.setItem('futurecrop.theme', 'dark'))

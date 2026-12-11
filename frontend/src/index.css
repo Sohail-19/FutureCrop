@@ -3,6 +3,7 @@
 @import './styles/typography.css';
 @import './styles/surfaces.css';
 @import './styles/motion.css';
+@import './styles/workspace.css';
 
 @theme static {
   --font-sans: 'Inter', 'Noto Sans Devanagari', system-ui, 'Devanagari Sangam MN', Mangal, sans-serif;

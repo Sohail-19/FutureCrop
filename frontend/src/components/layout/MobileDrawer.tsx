@@ -77,13 +77,13 @@ export function MobileDrawer({ onDesktopClose }: { onDesktopClose: () => void })
         <Icon name="menu" />
       </button>
       <dialog ref={dialogRef} id="mobile-navigation" aria-labelledby="mobile-navigation-title"
-        className="fixed inset-y-0 start-0 end-auto m-0 h-dvh max-h-dvh w-[min(20rem,87.5vw)] max-w-none overflow-y-auto overscroll-contain border-0 bg-nav p-0 text-nav-ink backdrop:bg-scrim"
+        className="workspace-drawer fixed inset-y-0 start-0 end-auto m-0 h-dvh max-h-dvh w-[min(20rem,87.5vw)] max-w-none overflow-y-auto overscroll-contain rounded-e-panel border-e border-line p-0 text-nav-ink shadow-panel backdrop:bg-scrim"
         onCancel={(event) => { event.preventDefault(); dismiss() }}
         onClose={() => setOpen(dialogRef.current?.open ?? false)}
         onClick={(event) => { if (event.target === event.currentTarget) dismiss() }}
         onKeyDown={containFocus}>
         <div className="flex min-h-full flex-col gap-6 px-4 py-5">
-          <div className="flex items-center justify-between gap-2 px-1">
+          <div className="flex items-center justify-between gap-2 border-b border-line px-1 pb-4">
             <h2 id="mobile-navigation-title" className="sr-only">Navigation</h2>
             <Brand />
             <button ref={closeRef} type="button" onClick={dismiss} aria-label="Close navigation"

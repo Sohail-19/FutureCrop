@@ -60,7 +60,7 @@ const sidebarLink = (name: string) => within(screen.getByRole('complementary')).
 test('the root displays Dashboard and activates its sidebar link', async () => {
   routeFixtures()
   renderAt('/')
-  expect(screen.getByRole('heading', { name: 'Welcome to FutureCrop' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1, name: 'Intelligence for smarter farming.' })).toBeInTheDocument()
   expect(sidebarLink('Dashboard')).toHaveAttribute('aria-current', 'page')
   expect(await screen.findByText('64')).toBeInTheDocument()
 })

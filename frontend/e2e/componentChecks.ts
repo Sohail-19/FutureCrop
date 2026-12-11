@@ -53,10 +53,10 @@ export async function expectShowcaseGeometry(page: Page, widths: number[]) {
   await expect(density).toHaveValue('comfortable')
 }
 
-export async function glassTextContrast(card: Locator) {
+export async function glassTextContrast(card: Locator, selector = 'h3, p', useTextBounds = false) {
   await card.scrollIntoViewIfNeeded()
-  const screenshot = await card.screenshot({ scale: 'css', style: '.glass-surface h3, .glass-surface p { color: transparent !important; }' })
-  return card.evaluate(async (element, pixels) => {
+  const screenshot = await card.screenshot({ scale: 'css', style: `${selector} { color: transparent !important; }` })
+  return card.evaluate(async (element, { pixels, selector, useTextBounds }) => {
     const bitmap = new Image()
     bitmap.src = `data:image/png;base64,${pixels}`
     await bitmap.decode()
@@ -74,8 +74,11 @@ export async function glassTextContrast(card: Locator) {
       }
       return linear(r) * 0.2126 + linear(g) * 0.7152 + linear(b) * 0.0722
     }
-    return [...element.querySelectorAll('h3, p')].map((text) => {
-      const area = text.getBoundingClientRect()
+    return [...element.querySelectorAll(selector)].map((text) => {
+      const range = document.createRange()
+      const label = [...text.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
+      if (label) range.selectNodeContents(label)
+      const area = useTextBounds && label ? range.getBoundingClientRect() : text.getBoundingClientRect()
       const startX = Math.ceil(area.left - bounds.left)
       const startY = Math.ceil(area.top - bounds.top)
       context.fillStyle = getComputedStyle(text).color
@@ -92,5 +95,5 @@ export async function glassTextContrast(card: Locator) {
       }
       return Number(minimum.toFixed(3))
     })
-  }, screenshot.toString('base64'))
+  }, { pixels: screenshot.toString('base64'), selector, useTextBounds })
 }

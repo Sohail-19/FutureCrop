@@ -11,6 +11,7 @@ const artwork = {
   close: <path d="m6 6 12 12M18 6 6 18" />,
   chevronDown: <path d="m6 9 6 6 6-6" />,
   forward: <path d="M5 12h14m-6-6 6 6-6 6" />,
+  down: <path d="M12 5v14m-6-6 6 6 6-6" />,
   back: <path d="M19 12H5m6-6-6 6 6 6" />,
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-8h.01" /></>,
   success: <><circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16 9" /></>,

@@ -1,6 +1,28 @@
 import { dashboard, expect, expectRegistry, readiness, test } from './fixtures'
 import { expectShowcaseGeometry } from './componentChecks'
 
+test('the mobile drawer and Dashboard cards share the canonical order with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expectRegistry(page)
+  const menu = page.getByRole('button', { name: 'Open navigation' })
+  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const dialog = page.getByRole('dialog', { name: 'Navigation' })
+  const cardPaths = ['/weather', '/crop', '/market', '/schemes', '/assistant']
+  for (const appearance of ['light', 'dark']) {
+    await theme.selectOption(appearance)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', appearance)
+    const cards = dashboard(page).getByRole('link')
+    expect(await cards.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).toEqual(cardPaths)
+    await menu.click()
+    expect(await dialog.getByRole('link').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).toEqual(['/', ...cardPaths])
+    await expect(dialog).toHaveCSS('transition-duration', '0s')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(menu).toBeFocused()
+  }
+})
+
 test('showcase controls and identical theme geometry fit both mobile widths', async ({ page }) => {
   await expectShowcaseGeometry(page, [320, 393])
 })

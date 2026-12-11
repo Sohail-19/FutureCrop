@@ -61,5 +61,5 @@ const modules = {
   },
 } satisfies { [Id in ModuleId]: ModuleNavigationItem<Id> }
 
-export const moduleNavigation = Object.values(modules)
+export const moduleNavigation = [modules.weather, modules.crop, modules.market, modules.schemes, modules.assistant]
 export const primaryNavigation = [dashboard, ...moduleNavigation]

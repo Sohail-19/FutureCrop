@@ -33,13 +33,13 @@ Use the explicit semantic pairs for success, warning, error, information, and di
 
 `Card` accepts a `surface` prop with `standard` (default), `elevated`, and `glass`. All three preserve the same slots and padding. Standard is opaque with a subtle border and shadow. Elevated is opaque with a distinct elevation shadow. Glass uses `--fc-glass`, `--fc-glass-opacity`, `--fc-glass-border`, `--fc-glass-shadow`, and `--fc-glass-highlight`. Its default `--fc-glass-fallback` is opaque. A CSS feature query enables the 76% tint and backdrop filter when supported. The blur is 8 px below 768 px, 12 px from 768 px, and 16 px from 1024 px at the default root font size. [Surface CSS](../frontend/src/styles/surfaces.css) · [Theme tokens](../frontend/src/styles/themes.css)
 
-Glass is used on one development showcase specimen over a controlled theme-specific gradient. Dashboard navigation cards remain solid and use the same interactive treatment as the showcase's native link. Static cards have no default focus stop or hover lift. Keep glass separate from opaque fields, alerts, and reading surfaces. Any additional use over artwork requires a fresh contrast check.
+The development showcase has one glass specimen. The production Dashboard has one glass surface for the registry summary during loading and success. It uses a 72% tint over a controlled static gradient, the same 8/12/16 px responsive blur, and an opaque theme-specific fallback. The summary switches to an opaque Card on error. The five navigation cards, module placeholders, alerts, header controls, and Not Found page use opaque surfaces. Static cards have no default focus stop or hover lift. Measure composited contrast when introducing a new glass background.
 
 ## Rendered contrast
 
 The Light muted foreground changed from `#52796F` to `#4B7066`. Solid canvas contrast increased from 4.48:1 to 5.08:1, and the browser-measured panel pair was 5.51:1. Using `#07694C` for Light action text retains the approved `#087F5B` primary fill and increases secondary-button contrast from 4.27:1 to 5.72:1. These measurements describe individual rendered states and palette pairs. Recheck new surfaces and states as components evolve.
 
-| Browser-measured foreground and background | Light | Dark |
+| VF.2–VF.3 browser-measured foreground and background | Light | Dark |
 |---|---:|---:|
 | Section heading on canvas | 13.18:1 | 16.89:1 |
 | Muted text on panel | 5.51:1 | 6.85:1 |
@@ -62,6 +62,22 @@ The Light muted foreground changed from `#52796F` to `#4B7066`. Solid canvas con
 
 The tests use the actual foreground and composed background in Chromium, Firefox, and WebKit. For glass, the reported minimum is sampled behind the heading or paragraph from the actual filtered browser screenshot with the text temporarily transparent. The targets were 4.5:1 for normal text and 3:1 for relevant control boundaries and focus. The glass figures apply to the showcase gradient. Accessibility review on physical devices and with actual screen readers remains open. [Test method](TESTING.md#component-surface-and-motion-verification)
 
+### VF.4 workspace contrast
+
+| Rendered foreground and background | Light | Dark |
+|---|---:|---:|
+| Hero text over the hero gradient, minimum sampled | 6.37:1 | 9.05:1 |
+| Registry text over the production glass, minimum sampled | 5.11:1 | 6.21:1 |
+| Featured Weather card text, minimum sampled | 5.08:1 | 5.83:1 |
+| Sidebar navigation link | 9.68:1 | 12.55:1 |
+| Active sidebar navigation link | 6.68:1 | 8.20:1 |
+| Backend readiness badge | 7.21:1 | 8.74:1 |
+| API error message | 7.51:1 | 8.51:1 |
+| Theme selector boundary | 3.97:1 | 4.92:1 |
+| Theme selector focus outline | 5.71:1 | 9.84:1 |
+
+The hero, registry, Weather card, navigation, and readiness values are the lowest pixel-sampled text contrast across desktop Chromium, Firefox, and WebKit. The error and selector rows use resolved browser colors. These checks cover representative states. [Test method](TESTING.md#vf4-workspace-verification)
+
 ## Typography, spacing, and motion
 
 | Foundation | Convention |
@@ -74,7 +90,7 @@ The tests use the actual foreground and composed background in Chromium, Firefox
 | Focus | Use the shared 2px outline with 3px offset. Check contrast if placing a control on a new background. |
 | Motion | Buttons use 150 ms for color, shadow, and a one-pixel press. Interactive cards use 180 ms for color, shadow, and a two-pixel hover lift on hover-capable devices. The brand tint uses 350 ms. The spinner rotates every 900 ms and the skeleton shimmer sweeps every 1,800 ms while rendered. |
 
-Control easing is `cubic-bezier(0.2, 0, 0, 1)` and emphasis easing is `cubic-bezier(0.2, 0.65, 0.3, 1)`. The 150 ms tooltip, 220 ms modal, 250 ms drawer and page, 300 ms card reveal, and 700 ms chart reveal durations are reserved tokens. Reduced motion stops decorative transitions, press and hover translation, rotation, and shimmer. Focus, pressed shadow feedback, and loading text and shapes remain visible. [Motion tokens](../frontend/src/styles/motion.css)
+Control easing is `cubic-bezier(0.2, 0, 0, 1)` and emphasis easing is `cubic-bezier(0.2, 0.65, 0.3, 1)`. The native drawer uses the existing 250 ms token for supported discrete transitions. Its fallback and reduced-motion path open and close immediately. The 150 ms tooltip, 220 ms modal, 250 ms page, 300 ms card reveal, and 700 ms chart reveal durations remain reserved. Reduced motion stops decorative transitions, press and hover translation, rotation, and shimmer. Focus, pressed shadow feedback, and loading text and shapes remain visible. [Motion tokens](../frontend/src/styles/motion.css)
 
 ### Local font files and brand assets
 
@@ -142,6 +158,11 @@ The field components generate unique IDs by default. Supply an explicit ID when 
 ## Application layout and navigation
 
 - Keep the shell mounted across routes. Use the primary navigation landmark and the shared main content container. Retain the skip link as the first keyboard stop. Update the page title and reset scroll and focus to the named main region when the path changes.
-- Use the scrollable, theme-aware sidebar at widths of 64rem and above. Its current destination uses distinct active tokens and `aria-current="page"`. The header keeps readiness visible, using a separate row below 48rem to make room for Theme and navigation. VF.2 retains the existing module order.
+- Use the scrollable, theme-aware sidebar at widths of 64rem and above. Its current destination uses distinct active tokens and `aria-current="page"`. Below 64rem the drawer trigger and Theme sit beside the brand, with page identification and readiness in the second row. The readiness badge comes from the existing header request and reports service health. The registry shows actual module metadata separately.
 - At narrower widths, use the header menu button and native modal dialog. The opener exposes its expanded state. Opening focuses the close button, and Tab and Shift+Tab wrap within the drawer. The modal makes underlying controls inert and locks page scrolling. Close, Escape, backdrop dismissal, and selection of the current route return focus to the opener. Changing routes focuses the next page. Resizing to desktop dismisses the drawer, restores scroll, and moves focus to main content. Transitions respect reduced motion.
-- Give dashboard modules one link per card. Use a shared `PageHeader` and a textual planned status on placeholder routes. Keep SVG icons decorative when their controls or links already have text labels. Follow the [navigation metadata](../frontend/src/navigation/modules.ts) for labels, routes, and icons.
+- Use this order in the sidebar and drawer: Dashboard, AgriWeather Intelligence, Crop Intelligence, Market Intelligence, Government Schemes Advisor, and AI Farming Assistant. Render Dashboard cards in the same relative order with one link per module. Weather spans both columns from 48rem, followed by two balanced pairs. Below 48rem, the hero content, artwork, and module cards stack in reading order. Use 16/24/32 px page gutters. [Navigation metadata](../frontend/src/navigation/modules.ts) · [Workspace styles](../frontend/src/styles/workspace.css)
+- Use a shared `PageHeader` and a textual planned status on placeholder routes. Keep SVG icons decorative when their controls or links already have text labels. The Dashboard's Explore modules button scrolls and moves focus to the named modules heading.
+
+### Agricultural illustration
+
+[Field Orbit](../frontend/src/assets/illustrations/field-orbit.svg) is an original vector landscape authored for FutureCrop in VF.4 using SVG paths, gradients, and orbital lines. It uses a shared composition and theme-dependent paint, with intrinsic dimensions of 880 × 480. The Dashboard and tall sidebar use the same local asset with different crops. The images are decorative and the heading and action are HTML. There are no third-party source files or separate third-party license terms for this artwork. Final production asset review and trademark clearance remain open.

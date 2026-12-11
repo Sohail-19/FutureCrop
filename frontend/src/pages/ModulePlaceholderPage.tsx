@@ -19,8 +19,8 @@ export function ModulePlaceholderPage({ module }: { module: ModuleNavigationItem
   return (
     <div className="max-w-4xl">
       <BackToDashboard />
-      <div className="mt-3 mb-6 rounded-panel border border-line bg-surface p-5 shadow-panel sm:p-7">
-        <span className="mb-4 flex size-12 items-center justify-center rounded-control bg-secondary-soft text-primary">
+      <Card surface="elevated" data-domain={id} className="module-intro mt-3 mb-6">
+        <span className="domain-mark mb-4 flex size-12 items-center justify-center rounded-control">
           <Icon name={module.icon} className="size-6" />
         </span>
         <PageHeader title={module.name} description={module.description}
@@ -35,13 +35,14 @@ export function ModulePlaceholderPage({ module }: { module: ModuleNavigationItem
               )}
             </div>
           )} />
+        <p className="mt-4 border-t border-line pt-3 text-sm text-muted">This module is planned. Its agricultural tools are still in development.</p>
         {state.status === 'error' && (
           <div className="mt-5">
             <ApiErrorState heading="Module status unavailable" error={state.error}
               onRetry={retry} retryLabel="Retry module status" />
           </div>
         )}
-      </div>
+      </Card>
       <Card header={<h2 className="text-xl font-bold tracking-tight">Planned capabilities</h2>}>
         <ul className="grid gap-3 ps-5 text-base leading-relaxed text-muted list-disc marker:text-primary">
           {module.capabilities.map((capability) => <li key={capability}>{capability}</li>)}

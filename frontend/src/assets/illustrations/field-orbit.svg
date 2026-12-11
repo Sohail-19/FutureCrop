@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 480" width="880" height="480" fill="none">
+  <style>
+    svg{--sky:#8bc8c3;--horizon:#edf2c3;--sun:#fff4bc;--ridge:#86ada0;--hill:#589c7b;--field:#28775d;--slope:#104c42;--row:#9ecb80;--line:#d9ec9f;--tech:#efffe1;--hedge:#226551;--trunk:#1a5548;--glint:#ffefae}
+    @media(prefers-color-scheme:dark){svg{--sky:#0b2c36;--horizon:#327568;--sun:#fbe1a5;--ridge:#32685f;--hill:#235c50;--field:#184d40;--slope:#092f2a;--row:#5a9b66;--line:#a1cb76;--tech:#a4ebbc;--hedge:#123b33;--trunk:#0d3129;--glint:#f5d789}}
+  </style>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="var(--sky)"/><stop offset="1" stop-color="var(--horizon)"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="var(--sun)" stop-opacity=".75"/><stop offset="1" stop-color="var(--sun)" stop-opacity="0"/></radialGradient>
+    <linearGradient id="land" x1=".15" x2=".82" y2="1"><stop stop-color="var(--field)"/><stop offset="1" stop-color="var(--slope)"/></linearGradient>
+    <linearGradient id="rows" x1=".8" x2=".15" y2="1"><stop stop-color="var(--line)"/><stop offset="1" stop-color="var(--row)"/></linearGradient>
+    <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".85" fill="var(--tech)" opacity=".35"/></pattern>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h880v480H0Z"/>
+  <circle cx="574" cy="174" r="169" fill="url(#light)"/>
+  <circle cx="574" cy="174" r="53" fill="var(--sun)"/>
+  <path d="M0 248c71-17 111-61 182-67 78-7 136 61 211 64 84 3 122-36 188-39 65-3 97 42 149 35 50-7 99-43 150-52v120H0Z" fill="var(--ridge)"/>
+  <path d="M0 291c133-17 204-83 289-67s137 63 224 50c113-17 203-89 367-72v122H0Z" fill="var(--hill)"/>
+  <path d="M0 318c101-20 203-38 327-31 144 8 243-14 378-51 49-13 108-18 175-16v260H0Z" fill="url(#land)"/>
+  <path d="M0 480v-87c101-45 205-68 343-77 156-11 257-28 412-80-115 50-129 70-226 95C423 359 354 409 326 480Zm507 0c18-26 38-49 65-69 55-42 125-65 194-96 42-19 76-41 114-61v226Z" fill="var(--field)" opacity=".75"/>
+  <g fill="url(#rows)">
+    <path d="M0 429c116-56 245-87 402-103 129-13 246-45 365-92-118 62-249 96-365 114C242 374 106 416 33 480H0Zm85 51c85-65 189-101 325-128 127-25 250-61 388-124-111 68-238 108-371 144-115 31-198 66-257 108Zm130 0c55-48 133-80 235-112 143-45 228-69 370-141-125 78-213 111-331 153-72 26-130 58-166 100Z" opacity=".86"/>
+    <path d="M372 480c46-57 96-82 157-108 133-57 231-102 307-146-98 68-188 111-299 164-43 21-83 51-103 90Zm116 0c31-55 81-86 158-128 75-41 147-85 207-125-49 46-103 85-185 138-52 34-93 66-117 115Zm108 0c19-35 59-69 107-106 64-49 112-90 165-148-41 61-92 110-147 162-28 27-48 56-64 92Zm112 0c20-43 56-81 92-124 27-33 50-64 80-109v21c-17 50-33 87-56 123-19 31-39 58-50 89Z" opacity=".78"/>
+  </g>
+  <path d="M0 356c107-24 180-28 265-33 131-7 193-13 282-35" stroke="var(--glint)" stroke-opacity=".64" stroke-width="2"/>
+  <path d="M0 370c102-27 208-38 311-48M633 332c83-35 162-70 247-101M0 410c120-54 243-77 367-91" stroke="var(--line)" stroke-opacity=".65" stroke-width="1.2"/>
+  <g fill="var(--hedge)">
+    <path d="M72 302c-5-4-5-9 1-12-1-7 7-12 14-12 2-6 16-6 19 1 9 1 14 9 10 15-2 7-25 11-44 8Zm45-6c-4-5-1-9 5-10 0-6 9-8 14-4 7-1 12 2 11 8-1 5-16 8-30 6Zm604-53c-4-6 0-12 7-14 1-12 11-15 20-10 8-3 16 1 17 9 9 2 12 7 10 12-5 7-37 10-54 3Zm54-10c-2-4 0-8 6-8 2-6 12-6 14 0 8 0 10 6 2 9-7 2-17 2-22-1Z"/>
+    <path d="M781 226c-19-8-17-23-4-30-3-13 8-20 24-17 8-11 27-8 34 4 16 1 23 10 21 20 7 10 0 20-12 23-20 6-46 7-63 0Z"/>
+  </g>
+  <path d="M818 211v23m0-12 11-8m-11 9-9-8" stroke="var(--trunk)" stroke-width="3" stroke-linecap="round"/>
+  <path d="M510 54h335v120H510z" fill="url(#dots)" opacity=".55"/>
+  <g stroke="var(--tech)" stroke-width="1.4">
+    <path d="M436 122c27-40 111-74 199-75s150 26 138 56c-6 14-26 27-53 40" opacity=".68"/>
+    <path d="M475 154c-33 1-50-5-48-17m166-24c67-28 141-28 149-7" opacity=".47" stroke-dasharray="4 6"/>
+    <path d="M695 105h26l18-18h22m-62 28h28l16-15h30" opacity=".38"/>
+    <path d="M218 330c55-14 87-35 112-62l26-30h46" opacity=".47" stroke-dasharray="3 7"/>
+    <circle cx="436" cy="122" r="4"/><circle cx="635" cy="47" r="4"/><circle cx="773" cy="101" r="3"/><circle cx="330" cy="268" r="4"/>
+    <path d="M822 34h16m-8-8v16M384 238h18m-9-9v18" opacity=".64"/>
+  </g>
+</svg>

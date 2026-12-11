@@ -8,7 +8,8 @@ import type { ModuleNavigationItem } from '../src/navigation/modules'
 import { ModulePlaceholderPage } from '../src/pages/ModulePlaceholderPage'
 import { deferred, errorEnvelope, jsonResponse, mockFetch, registryModules } from './fixtures/api'
 
-const [crop, weather] = moduleNavigation
+const crop = moduleNavigation.find(({ id }) => id === 'crop')!
+const weather = moduleNavigation.find(({ id }) => id === 'weather')!
 
 function moduleView(module: ModuleNavigationItem) {
   return <MemoryRouter initialEntries={[module.path]}><Routes>
