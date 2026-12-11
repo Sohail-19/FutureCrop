@@ -4,7 +4,9 @@ The [feature specification](FEATURE_SPEC.md) defines the approved scope. The [pr
 
 A Git checkpoint is a suggested review boundary or commit message. The owner controls staging, committing, and pushing. Where Git is unavailable, record verification without a commit reference. Review staged files before any commit recommendation tied to staged changes.
 
-Phase 2 establishes the dashboard, navigation, responsive components, localization, and request states (P4–P8). Phase 4 implements authentication, profiles, and private persistence (P1–P3, P9–P10). Data-producing phases carry source transparency (P11). Phases 14–15 verify the shared requirements across modules.
+Phase 2 established the dashboard, navigation, responsive components, and request states (P4–P6, P8). Hindi and English interface localization (P7) remains planned. Phase 4 implements authentication, profiles, and private persistence (P1–P3, P9–P10). Data-producing phases carry source transparency (P11). Phases 14–15 verify the shared requirements across modules.
+
+The owner accepted Phase 2 at `4ef6c16` and completed D1–D10 design planning. The approved [UI/UX blueprint](UI_UX_BLUEPRINT.md) defines the visual target. The [design system](DESIGN_SYSTEM.md) documents the implemented Phase 2 baseline.
 
 ## Phase 0 — Codebase Audit
 
@@ -30,9 +32,21 @@ Prepare an owned repository with documented scope and a safe publication boundar
 | Phase and objective | Dependencies | Proposed deliverables | Acceptance criteria | Automated verification | Manual verification | Git commit checkpoint | Release blockers |
 |---|---|---|---|---|---|---|---|
 | 2 — Project Foundation | Approved Phase 1 repository and architecture. | React and FastAPI skeletons, environment templates, shared contracts, health routes, tests, and navigation. | Both target apps build and start in a controlled environment. Health and unavailable states work with safe default configuration. | Typecheck, build, Vitest, Pytest, config and health tests. | Open local navigation and exercise environment and health behavior. | `chore: establish web and API foundation` | Failed dependency resolution, startup, or reproducibility. |
-| 3 — AgriWeather Foundation | Phase 2, verified provider terms and pilot coverage. | First functional vertical slice with Open-Meteo, location selection, current conditions, hourly and seven-day forecast, sanitized provider errors, responsive dashboard. | Selected location shows sourced, timezone-aware forecasts and units. Errors or partial data are visible. Full W1–W23 acceptance remains Phase 5 work. | Provider fixtures, location and unit contracts, timeout and fallback tests, frontend build. | Pick a real pilot location in an authorized test environment and verify mobile display and unavailable states. | `feat: add agricultural weather foundation` | Provider access, coverage, local time normalization, or broken mobile flow. |
+| 3 — AgriWeather Foundation | Phase 2, owner-accepted VF.5 checkpoint, verified provider terms and pilot coverage. | First functional vertical slice with Open-Meteo, location selection, current conditions, hourly and seven-day forecast, sanitized provider errors, responsive dashboard. | Selected location shows sourced, timezone-aware forecasts and units. Errors or partial data are visible. Full W1–W23 acceptance remains Phase 5 work. | Provider fixtures, location and unit contracts, timeout and fallback tests, frontend build. | Pick a real pilot location in an authorized test environment and verify mobile display and unavailable states. | `feat: add agricultural weather foundation` | Provider access, coverage, local time normalization, or broken mobile flow. |
 | 4 — Authentication and Profiles | Phase 2 foundation and an independently owned Firebase project. | Login, registration, logout, password reset, farmer and farm profiles, owner-scoped private storage. | Approved auth flows work and two users cannot access one another's private records. | Token and owner-scope tests, rules tests, frontend auth states. | Use owned test accounts to verify reset, sign-out, and profile persistence. | `feat: add authentication and farm profiles` | Missing owned credentials, invalid reset domains or insecure rules. |
 | 5 — AgriWeather Intelligence | Phases 3–4, reviewed weather and agricultural advisory evidence. | Full W1–W23, including localization, explanations, and saved location. | Each W1–W23 criterion passes. Modeled soil values, risk indicators, and official warnings are clearly distinguished. | Rule fixtures, threshold and stale-input tests, language and storage tests. | Review advice against sourced examples and test both languages on a narrow viewport. | `feat: complete AgriWeather Intelligence` | Unreviewed advisory rules, inaccurate units, insufficient provider coverage, or missing owner isolation. |
+
+### Visual Foundation Upgrade between Phase 2 and Phase 3
+
+| Checkpoint | Deliverable and gate |
+|---|---|
+| VF.1 — Design Handoff and Implementation Audit | Record D10 approval and audit the current frontend. Owner verifies the documentation before VF.2 starts. |
+| VF.2 — Theme Infrastructure and Brand Assets | Ship Light/Dark/System, safe first paint and persistence, accessible selector, original brand marks, and reviewed local type assets. |
+| VF.3 — Shared Components, Glassmorphism, and Motion | Evolve the existing component library and development-only showcase with tested semantic surfaces and reduced motion. |
+| VF.4 — Premium Application Shell and Dashboard | Update the sidebar, header, drawer, registry-backed Dashboard, and module placeholders. Preserve routes, connectivity, and recovery. |
+| VF.5 — Final Visual Foundation Acceptance | Verify both themes across viewport sizes, browser engines, API states, keyboard use, and measured build/rendering cost. Obtain manual owner acceptance before Phase 3. |
+
+The [Visual Foundation Plan](VISUAL_FOUNDATION_PLAN.md) defines files, dependencies, scope boundaries, and acceptance criteria. The upgrade leaves agricultural module behavior and Phase 4 authentication/profile routes in their existing phases. Full data-rich Dashboard integration remains Phase 14.
 
 ## Phases 6–10 — Crop and market
 

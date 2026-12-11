@@ -73,7 +73,10 @@ Use the Node.js 24 runtime pinned in `frontend/.nvmrc` for frontend checks. Use 
 - Use shared components and mobile-first layouts. Support Hindi and English across the agreed platform scope and Hinglish in the AI Farming Assistant.
 - Include loading, empty, error, and unavailable-data states. Provide accessible labels, keyboard navigation, and readable chart alternatives.
 - Keep media and motion lightweight. Publish only substantiated statistics, testimonials supported by evidence and permission, and accurate marketing claims.
+- Keep one component hierarchy and layout across Light and Dark themes. Theme preference must preserve application state, focus, scroll, and request behavior.
 
 ## Scope and source of truth
 
 [FEATURE_SPEC.md](docs/FEATURE_SPEC.md) defines the approved feature scope. Obtain explicit approval for additions to product features or modules. Before significant changes, consult the [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [progress tracker](docs/PROGRESS.md), [decision log](docs/DECISIONS.md), and [publication review](docs/publication-review.md).
+
+These instructions, the feature specification, security and publication requirements, and the approved architecture govern the project. The [owner-approved UI/UX blueprint](docs/UI_UX_BLUEPRINT.md) governs the target visual design, followed by its canonical screen and component specifications and then the illustrative references. Keep the generated references outside the repository and production assets. The [design system](docs/DESIGN_SYSTEM.md) documents the implemented Phase 2 baseline. Follow the [Visual Foundation Plan](docs/VISUAL_FOUNDATION_PLAN.md) and complete owner acceptance of VF.5 before Phase 3.
