@@ -35,6 +35,7 @@ export function backendServer(api: string, origin: string): LocalServer {
       FUTURECROP_DEBUG: 'false',
       FUTURECROP_LOG_LEVEL: 'INFO',
       FUTURECROP_FIREBASE_PROJECT_ID: '',
+      FUTURECROP_FIRESTORE_ENABLED: 'false',
       FUTURECROP_CORS_ORIGINS: JSON.stringify([origin]),
     },
     url: `${api}/health/ready`,

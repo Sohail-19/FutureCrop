@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { Link } from 'react-router'
 import { getAuthenticatedIdentity } from '../api/auth'
 import type { ReadOptions } from '../api/client'
 import { ApiErrorReference, ApiErrorState } from '../components/shared/ApiErrorState'
@@ -7,6 +8,7 @@ import { Card } from '../components/ui/Card'
 import { Spinner } from '../components/ui/Spinner'
 import { useApiRequest } from '../hooks/useApiRequest'
 import { SignOutButton } from './SignOutButton'
+import { farmProfilePath, profilePath } from './navigation'
 import { useAuth } from './useAuth'
 import type { AuthUser } from './useAuth'
 
@@ -39,5 +41,9 @@ export function AccountPage() {
   return <Card surface="elevated" className="max-w-2xl">
     <h1 className="mb-4 text-3xl font-bold">Account</h1>
     {auth.status === 'ready' && auth.user && <AccountIdentity user={auth.user} />}
+    <nav aria-label="Private profiles" className="mt-5 flex flex-wrap gap-3 border-t border-line pt-4">
+      <Link className="rounded-control py-2 text-sm font-semibold text-action-ink underline" to={profilePath}>Farmer profile</Link>
+      <Link className="rounded-control py-2 text-sm font-semibold text-action-ink underline" to={farmProfilePath}>Farm profile</Link>
+    </nav>
   </Card>
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { ReadOptions } from '../../api/client'
 import { isCoordinates, searchWeatherLocations } from '../../api/weather'
@@ -12,7 +12,14 @@ import { Spinner } from '../../components/ui/Spinner'
 import { useApiRequest } from '../../hooks/useApiRequest'
 import { locationContext } from './weatherFormatting'
 
-export type SelectedLocation = Coordinates & { label: string; context?: string; attribution?: LocationSearch['attribution'] }
+export type SelectedLocation = Coordinates & {
+  label: string
+  context?: string
+  attribution?: LocationSearch['attribution']
+  state?: string | null
+  district?: string | null
+  locality?: string | null
+}
 
 const coordinatePattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/
 const gpsErrors: Record<number, string> = {
@@ -52,6 +59,7 @@ function SearchResults({ query, onSelect }: { query: string; onSelect: (location
               <Button variant="outline" className="w-full justify-items-start text-left"
                 aria-label={qualifier ? `${result.name}, ${qualifier}` : result.name} onClick={() => onSelect({
                 label: result.name, context: qualifier, latitude: result.latitude, longitude: result.longitude, attribution,
+                state: result.admin1, district: result.admin2, locality: result.admin4 ?? result.admin3 ?? result.name,
               })}>
                 <span className="min-w-0 wrap-anywhere">{result.name}{qualifier && <span className="block text-sm font-normal text-muted">{qualifier}</span>}</span>
               </Button>
@@ -171,9 +179,15 @@ function LocationEditor({ onSelect, focusSearch }: { onSelect: (location: Select
   )
 }
 
-export function LocationSelector({ location, onSelect }: { location: SelectedLocation | null; onSelect: (location: SelectedLocation) => void }) {
+export function LocationSelector({ location, onSelect, heading = 'Choose a location' }: {
+  location: SelectedLocation | null
+  onSelect: (location: SelectedLocation) => void
+  heading?: string
+}) {
   const [editing, setEditing] = useState(false)
   const selectedRef = useRef<HTMLParagraphElement>(null)
+  const titleId = useId()
+  const controlsId = useId()
   useEffect(() => { if (location && !editing) selectedRef.current?.focus({ preventScroll: true }) }, [editing, location])
 
   function select(next: SelectedLocation) {
@@ -182,19 +196,19 @@ export function LocationSelector({ location, onSelect }: { location: SelectedLoc
   }
 
   return (
-    <section aria-labelledby="weather-location-title">
-      <Card header={<h2 id="weather-location-title" className="text-xl font-bold">Choose a location</h2>}>
+    <section aria-labelledby={titleId}>
+      <Card header={<h2 id={titleId} className="text-xl font-bold">{heading}</h2>}>
         {location && <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p ref={selectedRef} tabIndex={-1} className="w-fit rounded-control font-heading text-lg font-bold wrap-anywhere">{location.label}</p>
             {location.context && <p className="text-sm text-muted wrap-anywhere">{location.context}</p>}
             {location.attribution && <LocationAttribution source={location.attribution} />}
           </div>
-          <Button variant="outline" onClick={() => setEditing(!editing)} aria-expanded={editing} aria-controls="weather-location-controls">
+          <Button variant="outline" onClick={() => setEditing(!editing)} aria-expanded={editing} aria-controls={controlsId}>
             {editing ? 'Keep this location' : 'Change location'}
           </Button>
         </div>}
-        <div id="weather-location-controls" hidden={location !== null && !editing} className={location ? 'mt-4' : undefined}>
+        <div id={controlsId} hidden={location !== null && !editing} className={location ? 'mt-4' : undefined}>
           {(!location || editing) && <LocationEditor onSelect={select} focusSearch={editing} />}
         </div>
       </Card>

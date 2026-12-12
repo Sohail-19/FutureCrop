@@ -4,6 +4,7 @@ from ..modules.assistant.router import router as assistant_router
 from ..modules.auth.router import router as auth_router
 from ..modules.crop.router import router as crop_router
 from ..modules.market.router import router as market_router
+from ..modules.profiles.router import router as profiles_router
 from ..modules.registry import MODULE_REGISTRY
 from ..modules.schemas import ModuleDiscoveryResponse
 from ..modules.schemes.router import router as schemes_router
@@ -27,3 +28,4 @@ router.include_router(market_router)
 router.include_router(schemes_router)
 router.include_router(assistant_router)
 router.include_router(auth_router)
+router.include_router(profiles_router)

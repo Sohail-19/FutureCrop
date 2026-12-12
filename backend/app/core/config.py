@@ -89,6 +89,7 @@ class Settings(BaseSettings):
     cors_origins: tuple[str, ...] = LOCAL_CORS_ORIGINS
     weather_cache_ttl_seconds: int = Field(default=600, ge=1, le=3600)
     firebase_project_id: str | None = None
+    firestore_enabled: bool = False
 
     @field_validator("firebase_project_id", mode="before")
     @classmethod

@@ -15,6 +15,8 @@ The React application shell and module pages use the modular FastAPI backend for
 | `GET /api/v1/weather/locations` | Up to ten Indian place matches with attribution, or an empty results array |
 | `GET /api/v1/weather/forecast` | Current conditions, 48 hourly samples, and seven daily forecasts for the requested coordinates |
 | `GET /api/v1/auth/me` | Verified Firebase UID, nullable email, and email verification status |
+| `GET /api/v1/profile`, `PUT /api/v1/profile` | Read or replace the signed-in user’s farmer profile |
+| `GET /api/v1/farm`, `PUT /api/v1/farm`, `DELETE /api/v1/farm` | Read, replace, or delete the signed-in user’s single farm profile |
 | `GET /api/v1/market/status` | Market Intelligence module metadata |
 | `GET /api/v1/schemes/status` | Government Schemes Advisor module metadata |
 | `GET /api/v1/assistant/status` | AI Farming Assistant module metadata |
@@ -113,11 +115,22 @@ Weather and authentication use the shared mappings. Application-wide caller rate
 
 `GET /api/v1/auth/me` requires `Authorization: Bearer <Firebase ID token>`. A successful response contains `uid`, `email` (which may be `null`), and boolean `email_verified`, with `Cache-Control: no-store`. The backend checks the token with Firebase Admin for the configured project, including revocation and disabled-account status. Missing, malformed, expired, revoked, and rejected tokens return a generic HTTP 401 with a Bearer challenge. Production requests with an insecure scheme receive 403. Unavailable or unconfigured verification returns 503 for a well-formed Bearer credential. The account identity is derived from verified claims. Public routes require no token. [Firebase token verification](https://firebase.google.com/docs/auth/admin/verify-id-tokens)
 
+### Private profiles
+
+All profile operations require the same Firebase Bearer authentication as `/api/v1/auth/me`. Firestore paths use the verified UID and fixed document IDs. A client never chooses an owner or farm ID. Successful responses carry `Cache-Control: no-store`. GET returns HTTP 200 with a validated record or JSON `null` for a missing profile. PUT creates or replaces the record and returns its committed snapshot with Firestore-assigned `created_at` and `updated_at`. If the store fails, the response uses the standardized 503 envelope. A save whose readback fails may have been committed. Read the profile again to confirm. DELETE for the farm is idempotent and returns `{"deleted":true}` with HTTP 200. It leaves the farmer record in place.
+
+| Resource | Required PUT fields | Optional PUT fields |
+|---|---|---|
+| Farmer profile | `full_name`, `preferred_language` (`en` or `hi`) | `state`, `district`, `phone`, `years_farming` (integer 0–100) |
+| Farm profile | `farm_name`, positive `area`, `area_unit` (`ha`, `acre`, or `m2`) | `coordinates` (latitude and longitude in degrees), `state`, `district`, `locality`, `soil_type`, `soil_measurements`, `irrigation_method`, `current_crops` (up to 12), `growing_season` |
+
+Read-only, ownership, and unknown fields in a PUT body return 422. Farm responses provide normalized `area_hectares` alongside the original area and unit. Soil measurements use `nitrogen_mg_kg`, `phosphorus_mg_kg`, `potassium_mg_kg`, and `ph` (0–14). Blank optional readings remain null. Values represent user-entered soil test readings. Use the OpenAPI schema for field bounds and allowed values. [Owner setup](CONFIGURATION.md#owner-setup-for-private-profiles)
+
 ## Request correlation and CORS
 
 The server generates a fresh 32-character lowercase hexadecimal request ID independently of incoming request headers. It returns the ID in `X-Request-ID` and repeats it in the error body when there is one. The application logger records the same ID for unexpected failures and omits the request body, target, credentials, and exception detail. Disable or sanitize access logs in the server and hosting infrastructure separately. The local Uvicorn command disables raw access logging.
 
-The existing origin allowlist and GET preflight policy are unchanged. Allowed origins can read `X-Request-ID` on application responses, including handled 500 responses. The allowlist permits `Content-Type` and `Authorization` in addition to browser-safelisted headers. Credentialed CORS is disabled. Disallowed origins receive no origin permission. Starlette still returns its own plain-text preflight responses. Those responses carry a request ID when they pass through the app's request-ID middleware. See [environment configuration](CONFIGURATION.md).
+Configured origins may preflight GET, PUT, and DELETE. PUT and DELETE are implemented only on the corresponding profile routes. Allowed origins can read `X-Request-ID` on application responses, including handled 500 responses. The allowlist permits `Content-Type` and `Authorization` in addition to browser-safelisted headers. Credentialed CORS is disabled. Disallowed origins receive no origin permission. Starlette returns plain-text preflight responses. Those responses carry a request ID when they pass through the app's request-ID middleware. See [environment configuration](CONFIGURATION.md).
 
 Server or proxy failures outside the application boundary, malformed HTTP rejected before routing, and startup failures may have neither an envelope nor a request ID. If a response has already started when a failure occurs, the server cannot change its status or replace it with an envelope. The application records a sanitized failure and the transport can end the response.
 

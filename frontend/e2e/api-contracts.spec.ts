@@ -20,7 +20,7 @@ test('live API enforces exact CORS and correlates safe errors', async ({ request
   const preflight = { 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'Authorization' }
   const permitted = await request.fetch(url, { method: 'OPTIONS', headers: { ...preflight, Origin: devOrigin } })
   expect(permitted.status()).toBe(200)
-  expect(permitted.headers()['access-control-allow-methods']).toBe('GET')
+  expect(permitted.headers()['access-control-allow-methods']).toBe('GET, PUT, DELETE')
   expect(permitted.headers()['access-control-allow-origin']).toBe(devOrigin)
   const rejected = await request.fetch(url, { method: 'OPTIONS', headers: { ...preflight, Origin: unrelated } })
   expect(rejected.status()).toBe(400)

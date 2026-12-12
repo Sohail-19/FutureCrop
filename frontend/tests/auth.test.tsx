@@ -43,7 +43,7 @@ const credentialEmail = 'farmer@example.test'
 const credentialPassword = 'synthetic-only-password'
 const token = 'fixture.signed.token'
 
-const fakeUser = { getIdToken: vi.fn() }
+const fakeUser = { uid: 'fixture-user', getIdToken: vi.fn() }
 let session: typeof fakeUser | null
 let callback: ((user: typeof fakeUser | null) => void) | undefined
 
@@ -221,6 +221,8 @@ test.each(['auth/wrong-password', 'auth/user-not-found', 'auth/user-disabled'])(
 
 test('login return paths are allowlisted and exclude external destinations and authentication routes', () => {
   expect(readReturnPath({ returnTo: '/account' })).toBe('/account')
+  expect(readReturnPath({ returnTo: '/profile' })).toBe('/profile')
+  expect(readReturnPath({ returnTo: '/farm-profile' })).toBe('/farm-profile')
   for (const path of ['https://external.test', '//external.test', '/login', '/register', '/account?next=elsewhere', '/account/../login']) {
     expect(readReturnPath({ returnTo: path })).toBe('/')
   }

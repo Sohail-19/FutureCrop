@@ -1,14 +1,14 @@
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import { matchPath, Outlet, useLocation } from 'react-router'
-import { accountPath } from '../../auth/navigation'
+import { privateNavigation } from '../../auth/navigation'
 import { notFoundTitle, primaryNavigation } from '../../navigation/modules'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
 
 export function AppLayout() {
   const { pathname } = useLocation()
-  const pageName = matchPath(accountPath, pathname) ? 'Account'
-    : primaryNavigation.find(({ path }) => matchPath(path, pathname))?.name ?? notFoundTitle
+  const pageName = privateNavigation.find(({ path }) => matchPath(path, pathname))?.name
+    ?? primaryNavigation.find(({ path }) => matchPath(path, pathname))?.name ?? notFoundTitle
   const mainRef = useRef<HTMLElement>(null)
   const previousPath = useRef(pathname)
   const focusContent = useCallback(() => mainRef.current?.focus({ preventScroll: true }), [])

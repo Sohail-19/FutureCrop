@@ -209,7 +209,7 @@ def test_allowed_get_preflight(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
-    assert response.headers["access-control-allow-methods"] == "GET"
+    assert response.headers["access-control-allow-methods"] == "GET, PUT, DELETE"
     assert "access-control-allow-credentials" not in response.headers
     assert response.headers["content-type"].startswith("text/plain")
     assert response.headers["x-request-id"]

@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react'
 import type { createAuthSession } from './firebase'
 
 type Session = ReturnType<typeof createAuthSession>
-export type AuthUser = { getIdToken: () => Promise<string> }
+export type AuthUser = { uid: string; getIdToken: () => Promise<string> }
 export type AuthState = { status: 'loading' | 'unconfigured' | 'unavailable' }
   | { status: 'ready'; session: Session; user: AuthUser | null }
 

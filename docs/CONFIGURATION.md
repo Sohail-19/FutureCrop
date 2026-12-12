@@ -14,6 +14,7 @@ The backend uses process environment variables first, then the optional `backend
 | `FUTURECROP_CORS_ORIGINS` | `["http://localhost:5173","http://127.0.0.1:5173"]` | JSON array of HTTP(S) origins. Production requires an explicit, nonempty HTTPS allowlist. |
 | `FUTURECROP_WEATHER_CACHE_TTL_SECONDS` | `600` | Whole seconds in `1–3600`. Forecasts also expire when their calendar or hourly window stops covering the request. |
 | `FUTURECROP_FIREBASE_PROJECT_ID` | Unset | Exact project ID of the owner-controlled Firebase Web app. Empty or malformed values leave verification disabled. |
+| `FUTURECROP_FIRESTORE_ENABLED` | `false` | Enables the server-side profile store on the project’s `(default)` Firestore database. |
 
 Use origins such as `https://frontend.example.com` with an optional port. Exclude paths, trailing slashes, query strings, fragments, embedded credentials, and wildcards. Origins are normalized to lowercase hosts with default ports omitted. Production rejects localhost names, literal loopback addresses including IPv4-mapped IPv6, and unspecified addresses. Production origins should be explicitly approved by the operator. Validation checks syntax and policy without network access.
 
@@ -100,6 +101,17 @@ The example domains are reserved for documentation. They do not represent a runn
 
 The Firebase Admin SDK makes a Firebase user lookup for each protected request and needs egress to Google certificate, authentication, and credential endpoints. Missing or invalid server configuration leaves public readiness available and protected requests fail closed. Keep `FIREBASE_AUTH_EMULATOR_HOST` unset for normal use. The application disables protected verification whenever it is set. [Token verification](https://firebase.google.com/docs/auth/admin/verify-id-tokens) · [Revocation checks](https://firebase.google.com/docs/auth/admin/manage-sessions#detect_id_token_revocation)
 
+## Owner setup for private profiles
+
+1. In the existing owner-controlled Firebase project, keep **Spark** and open **Build → Firestore Database → Create database**. Choose **Standard edition**, **Native mode** if prompted, and database ID **`(default)`**. Reuse an existing compatible default database if one is already provisioned. Firestore allows one free database per project, with 1 GiB of storage, 50,000 document reads, 20,000 writes, and 20,000 deletes per day. Keep billing unlinked. [Firestore Standard setup](https://firebase.google.com/docs/firestore/quickstart) · [Free quota and limits](https://firebase.google.com/docs/firestore/quotas)
+2. Select **Mumbai (`asia-south1`)** if it is available for the project. **Delhi (`asia-south2`)** is also listed for Standard edition. The location is permanent and might already be fixed by the project’s default resource location. Verify the console selection before creating the database. [Supported Firestore locations](https://firebase.google.com/docs/firestore/locations)
+3. Use **Production mode** for the initial Firestore rules. In **Firestore Database → Rules** for the default database, paste the complete [`firestore.rules`](../firestore.rules) file and click **Publish**. The rule denies all direct client reads and writes. The Admin SDK uses IAM, so the backend separately enforces the verified UID for every profile operation. [Rules and server SDK access](https://firebase.google.com/docs/firestore/security/rules-structure)
+4. In **Google Cloud Console → IAM & Admin → IAM**, locate the dedicated backend service account from auth setup. Keep **Firebase Authentication Viewer** and grant **Cloud Datastore User** (`roles/datastore.user`). Continue using the same backend ADC. Keep credentials outside the repository. [Firestore IAM roles](https://firebase.google.com/docs/firestore/security/iam)
+5. Set `FUTURECROP_FIRESTORE_ENABLED=true` in ignored `backend/.env` for local use or the backend host environment. Keep `FUTURECROP_FIREBASE_PROJECT_ID` set to the same project and leave `FIRESTORE_EMULATOR_HOST` unset. Restart the backend. The frontend continues to use its existing Firebase Auth and API configuration.
+6. Sign in using a test account and open **Account → Farmer profile** and **Farm profile**. Create and edit both records, refresh, then sign out and sign in again to check persistence. Use a second test account to verify its profiles start empty and stay separate. Delete the test farm through its confirmation action and check that the farmer profile still loads. Use synthetic details for this manual check.
+
+The profile store uses one read for a GET, one write and one readback for a PUT, and one delete for a DELETE. It uses the existing Firebase Admin app and its default Firestore client. Unavailable storage returns 503 for profile operations while public weather and identity verification remain available. Profile request bodies and account data should be excluded from hosting access and diagnostics logs.
+
 ## Production and hosting
 
 Configure these values in the backend hosting environment. Replace the illustrative frontend origin with the exact approved origin of the deployed frontend.
@@ -117,11 +129,11 @@ Terminate TLS at the hosting edge and restrict trusted proxy addresses in Uvicor
 
 ## CORS and credentials
 
-CORS permits configured origins to read responses to cross-origin GET requests. Preflight requests may request `Content-Type` and `Authorization`, along with browser-safelisted headers. A disallowed origin receives no origin permission on a normal request. Preflights with an unapproved origin, method, or header return HTTP 400. Credentialed and cookie-based CORS are disabled.
+CORS allows GET, PUT, and DELETE for configured origins. Profile routes are the only routes that implement the write methods. Preflight requests may request `Content-Type` and `Authorization`, along with browser-safelisted headers. A disallowed origin receives no origin permission on a normal request. Preflights with an unapproved origin, method, or header return HTTP 400. Credentialed and cookie-based CORS are disabled.
 
 Allowed origins can read the response's `X-Request-ID`, including on handled application errors. Starlette preflight responses retain their plain-text format. See [API contracts](API_CONTRACTS.md) for the request ID and error behavior at middleware and hosting boundaries.
 
-CORS is a browser response policy. Clients can still send requests directly. The protected identity route verifies the Firebase ID token and checks revocation regardless of the request origin.
+CORS is a browser response policy. Clients can still send requests directly. The protected identity and profile routes verify Firebase ID tokens and check revocation regardless of the request origin.
 
 Every variable prefixed with `VITE_` is public and can appear in the browser bundle. Keep provider credentials in the backend host's secret store when those integrations are implemented. Server-side requests protect credentials from browser inspection and make provider usage controls enforceable. Commit only the safe templates. Keep real dotenv files and private credential files ignored.
 

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
-import { accountPath } from './auth/navigation'
+import { accountPath, farmProfilePath, profilePath } from './auth/navigation'
 import { RequireAuth } from './auth/RequireAuth'
 import { AppLayout } from './components/layout/AppLayout'
 import { Spinner } from './components/ui/Spinner'
@@ -13,6 +13,8 @@ import { NotFoundPage } from './pages/NotFoundPage'
 const Weather = lazy(() => import('./pages/weather/WeatherPage').then(({ WeatherPage }) => ({ default: WeatherPage })))
 const AuthPage = lazy(() => import('./auth/AuthPage').then(({ AuthPage }) => ({ default: AuthPage })))
 const Account = lazy(() => import('./auth/AccountPage').then(({ AccountPage }) => ({ default: AccountPage })))
+const FarmerProfile = lazy(() => import('./pages/profiles/FarmerProfilePage').then(({ FarmerProfilePage }) => ({ default: FarmerProfilePage })))
+const FarmProfile = lazy(() => import('./pages/profiles/FarmProfilePage').then(({ FarmProfilePage }) => ({ default: FarmProfilePage })))
 
 const Showcase = __FUTURECROP_DEV_SERVER__
   ? lazy(() => import('./DesignSystemShowcase').then(({ DesignSystemShowcase }) => ({ default: DesignSystemShowcase })))
@@ -43,6 +45,8 @@ export default function App() {
             ))}
             <Route element={<RequireAuth />}>
               <Route path={accountPath} element={<Suspense fallback={<Spinner label="Loading account…" />}><Account /></Suspense>} />
+              <Route path={profilePath} element={<Suspense fallback={<Spinner label="Loading profile…" />}><FarmerProfile /></Suspense>} />
+              <Route path={farmProfilePath} element={<Suspense fallback={<Spinner label="Loading profile…" />}><FarmProfile /></Suspense>} />
             </Route>
             <Route path="*" element={<NotFoundPage />} />
           </Route>

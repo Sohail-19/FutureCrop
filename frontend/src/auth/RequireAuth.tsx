@@ -12,5 +12,5 @@ export function RequireAuth() {
   if (auth.status === 'unconfigured') return <Alert heading="Authentication unavailable">{authSetupMessage}</Alert>
   if (auth.status === 'unavailable') return <Alert heading="Authentication unavailable">Reload the page or contact the project owner.</Alert>
   if (auth.status !== 'ready' || !auth.user) return <Navigate to="/login" replace state={{ returnTo: pathname }} />
-  return <Outlet />
+  return <Outlet key={auth.user.uid} context={auth.user} />
 }
