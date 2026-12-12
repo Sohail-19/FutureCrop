@@ -30,6 +30,31 @@ test('System follows the browser, and both explicit settings persist and overrid
   await expect(root).toHaveCSS('color-scheme', 'dark')
 })
 
+test('invalid and unavailable preference storage keep direct routes usable', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.addInitScript(() => {
+    if (location.search === '?storage=blocked') {
+      Object.defineProperty(window, 'localStorage', { get: () => { throw new DOMException('Storage blocked for this test', 'SecurityError') } })
+    } else {
+      localStorage.setItem('futurecrop.theme', 'invalid-test-preference')
+    }
+  })
+  const root = page.locator('html')
+  const theme = page.getByRole('combobox', { name: 'Theme' })
+  for (const mode of ['invalid', 'blocked']) {
+    await page.goto(`/weather?storage=${mode}`)
+    await expect(theme).toHaveValue('system')
+    await expect(root).toHaveAttribute('data-theme', 'dark')
+    await expect(page.getByRole('main', { name: 'AgriWeather Intelligence' })).toContainText('23 planned features')
+    await theme.selectOption('light')
+    await expect(root).toHaveAttribute('data-theme', 'light')
+    await expect(page).toHaveURL(new RegExp(`/weather\\?storage=${mode}$`))
+  }
+  await page.reload()
+  await expect(root).toHaveAttribute('data-theme', 'dark')
+  await expect(theme).toHaveValue('system')
+})
+
 test('Light and Dark preserve Dashboard geometry, scroll, module status and API requests', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   const requests: string[] = []
@@ -92,10 +117,23 @@ test('the showcase retains the draft and density, loads local type, and honors r
   await expect(page.locator('.brand-mark')).toHaveCSS('transition-duration', '0s')
   await page.getByRole('button', { name: 'Apply preview' }).click()
   await expect(page.getByRole('heading', { name: 'A retained preview' })).toBeVisible()
-  expect(await page.evaluate(async () => {
-    const samples = [['700 18px Manrope', 'FutureCrop'], ['400 16px Inter', 'Body'], ['400 16px "Noto Sans Devanagari"', 'खेती ₹']]
-    return Promise.all(samples.map(async ([font, text]) => (await document.fonts.load(font, text)).some((face) => face.status === 'loaded')))
-  })).toEqual([true, true, true])
+  const fontSamples = [['700 18px Manrope', 'FutureCrop'], ['400 16px Inter', 'Body'], ['400 16px "Noto Sans Devanagari"', 'खेती ₹']]
+  expect(await page.evaluate((samples) => Promise.all(samples.map(async ([font, text]) =>
+    (await document.fonts.load(font, text)).some((face) => face.status === 'loaded'))), fontSamples)).toEqual([true, true, true])
+  await page.setViewportSize({ width: 320, height: 400 })
+  await page.route('**/*.woff2', (route) => route.abort('failed'))
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Design tokens' })).toBeVisible()
+  expect(await page.evaluate(async (samples) => {
+    const results = await Promise.allSettled(samples.map(([font, text]) => document.fonts.load(font, text)))
+    return results.map((result) => result.status)
+  }, fontSamples)).toEqual(['rejected', 'rejected', 'rejected'])
+  for (const text of ['Body text for instructions and explanations.', 'खेती के लिए सही जानकारी', '₹ ०१२३४५६७८९']) {
+    const sample = page.getByText(text, { exact: true })
+    await expect(sample).toBeVisible()
+    expect((await sample.boundingBox())?.width).toBeLessThanOrEqual(320)
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
   expect(paths).not.toContain(apiOrigin)
 })
 
@@ -207,6 +245,8 @@ test('normal text, control boundaries and focus meet measured contrast in both t
     await theme.selectOption(appearance)
     await expect(unavailable).toContainText('The backend could not be reached.')
     await measure(`${appearance} API error`, unavailable.getByText('The backend could not be reached. Check the connection and try again.'), 4.5)
+    await measure(`${appearance} retry label`, page.getByRole('button', { name: 'Retry module discovery' }), 4.5)
+    await measure(`${appearance} retry boundary`, page.getByRole('button', { name: 'Retry module discovery' }), 3, 'border')
   }
   await testInfo.attach('rendered-contrast', { body: JSON.stringify(measurements, null, 2), contentType: 'application/json' })
 })

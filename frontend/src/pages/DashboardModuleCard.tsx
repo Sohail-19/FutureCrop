@@ -23,7 +23,7 @@ export function DashboardModuleCard({ module, metadata, loading }: {
           {featured && <div className="module-orbit" aria-hidden="true"><Icon name="weather" className="size-16" /></div>}
           <div className={`module-card-content relative grid h-full min-w-0 content-start gap-3 ${featured ? 'md:max-w-[68%]' : ''}`}>
             <div className="flex items-start justify-between gap-3">
-              <span className="domain-mark grid size-11 shrink-0 place-items-center rounded-control"><Icon name={icon} className="size-6" /></span>
+              <span className="module-mark domain-mark grid size-11 shrink-0 place-items-center rounded-control"><Icon name={icon} className="size-6" /></span>
               {metadata && <Badge id={`${id}-status`} className="capitalize">{metadata.status}</Badge>}
               {loading && <Skeleton className="h-6 w-14 rounded-full" />}
             </div>
@@ -35,7 +35,7 @@ export function DashboardModuleCard({ module, metadata, loading }: {
               <div id={`${id}-count`} className="text-xs font-semibold text-muted">
                 {metadata ? `${metadata.planned_features} planned features` : loading ? <Skeleton className="h-3 w-20" /> : 'Module details unavailable'}
               </div>
-              <span className="inline-flex items-center gap-2 text-sm font-semibold text-action-ink group-hover:underline">
+              <span className="module-action inline-flex items-center gap-2 text-sm font-semibold group-hover:underline">
                 View module <Icon name="forward" className="size-4" />
               </span>
             </div>

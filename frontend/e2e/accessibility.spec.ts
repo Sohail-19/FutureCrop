@@ -28,3 +28,32 @@ test('keyboard skip link, landmarks and reduced motion work on the real Dashboar
   await page.keyboard.press('Enter')
   await expect(page.getByRole('main', { name: 'AgriWeather Intelligence' })).toBeFocused()
 })
+
+test('short mobile reflow and doubled root text retain readable layouts and controls', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 400 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expectRegistry(page)
+  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const opener = page.getByRole('button', { name: 'Open navigation' })
+  const drawer = page.getByRole('dialog', { name: 'Navigation' })
+  const expectReflow = async () => {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => innerWidth))
+    for (const control of [theme, opener]) {
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    }
+    await opener.click()
+    await expect(drawer.getByRole('button', { name: 'Close navigation' })).toBeFocused()
+    await drawer.getByRole('link', { name: 'AI Farming Assistant' }).scrollIntoViewIfNeeded()
+    await expect(drawer.getByRole('link', { name: 'Government Schemes Advisor' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(opener).toBeFocused()
+    await expect(page.locator('.dashboard-hero-art img')).toBeVisible()
+  }
+  await expectReflow()
+  await page.setViewportSize({ width: 640, height: 800 })
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+  await expectReflow()
+  await page.getByRole('button', { name: 'Explore modules' }).click()
+  await expect(page.getByRole('heading', { name: 'Planned modules' })).toBeFocused()
+})

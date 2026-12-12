@@ -89,6 +89,20 @@ test('a dedicated backend process can stop and recover without reloading the Das
     await expect(dashboard(page).locator('dl')).toHaveCount(0)
     await expect(dashboard(page).getByRole('link')).toHaveCount(5)
 
+    const themeRequests: string[] = []
+    const recordRequest = (request: { url: () => string }) => {
+      if (new URL(request.url()).origin === recoveryApi) themeRequests.push(request.url())
+    }
+    page.on('request', recordRequest)
+    const theme = page.getByRole('combobox', { name: 'Theme' })
+    await theme.selectOption('dark')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(readiness(page)).toHaveText('Unable to connect to backend')
+    await expect(dashboard(page).getByText('Live module metadata unavailable')).toBeVisible()
+    await expect(dashboard(page).locator('dl')).toHaveCount(0)
+    expect(themeRequests).toEqual([])
+    page.off('request', recordRequest)
+
     await dashboard(page).getByRole('link', { name: 'Crop Intelligence' }).click()
     await expect(page.getByText('Module status unavailable')).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Planned capabilities' })).toBeVisible()

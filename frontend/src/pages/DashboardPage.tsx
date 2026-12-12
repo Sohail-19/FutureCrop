@@ -25,16 +25,16 @@ export function DashboardPage() {
 
   return (
     <div className="grid gap-6 md:gap-7">
-      <section aria-labelledby="welcome-title" className="dashboard-hero grid overflow-hidden rounded-[1.5rem] border md:grid-cols-[minmax(0,10fr)_minmax(0,11fr)]">
-        <div className="dashboard-hero-copy relative flex min-w-0 flex-col items-start justify-center px-5 py-7 md:p-7 xl:p-10">
+      <section aria-labelledby="welcome-title" className="dashboard-hero grid overflow-hidden rounded-[1.5rem] border md:grid-cols-2">
+        <div className="dashboard-hero-copy relative flex min-w-0 flex-col items-start justify-center px-5 py-7 md:px-7 md:py-6 xl:px-9 xl:py-7">
           <Badge variant="neutral">Development preview</Badge>
-          <h1 id="welcome-title" className="mt-4 max-w-[13ch] text-[clamp(2.15rem,5.1vw,4.25rem)] leading-[1.02] font-bold tracking-[-0.055em]">
+          <h1 id="welcome-title" className="dashboard-hero-title mt-4 leading-[1.04] font-bold tracking-[-0.05em]">
             Intelligence for <span className="dashboard-hero-emphasis">smarter farming.</span>
           </h1>
           <p className="dashboard-hero-description mt-4 max-w-[39ch] text-sm leading-relaxed md:text-base">
             Explore the planned tools for crop decisions, agricultural weather, market insights, government schemes, and AI farming assistance.
           </p>
-          <Button onClick={exploreModules} className="mt-5">
+          <Button onClick={exploreModules} className="dashboard-hero-action mt-5">
             Explore modules <Icon name="down" className="size-4" />
           </Button>
         </div>

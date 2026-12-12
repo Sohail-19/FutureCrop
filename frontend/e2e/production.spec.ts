@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { glassTextContrast } from './componentChecks'
 import { dashboard, expect, expectRegistry, modules, readiness, test } from './fixtures'
 import { frontendDirectory, previewApi } from './servers'
 
@@ -53,8 +54,19 @@ test('production does not expose the development showcase', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Use sample label' })).toBeHidden()
 })
 
-test('the built Dashboard ships local artwork and an opaque registry glass fallback', async ({ page }) => {
+test('the built Dashboard ships local artwork and an opaque registry glass fallback', async ({ page }, testInfo) => {
   let queries = 0
+  const artwork = page.waitForResponse('**/assets/field-orbit-*.svg')
+  await page.goto('/')
+  expect((await artwork).ok()).toBe(true)
+  await expectRegistry(page)
+  const glass = page.locator('.registry-glass')
+  const rect = () => glass.evaluate(async (card) => {
+    await document.fonts.ready
+    const { x, y, width, height } = card.getBoundingClientRect()
+    return [x, y, width, height]
+  })
+  const supported = await rect()
   await page.route('**/assets/index-*.css', async (route) => {
     const response = await route.fetch()
     const body = (await response.text()).replace(/@supports\s*[^{}]*backdrop-filter[^{}]*\{/gu, () => {
@@ -63,22 +75,27 @@ test('the built Dashboard ships local artwork and an opaque registry glass fallb
     })
     await route.fulfill({ response, body })
   })
-  const artwork = page.waitForResponse('**/assets/field-orbit-*.svg')
-  await page.goto('/')
-  expect((await artwork).ok()).toBe(true)
+  await page.reload()
   expect(queries).toBeGreaterThanOrEqual(1)
   await expectRegistry(page)
-  const glass = page.locator('.registry-glass')
   const theme = page.getByRole('combobox', { name: 'Theme' })
+  const measurements: Record<string, number> = {}
   for (const [appearance, background] of Object.entries({ light: 'rgb(255, 255, 255)', dark: 'rgb(22, 56, 46)' })) {
     await theme.selectOption(appearance)
     await expect(glass).toHaveCSS('backdrop-filter', 'none')
     await expect(glass).toHaveCSS('background-color', background)
     await expect(glass).toHaveCSS('border-top-width', '1px')
     await expectRegistry(page)
+    expect(await rect()).toEqual(supported)
+    const contrast = Math.min(...await glassTextContrast(glass, 'p, dt, dd', true))
+    expect(contrast).toBeGreaterThanOrEqual(4.5)
+    measurements[appearance] = contrast
   }
   await dashboard(page).getByRole('button', { name: 'Explore modules' }).click()
   await expect(dashboard(page).getByRole('heading', { name: 'Planned modules' })).toBeFocused()
+  await dashboard(page).getByRole('link', { name: 'AgriWeather Intelligence' }).click()
+  await expect(page.getByRole('main', { name: 'AgriWeather Intelligence' })).toContainText('23 planned features')
+  await testInfo.attach('registry-fallback-contrast', { body: JSON.stringify(measurements), contentType: 'application/json' })
 })
 
 test('same-origin bootstrap applies the saved theme and paints its canvas before the app module loads', async ({ page }) => {

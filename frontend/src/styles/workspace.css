@@ -1,22 +1,26 @@
 :root {
-  --fc-workspace-halo: light-dark(#d8eee0, #13392d);
+  --fc-workspace-halo: light-dark(#d4ebdf, #184436);
+  --fc-workspace-lowlight: light-dark(#e9f2eb, #0c2820);
   --fc-sidebar-top: light-dark(#f4faf5, #142e25);
   --fc-sidebar-bottom: light-dark(#e1efe5, #091e18);
   --fc-hero-copy-start: light-dark(#f4fbf2, #12352b);
-  --fc-hero-copy-end: light-dark(#dfefe4, #0c2a23);
+  --fc-hero-copy-end: light-dark(#e0efe3, #13372e);
   --fc-hero-emphasis: light-dark(#086247, #83e5b7);
   --fc-hero-heading: light-dark(#103a2d, #f0faf4);
   --fc-hero-description: light-dark(#335d50, #bbd7ca);
   --fc-hero-outline: light-dark(#b5d5c2, #396755);
   --fc-registry-start: light-dark(#ceeade, #164233);
-  --fc-registry-end: light-dark(#e2ecca, #224837);
+  --fc-registry-end: light-dark(#e4edc7, #295345);
+  --fc-registry-highlight: light-dark(#fafff5, #43846b);
+  --fc-registry-border: light-dark(#a4c9b8, #4c8b76);
   --fc-weather-surface: light-dark(#edf8f6, #14382f);
   --fc-orbit-line: light-dark(#397e76, #88cfb2);
 }
 
 @layer components {
   .workspace-shell {
-    background: radial-gradient(ellipse 66rem 32rem at 92% 11rem, var(--fc-workspace-halo), transparent 84%), var(--fc-canvas);
+    background: radial-gradient(ellipse 62rem 32rem at 92% 10rem, var(--fc-workspace-halo), transparent 83%),
+      radial-gradient(ellipse 45rem 24rem at 55% 64rem, var(--fc-workspace-lowlight), transparent), var(--fc-canvas);
   }
 
   .workspace-sidebar,
@@ -24,15 +28,15 @@
     background: linear-gradient(168deg, var(--fc-sidebar-top), var(--fc-sidebar-bottom));
   }
 
-  .sidebar-landscape {
+  .sidebar-field {
     display: none;
-    block-size: 7.25rem;
-    object-fit: cover;
-    object-position: 57% 56%;
+    overflow: hidden;
+    color: light-dark(#347b60, #78c6a3);
+    background: radial-gradient(ellipse at 52% 45%, var(--fc-workspace-halo), var(--fc-sidebar-bottom) 78%);
   }
 
   @media (min-height: 47rem) {
-    .sidebar-landscape { display: block; }
+    .sidebar-field { display: block; }
   }
 
   .dashboard-hero {
@@ -42,7 +46,13 @@
 
   .dashboard-hero-copy {
     color: var(--fc-hero-heading);
-    background: linear-gradient(132deg, var(--fc-hero-copy-start), var(--fc-hero-copy-end));
+    background: linear-gradient(102deg, var(--fc-hero-copy-start), var(--fc-hero-copy-end) 92%);
+  }
+
+  .dashboard-hero-title {
+    max-inline-size: 16ch;
+    font-size: clamp(2.15rem, 4.45vw, 3.5rem);
+    text-wrap: balance;
   }
 
   .dashboard-hero-emphasis { color: var(--fc-hero-emphasis); }
@@ -63,16 +73,27 @@
   }
 
   @media (min-width: 48rem) {
-    .dashboard-hero-art { min-block-size: 19rem; }
+    .dashboard-hero-art { min-block-size: 18rem; }
+
+    .dashboard-hero-art::after {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, var(--fc-hero-copy-end), transparent 36%);
+      content: '';
+      pointer-events: none;
+    }
   }
 
   .registry-glass-backdrop {
     border-radius: var(--radius-panel);
-    background: radial-gradient(ellipse at 15% 125%, var(--fc-registry-end), transparent 60%),
+    background: radial-gradient(ellipse at 15% -35%, var(--fc-registry-highlight), transparent 67%),
       linear-gradient(100deg, var(--fc-registry-start), var(--fc-registry-end));
   }
 
-  .registry-glass { --fc-glass: light-dark(rgb(250 255 252 / 72%), rgb(16 43 36 / 72%)); }
+  .registry-glass {
+    --fc-glass: light-dark(rgb(250 255 252 / 68%), rgb(16 43 36 / 70%));
+    --fc-glass-border: var(--fc-registry-border);
+  }
 
   .module-link .module-card > div { block-size: 100%; }
   .module-card-content { grid-template-rows: auto 1fr auto; }
@@ -91,6 +112,20 @@
     background-color: var(--domain-background, var(--fc-secondary-soft));
     color: var(--domain-ink, var(--fc-action-ink));
   }
+
+  .module-mark { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 28%, transparent); }
+
+  .module-card::before {
+    position: absolute;
+    inset: 0 0 auto;
+    block-size: 2px;
+    background: linear-gradient(90deg, var(--domain-ink), transparent 66%);
+    opacity: 0.52;
+    content: '';
+    pointer-events: none;
+  }
+
+  .module-action { color: var(--domain-ink); }
 
   [data-domain='weather'] {
     --domain-background: light-dark(#d8eee9, #205247);
@@ -128,7 +163,8 @@
     place-items: center;
     overflow: hidden;
     color: var(--fc-orbit-line);
-    background: repeating-radial-gradient(circle, transparent 0 17px, color-mix(in srgb, currentColor 24%, transparent) 18px 19px, transparent 20px 34px);
+    background: radial-gradient(circle, color-mix(in srgb, currentColor 12%, transparent), transparent 63%),
+      repeating-radial-gradient(circle, transparent 0 17px, color-mix(in srgb, currentColor 29%, transparent) 18px 19px, transparent 20px 34px);
     mask-image: linear-gradient(90deg, transparent, black 28%);
     pointer-events: none;
   }

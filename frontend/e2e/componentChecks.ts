@@ -74,7 +74,7 @@ export async function glassTextContrast(card: Locator, selector = 'h3, p', useTe
       }
       return linear(r) * 0.2126 + linear(g) * 0.7152 + linear(b) * 0.0722
     }
-    return [...element.querySelectorAll(selector)].map((text) => {
+    return [...element.querySelectorAll(selector)].filter((text) => text.getClientRects().length > 0).map((text) => {
       const range = document.createRange()
       const label = [...text.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
       if (label) range.selectNodeContents(label)
