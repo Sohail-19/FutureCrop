@@ -1,0 +1,30 @@
+import { useState } from 'react'
+import { Alert } from '../components/ui/Alert'
+import { Button } from '../components/ui/Button'
+import { useAuth } from './useAuth'
+
+export function SignOutButton() {
+  const auth = useAuth()
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState(false)
+
+  async function logout() {
+    if (auth.status !== 'ready' || pending) return
+    setError(false)
+    setPending(true)
+    try {
+      await auth.session.logout()
+    } catch {
+      setError(true)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <div className="min-w-0">
+      <Button size="sm" variant="outline" onClick={() => void logout()} loading={pending} loadingText="Signing out…">Sign out</Button>
+      {error && <Alert variant="error" announcement="assertive" className="mt-2">Sign-out failed. Try again.</Alert>}
+    </div>
+  )
+}

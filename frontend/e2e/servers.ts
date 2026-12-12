@@ -10,6 +10,9 @@ export const recoveryOrigin = `http://${host}:45174`
 export const recoveryApi = `http://${host}:48002`
 export const previewOrigin = `http://${host}:44173`
 export const previewApi = 'https://api.example.test'
+export const disabledFirebase = {
+  VITE_FIREBASE_API_KEY: '', VITE_FIREBASE_AUTH_DOMAIN: '', VITE_FIREBASE_PROJECT_ID: '', VITE_FIREBASE_APP_ID: '',
+}
 
 export type LocalServer = { args: string[]; cwd: string; env: Record<string, string>; url: string }
 
@@ -17,7 +20,7 @@ export function frontendServer(origin: string, api: string): LocalServer {
   return {
     args: ['npm', 'run', 'dev', '--', '--host', host, '--port', new URL(origin).port, '--strictPort'],
     cwd: frontendDirectory,
-    env: { NODE_ENV: 'development', VITE_API_BASE_URL: api },
+    env: { ...disabledFirebase, NODE_ENV: 'development', VITE_API_BASE_URL: api },
     url: origin,
   }
 }
@@ -31,6 +34,7 @@ export function backendServer(api: string, origin: string): LocalServer {
       FUTURECROP_ENVIRONMENT: 'test',
       FUTURECROP_DEBUG: 'false',
       FUTURECROP_LOG_LEVEL: 'INFO',
+      FUTURECROP_FIREBASE_PROJECT_ID: '',
       FUTURECROP_CORS_ORIGINS: JSON.stringify([origin]),
     },
     url: `${api}/health/ready`,

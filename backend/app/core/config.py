@@ -88,6 +88,13 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     cors_origins: tuple[str, ...] = LOCAL_CORS_ORIGINS
     weather_cache_ttl_seconds: int = Field(default=600, ge=1, le=3600)
+    firebase_project_id: str | None = None
+
+    @field_validator("firebase_project_id", mode="before")
+    @classmethod
+    def validate_firebase_project(cls, value: object) -> str | None:
+        # Optional authentication must not prevent public services from starting.
+        return value if isinstance(value, str) and re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", value) else None
 
     @field_validator("cors_origins", mode="before")
     @classmethod

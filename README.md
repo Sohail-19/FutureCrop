@@ -39,6 +39,8 @@ Open `http://127.0.0.1:5173` and use the backend command below in a second termi
 | `/market` | Market Intelligence placeholder |
 | `/schemes` | Government Schemes Advisor placeholder |
 | `/assistant` | AI Farming Assistant placeholder |
+| `/login`, `/register`, `/forgot-password` | Firebase email and password flows when configured |
+| `/account` | Protected account identity verified by the backend |
 | `/dev/design-system` | Design-system showcase on the Vite development server only |
 | Other paths | Client-side Page not found |
 
@@ -83,6 +85,7 @@ From another terminal, open [Swagger UI](http://127.0.0.1:8000/docs), [ReDoc](ht
 | `GET /api/v1/market/status` | Market Intelligence metadata |
 | `GET /api/v1/schemes/status` | Government Schemes Advisor metadata |
 | `GET /api/v1/assistant/status` | AI Farming Assistant metadata |
+| `GET /api/v1/auth/me` | Protected Firebase UID, email, and email verification status |
 
 Liveness checks that the process responds. Readiness covers initialization of the current backend foundation. When a feature adds a required runtime dependency, extend readiness to check initialization of that dependency and return HTTP 503 while the service cannot accept requests. The current backend runs independently of credentials, legacy services, and data stores.
 

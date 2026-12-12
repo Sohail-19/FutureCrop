@@ -1,5 +1,8 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
+import { AuthProvider } from './auth/AuthProvider'
+import { accountPath } from './auth/navigation'
+import { RequireAuth } from './auth/RequireAuth'
 import { AppLayout } from './components/layout/AppLayout'
 import { Spinner } from './components/ui/Spinner'
 import { moduleNavigation } from './navigation/modules'
@@ -8,6 +11,8 @@ import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 
 const Weather = lazy(() => import('./pages/weather/WeatherPage').then(({ WeatherPage }) => ({ default: WeatherPage })))
+const AuthPage = lazy(() => import('./auth/AuthPage').then(({ AuthPage }) => ({ default: AuthPage })))
+const Account = lazy(() => import('./auth/AccountPage').then(({ AccountPage }) => ({ default: AccountPage })))
 
 const Showcase = __FUTURECROP_DEV_SERVER__
   ? lazy(() => import('./DesignSystemShowcase').then(({ DesignSystemShowcase }) => ({ default: DesignSystemShowcase })))
@@ -26,19 +31,27 @@ function DevelopmentShowcase() {
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route element={<AppLayout />}>
-          <Route index element={<DashboardPage />} />
-          {moduleNavigation.map((module) => (
-            <Route key={module.id} path={module.path}
-              element={module.id === 'weather' ? (
-                <Suspense fallback={<Spinner label="Loading weather dashboard…" />}><Weather module={module} /></Suspense>
-              ) : <ModulePlaceholderPage module={module} />} />
-          ))}
-          <Route path="*" element={<NotFoundPage />} />
-        </Route>
-        {__FUTURECROP_DEV_SERVER__ && <Route path="/dev/design-system" element={<DevelopmentShowcase />} />}
-      </Routes>
+      <AuthProvider>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route index element={<DashboardPage />} />
+            {moduleNavigation.map((module) => (
+              <Route key={module.id} path={module.path}
+                element={module.id === 'weather' ? (
+                  <Suspense fallback={<Spinner label="Loading weather dashboard…" />}><Weather module={module} /></Suspense>
+                ) : <ModulePlaceholderPage module={module} />} />
+            ))}
+            <Route element={<RequireAuth />}>
+              <Route path={accountPath} element={<Suspense fallback={<Spinner label="Loading account…" />}><Account /></Suspense>} />
+            </Route>
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+          <Route path="/login" element={<Suspense fallback={<Spinner label="Loading sign-in…" />}><AuthPage action="login" /></Suspense>} />
+          <Route path="/register" element={<Suspense fallback={<Spinner label="Loading registration…" />}><AuthPage action="register" /></Suspense>} />
+          <Route path="/forgot-password" element={<Suspense fallback={<Spinner label="Loading password reset…" />}><AuthPage action="reset" /></Suspense>} />
+          {__FUTURECROP_DEV_SERVER__ && <Route path="/dev/design-system" element={<DevelopmentShowcase />} />}
+        </Routes>
+      </AuthProvider>
     </BrowserRouter>
   )
 }

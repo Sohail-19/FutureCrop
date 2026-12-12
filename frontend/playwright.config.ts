@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import { apiOrigin, backendServer, devOrigin, frontendDirectory, frontendServer, previewApi, previewOrigin } from './e2e/servers'
+import { apiOrigin, backendServer, devOrigin, disabledFirebase, frontendDirectory, frontendServer, previewApi, previewOrigin } from './e2e/servers'
 
 const production = process.env.FUTURECROP_E2E_MODE === 'production'
 const report = production ? 'production' : 'development'
@@ -39,7 +39,7 @@ export default defineConfig({
   webServer: production ? {
     command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 44173 --strictPort',
     cwd: frontendDirectory,
-    env: { NODE_ENV: 'production', VITE_API_BASE_URL: previewApi },
+    env: { ...disabledFirebase, NODE_ENV: 'production', VITE_API_BASE_URL: previewApi },
     url: previewOrigin,
     reuseExistingServer: false,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },

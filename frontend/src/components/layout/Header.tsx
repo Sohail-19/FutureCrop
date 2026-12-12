@@ -1,4 +1,7 @@
 import { Link, useLocation } from 'react-router'
+import { accountPath } from '../../auth/navigation'
+import { SignOutButton } from '../../auth/SignOutButton'
+import { useAuth } from '../../auth/useAuth'
 import { dashboard } from '../../navigation/modules'
 import { BackendStatus } from '../shared/BackendStatus'
 import { ThemeSelector } from '../ui/ThemeSelector'
@@ -7,6 +10,9 @@ import { MobileDrawer } from './MobileDrawer'
 
 export function Header({ pageName, onDesktopClose }: { pageName: string; onDesktopClose: () => void }) {
   const { pathname } = useLocation()
+  const auth = useAuth()
+  const signedIn = auth.status === 'ready' && auth.user !== null
+  const accountLink = 'inline-flex min-h-11 items-center rounded-control px-2.5 text-sm font-semibold text-action-ink hover:bg-neutral-soft'
 
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-surface shadow-panel">
@@ -25,7 +31,13 @@ export function Header({ pageName, onDesktopClose }: { pageName: string; onDeskt
             <p className="hidden text-[0.6875rem] leading-tight font-semibold text-muted lg:block">Workspace</p>
             <p className="font-heading text-xs font-bold wrap-anywhere text-ink lg:text-base">{pageName}</p>
           </div>
-          <BackendStatus className="ms-auto" />
+          <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2">
+            <BackendStatus className="shrink-0" />
+            {signedIn ? <>
+              <Link className={accountLink} to={accountPath}>Account</Link>
+              <SignOutButton />
+            </> : auth.status !== 'loading' && <Link className={accountLink} to="/login">Sign in</Link>}
+          </div>
         </div>
       </div>
     </header>

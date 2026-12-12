@@ -21,6 +21,7 @@ const clientErrors = {
   cancelled: ['CANCELLED', 'The request was cancelled.'],
   invalid_response: ['INVALID_RESPONSE', 'The API returned an unexpected response.'],
   client: ['CLIENT_ERROR', 'The API request could not be completed by the client.'],
+  authentication: ['AUTHENTICATION_ERROR', 'A valid session could not be obtained. Sign in again.'],
 } as const
 
 type HttpCode = (typeof httpErrors)[keyof typeof httpErrors][0] | 'HTTP_ERROR'

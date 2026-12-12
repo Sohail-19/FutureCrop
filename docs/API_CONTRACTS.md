@@ -14,6 +14,7 @@ The React application shell and module pages use the modular FastAPI backend for
 | `GET /api/v1/weather/status` | AgriWeather Intelligence module metadata |
 | `GET /api/v1/weather/locations` | Up to ten Indian place matches with attribution, or an empty results array |
 | `GET /api/v1/weather/forecast` | Current conditions, 48 hourly samples, and seven daily forecasts for the requested coordinates |
+| `GET /api/v1/auth/me` | Verified Firebase UID, nullable email, and email verification status |
 | `GET /api/v1/market/status` | Market Intelligence module metadata |
 | `GET /api/v1/schemes/status` | Government Schemes Advisor module metadata |
 | `GET /api/v1/assistant/status` | AI Farming Assistant module metadata |
@@ -106,7 +107,11 @@ Request validation returns HTTP 422. Optional `field_errors` entries contain onl
 | 504 | `GATEWAY_TIMEOUT` | An upstream service did not respond in time. |
 | Other | `HTTP_ERROR` | The application preserves the status and uses a generic message. |
 
-The weather integration uses the shared mappings. Authentication and application-wide caller rate limiting remain pending.
+Weather and authentication use the shared mappings. Application-wide caller rate limiting remains pending.
+
+### Verified identity
+
+`GET /api/v1/auth/me` requires `Authorization: Bearer <Firebase ID token>`. A successful response contains `uid`, `email` (which may be `null`), and boolean `email_verified`, with `Cache-Control: no-store`. The backend checks the token with Firebase Admin for the configured project, including revocation and disabled-account status. Missing, malformed, expired, revoked, and rejected tokens return a generic HTTP 401 with a Bearer challenge. Production requests with an insecure scheme receive 403. Unavailable or unconfigured verification returns 503 for a well-formed Bearer credential. The account identity is derived from verified claims. Public routes require no token. [Firebase token verification](https://firebase.google.com/docs/auth/admin/verify-id-tokens)
 
 ## Request correlation and CORS
 
@@ -118,7 +123,7 @@ Server or proxy failures outside the application boundary, malformed HTTP reject
 
 ## Shared frontend client
 
-The client's native Fetch requests use the validated `VITE_API_BASE_URL`. Paths begin with one `/` and may use unreserved characters in each segment. Absolute URLs, protocol-relative URLs, traversal segments, and embedded queries are rejected. A configured base path is preserved. Use the `query` option for query parameters, including repeated values for arrays. The reusable `requestJson` function accepts an HTTP method, caller-provided headers and an optional JSON body. Requests omit cookies and other ambient browser credentials, refuse redirects, and run once. Private routes will need a separately implemented token provider and server-side authorization.
+The client's native Fetch requests use the validated `VITE_API_BASE_URL`. Paths begin with one `/` and may use unreserved characters in each segment. Absolute URLs, protocol-relative URLs, traversal segments, and embedded queries are rejected. A configured base path is preserved. Use the `query` option for query parameters, including repeated values for arrays. The reusable `requestJson` function accepts an HTTP method, caller-provided headers and an optional JSON body. Requests omit cookies and other ambient browser credentials, refuse redirects, and run once. Explicitly authenticated calls obtain an ID token through the provided Firebase SDK function immediately before sending it to the configured API. Token retrieval is covered by the request deadline.
 
 Each successful result must have a JSON media type, a nonempty parseable body, and the expected shape. Empty successes such as 204 and non-JSON successes fail with `INVALID_RESPONSE` for this JSON client. The validators enforce the five known module IDs, one entry per ID, positive safe-integer feature counts, and a discovery total equal to the sum. Each individual status must match the requested module. The client derives no fixed feature counts from frontend constants.
 

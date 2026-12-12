@@ -16,6 +16,7 @@ export type RequestOptions = {
   json?: unknown
   timeoutMs?: number
   signal?: AbortSignal
+  getIdToken?: () => Promise<string>
 }
 
 export type ReadOptions = Pick<RequestOptions, 'timeoutMs' | 'signal'>
@@ -26,6 +27,9 @@ function createRequest(path: string, options: RequestOptions, signal: AbortSigna
   }
   const { apiBaseUrl } = getFrontendConfig()
   const url = new URL(apiBaseUrl + path)
+  if (options.getIdToken && url.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
+    throw clientError('client')
+  }
   for (const [key, value] of Object.entries(options.query ?? {})) {
     for (const item of Array.isArray(value) ? value : [value]) {
       if (item != null) url.searchParams.append(key, String(item))
@@ -33,6 +37,7 @@ function createRequest(path: string, options: RequestOptions, signal: AbortSigna
   }
 
   const headers = new Headers(options.headers)
+  headers.delete('Authorization')
   headers.set('Accept', 'application/json')
   let body: string | undefined
   if (options.json !== undefined) {
@@ -104,6 +109,19 @@ export async function requestJson<T>(
   signal?.addEventListener('abort', onAbort, { once: true })
 
   const execute = async () => {
+    if (options.getIdToken) {
+      let token: string
+      try {
+        token = await options.getIdToken()
+      } catch {
+        throw clientError('authentication')
+      }
+      request.signal.throwIfAborted()
+      if (typeof token !== 'string' || token.length > 8192 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)) {
+        throw clientError('authentication')
+      }
+      request.headers.set('Authorization', 'Bearer ' + token)
+    }
     let response: Response
     try {
       response = await fetch(request)
