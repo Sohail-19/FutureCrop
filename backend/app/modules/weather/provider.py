@@ -1,0 +1,231 @@
+import asyncio
+import json
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone, tzinfo
+from email.utils import parsedate_to_datetime
+from math import ceil
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import httpx
+from fastapi import HTTPException
+
+from .schemas import Coordinates, CurrentConditions, DailyConditions, HourlyConditions
+
+FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+HOURLY_COUNT = 48
+DAILY_COUNT = 7
+MAX_RESPONSE_BYTES = 128 * 1024
+
+# Provider key -> (public field, expected provider unit). Field names carry public units.
+_CONDITIONS = {
+    "temperature_2m": ("temperature_c", "°C"),
+    "relative_humidity_2m": ("relative_humidity_percent", "%"),
+    "precipitation": ("precipitation_mm", "mm"),
+    "weather_code": ("weather_code", "wmo code"),
+    "wind_speed_10m": ("wind_speed_kmh", "km/h"),
+    "wind_direction_10m": ("wind_direction_degrees", "°"),
+    "wind_gusts_10m": ("wind_gusts_kmh", "km/h"),
+}
+_CURRENT = {
+    **_CONDITIONS,
+    "apparent_temperature": ("apparent_temperature_c", "°C"),
+    "is_day": ("is_day", ""),
+}
+_HOURLY = {
+    **_CONDITIONS,
+    "precipitation_probability": ("precipitation_probability_percent", "%"),
+    "soil_temperature_0cm": ("soil_temperature_0cm_c", "°C"),
+    "soil_moisture_0_to_1cm": ("soil_moisture_0_to_1cm_m3_m3", "m³/m³"),
+    "et0_fao_evapotranspiration": ("reference_et0_mm", "mm"),
+}
+_DAILY = {
+    "temperature_2m_min": ("temperature_min_c", "°C"),
+    "temperature_2m_max": ("temperature_max_c", "°C"),
+    "precipitation_sum": ("precipitation_total_mm", "mm"),
+    "precipitation_probability_max": ("precipitation_probability_max_percent", "%"),
+    "wind_speed_10m_max": ("wind_speed_max_kmh", "km/h"),
+    "wind_gusts_10m_max": ("wind_gusts_max_kmh", "km/h"),
+    "wind_direction_10m_dominant": ("wind_direction_dominant_degrees", "°"),
+    "weather_code": ("weather_code", "wmo code"),
+    "sunrise": ("sunrise", "unixtime"),
+    "sunset": ("sunset", "unixtime"),
+    "et0_fao_evapotranspiration": ("reference_et0_mm", "mm"),
+}
+_OPTIONAL = {"soil_temperature_0cm", "soil_moisture_0_to_1cm", "et0_fao_evapotranspiration", "sunrise", "sunset"}
+_MISSING_SOLAR_EVENT = (1 << 63) - 1
+
+
+@dataclass(frozen=True)
+class ProviderForecast:
+    grid_coordinates: Coordinates | None
+    zone: ZoneInfo
+    daily_start: datetime
+    retrieved_at: datetime
+    current: CurrentConditions
+    hourly: tuple[HourlyConditions, ...]
+    daily: tuple[DailyConditions, ...]
+
+
+def _timestamp(value: object, zone: tzinfo) -> datetime:
+    if type(value) is not int:
+        raise ValueError("Expected an integer Unix timestamp.")
+    return datetime.fromtimestamp(value, zone)
+
+
+def _block(payload: dict, name: str) -> tuple[dict, dict]:
+    block, units = payload[name], payload[f"{name}_units"]
+    if not isinstance(block, dict) or not isinstance(units, dict) or units.get("time") != "unixtime":
+        raise ValueError("Invalid forecast data or time unit.")
+    return block, units
+
+
+def _value(block: dict, units: dict, key: str, expected_unit: str) -> object:
+    value = block.get(key)
+    if key in units and units[key] != expected_unit:
+        raise ValueError("Unexpected weather unit.")
+    if key in _OPTIONAL and value is None:
+        return None
+    if key not in block or key not in units:
+        raise ValueError("Missing required weather data or unit.")
+    return value
+
+
+def _series(
+    block: dict, units: dict, fields: dict[str, tuple[str, str]], size: int,
+) -> dict[str, list]:
+    columns = {}
+    for key, (field, unit) in fields.items():
+        values = _value(block, units, key, unit)
+        if values is None and key in _OPTIONAL:
+            values = [None] * size
+        if not isinstance(values, list) or len(values) != size:
+            raise ValueError("Weather values must align with forecast timestamps.")
+        columns[field] = values
+    return columns
+
+
+def _timeline(values: object, minimum: int, maximum: int, step: int, zone: tzinfo) -> tuple[datetime, ...]:
+    if not isinstance(values, list) or not minimum <= len(values) <= maximum:
+        raise ValueError("Unexpected forecast length.")
+    times = tuple(_timestamp(value, zone) for value in values)
+    if any(right - left != step for left, right in zip(values, values[1:])):
+        raise ValueError("Forecast timestamps must be contiguous.")
+    return times
+
+
+def _solar_event(value: object, day: datetime, zone: ZoneInfo) -> datetime | None:
+    if value is None or value == _MISSING_SOLAR_EVENT:
+        return None
+    instant = _timestamp(value, zone)
+    if instant.astimezone(day.tzinfo).date() != day.date():
+        raise ValueError("Solar event outside its forecast day.")
+    return instant
+
+
+def _normalize(payload: object, retrieved_at: datetime) -> ProviderForecast:
+    if not isinstance(payload, dict):
+        raise ValueError("Expected one forecast location.")
+    zone = ZoneInfo(payload["timezone"])
+    offset = payload["utc_offset_seconds"]
+    if type(offset) is not int or abs(offset) > 14 * 3600:
+        raise ValueError("Invalid forecast time offset.")
+    daily_zone = timezone(timedelta(seconds=offset))
+    grid = None
+    if "latitude" in payload or "longitude" in payload:
+        grid = Coordinates(latitude=payload["latitude"], longitude=payload["longitude"])
+
+    block, units = _block(payload, "current")
+    current_values = {field: _value(block, units, key, unit) for key, (field, unit) in _CURRENT.items()}
+    is_day = current_values["is_day"]
+    if is_day is not None:
+        if type(is_day) is not int or is_day not in (0, 1):
+            raise ValueError("Invalid day indicator.")
+        current_values["is_day"] = bool(is_day)
+    current = CurrentConditions(
+        time=_timestamp(block["time"], zone),
+        interval_seconds=_value(block, units, "interval", "seconds"),
+        **current_values,
+    )
+    if daily_zone.utcoffset(None) not in (current.time.utcoffset(), retrieved_at.astimezone(zone).utcoffset()):
+        raise ValueError("Forecast time offset disagrees with the timezone.")
+    age = retrieved_at.timestamp() - current.time.timestamp()
+    if not -current.interval_seconds <= age <= 3600:
+        raise ValueError("Unexpected current conditions timestamp.")
+
+    block, units = _block(payload, "hourly")
+    hours = _timeline(block["time"], HOURLY_COUNT, HOURLY_COUNT + 1, 3600, zone)
+    columns = _series(block, units, _HOURLY, len(hours))
+    hourly = tuple(
+        HourlyConditions(time=instant, **{key: values[i] for key, values in columns.items()})
+        for i, instant in enumerate(hours)
+    )
+
+    block, units = _block(payload, "daily")
+    days = _timeline(block["time"], DAILY_COUNT, DAILY_COUNT, 86400, daily_zone)
+    if days[0].hour or days[0].minute or days[0].second:
+        raise ValueError("Expected provider day boundaries at local midnight.")
+    columns = _series(block, units, _DAILY, DAILY_COUNT)
+    daily = []
+    for i, day in enumerate(days):
+        values = {key: items[i] for key, items in columns.items()}
+        for event in ("sunrise", "sunset"):
+            values[event] = _solar_event(values[event], day, zone)
+        row = DailyConditions(date=day.date(), **values)
+        if (
+            row.temperature_min_c is not None and row.temperature_max_c is not None
+            and row.temperature_min_c > row.temperature_max_c
+        ):
+            raise ValueError("Daily minimum temperature exceeds maximum.")
+        daily.append(row)
+
+    return ProviderForecast(grid, zone, days[0], retrieved_at, current, hourly, tuple(daily))
+
+
+def _retry_delay(value: str | None) -> int:
+    if value is None:
+        return 60
+    if value.isascii() and value.isdecimal() and len(value) <= 10:
+        return min(3600, max(1, int(value)))
+    try:
+        retry_at = parsedate_to_datetime(value)
+        if retry_at.tzinfo is not None:
+            return min(3600, max(1, ceil((retry_at - datetime.now(timezone.utc)).total_seconds())))
+    except (ValueError, OverflowError):
+        pass
+    return 60
+
+
+async def fetch_forecast(client: httpx.AsyncClient, coordinates: Coordinates) -> ProviderForecast:
+    params = {
+        "latitude": coordinates.latitude,
+        "longitude": coordinates.longitude,
+        "current": ",".join(_CURRENT),
+        "hourly": ",".join(_HOURLY),
+        "daily": ",".join(_DAILY),
+        "forecast_hours": HOURLY_COUNT + 1,
+        "forecast_days": DAILY_COUNT,
+        "timezone": "auto",
+        "timeformat": "unixtime",
+        "temperature_unit": "celsius",
+        "wind_speed_unit": "kmh",
+        "precipitation_unit": "mm",
+    }
+    try:
+        async with asyncio.timeout(8):
+            async with client.stream("GET", FORECAST_URL, params=params) as response:
+                if response.status_code == 429:
+                    delay = _retry_delay(response.headers.get("Retry-After"))
+                    raise HTTPException(429, headers={"Retry-After": str(delay)})
+                response.raise_for_status()
+                if response.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+                    raise ValueError("Unexpected forecast media type.")
+                body = bytearray()
+                async for chunk in response.aiter_bytes():
+                    body.extend(chunk)
+                    if len(body) > MAX_RESPONSE_BYTES:
+                        raise ValueError("Forecast response exceeds its size limit.")
+        return _normalize(json.loads(body), datetime.now(timezone.utc))
+    except (TimeoutError, httpx.TimeoutException):
+        raise HTTPException(504) from None
+    except (httpx.HTTPError, KeyError, TypeError, ValueError, OverflowError, OSError, RecursionError, ZoneInfoNotFoundError):
+        raise HTTPException(502) from None

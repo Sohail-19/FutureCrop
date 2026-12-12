@@ -12,13 +12,40 @@ The React application shell and placeholder pages use the modular FastAPI backen
 | `GET /api/v1/modules` | `{"modules":[…],"total_planned_features":64}` with all five module entries and their combined feature count |
 | `GET /api/v1/crop/status` | Crop Intelligence module metadata |
 | `GET /api/v1/weather/status` | AgriWeather Intelligence module metadata |
+| `GET /api/v1/weather/forecast` | Current conditions, 48 hourly samples, and seven daily forecasts for the requested coordinates |
 | `GET /api/v1/market/status` | Market Intelligence module metadata |
 | `GET /api/v1/schemes/status` | Government Schemes Advisor module metadata |
 | `GET /api/v1/assistant/status` | AI Farming Assistant module metadata |
 
-For example, AgriWeather Intelligence returns `{"id":"weather","name":"AgriWeather Intelligence","status":"planned","planned_features":23}`. Each module status agrees with discovery. The backend registry is authoritative for the planned feature counts. Readiness covers the current foundation, which has no external runtime dependencies.
+For example, AgriWeather Intelligence returns `{"id":"weather","name":"AgriWeather Intelligence","status":"planned","planned_features":23}`. Each module status agrees with discovery. The backend registry is authoritative for the planned feature counts. Readiness covers the local application and does not probe the forecast provider.
 
-Swagger UI is at `/docs`, ReDoc is at `/redoc`, and the OpenAPI schema is at `/openapi.json`. The operation schemas retain their existing success models and document the shared 500 error response. Unknown routes and unsupported methods have no matching OpenAPI operation. The current routes take no validated client inputs, so their operations omit 422. Future input-taking routes should declare `ErrorResponse` as their 422 model to reflect the shared handler.
+Swagger UI is at `/docs`, ReDoc is at `/redoc`, and the OpenAPI schema is at `/openapi.json`. The operation schemas retain their existing success models and document the shared 500 error response. Unknown routes and unsupported methods have no matching OpenAPI operation. The weather forecast operation documents its query parameters and the shared 422, 429, 502, 503, and 504 error models. Operations without validated inputs omit 422.
+
+## Weather forecast
+
+`GET /api/v1/weather/forecast?latitude=28.6139&longitude=77.209` requires finite decimal degrees. Latitude is in `[-90, 90]` and longitude in `[-180, 180]`. This public route sends those coordinates to the keyless Open-Meteo Forecast API. The frontend continues to use weather module status until its forecast integration lands.
+
+| Field | Contents |
+|---|---|
+| `requested_coordinates`, `grid_coordinates` | Requested coordinates and provider-reported grid coordinates. The grid is `null` when unavailable. |
+| `timezone`, `daily_utc_offset_seconds` | Provider-selected IANA timezone and the provider's fixed UTC offset for daily aggregation. |
+| `provider` | Source name and URL, CC BY 4.0 and its URL, and a note describing the normalization. Retain the attribution and license link when displaying or redistributing forecasts. |
+| `retrieved_at`, `model_updated_at` | UTC time FutureCrop received the provider response. Model update time is `null` because the combined forecast does not carry it. |
+| `validity` | First and last hourly sample timestamps, inclusive, plus the first daily boundary and the exclusive end of the seventh provider day. |
+| `cache` | `hit`, whole-second `age_seconds`, configured `ttl_seconds`, and UTC `expires_at`. Requests sharing the initial in-flight fetch are misses for this field. |
+| `current` | Model-derived conditions at `time` with `interval_seconds`, temperature, apparent temperature, humidity, precipitation, WMO code, wind speed, direction and gusts, and the boolean `is_day`. |
+| `hourly` | Exactly 48 consecutive hourly samples beginning at or after the current local hour. Includes temperature and humidity, precipitation and probability, WMO code, wind speed, direction and gusts, modeled soil temperature at 0 cm, modeled volumetric moisture at 0–1 cm, and reference ET₀. |
+| `daily` | Exactly seven dates from today, inclusive. Includes minimum and maximum temperature, precipitation total and maximum probability, maximum wind and gusts, dominant wind direction, WMO code, sunrise/sunset, and daily reference ET₀. |
+
+Weather values use °C, km/h, mm, percentage points on a 0–100 scale, wind direction in degrees, and m³/m³ for soil moisture. Hourly precipitation and ET₀ are for the preceding hour. Daily values use the provider's local-calendar aggregation. Offset-bearing hourly timestamps and sun events account for local UTC offset changes using the IANA zone. Open-Meteo computes the daily aggregates using a single fixed offset at request time, so an aggregate's boundary can differ from civil midnight across a daylight-saving change. See the [Open-Meteo forecast documentation](https://open-meteo.com/en/docs).
+
+Missing observations and unavailable optional variables are `null`. A measured or forecast zero remains zero. Soil data are model grid estimates. ET₀ is reference evapotranspiration for the reported interval. Actual crop demand and irrigation decisions require additional inputs and separately reviewed advisory rules.
+
+Each cache miss makes one request for the current conditions, 49 upstream hours including a one-hour cache buffer, and seven days. Successful results are reused by exact numeric coordinate pair, with a default ten-minute TTL and early expiry at local midnight or when forecast coverage is insufficient. The cache holds up to 128 entries per worker, merges concurrent misses for the same coordinates, and permits up to 12 unique in-flight misses. Workers and replicas maintain separate caches and cooldowns, and a restart clears both. Responses use no persisted or stale fallback. See [backend configuration](CONFIGURATION.md).
+
+`422` covers invalid input, `429` covers provider quota and its per-worker cooldown with a normalized `Retry-After` in seconds, `502` covers unusable responses, upstream HTTP failures other than quota, or network failures, `503` covers local forecast request capacity, and `504` covers a provider timeout. The route uses the shared error envelope and request ID. Provider URLs, bodies, and raw exception details stay out of API errors.
+
+The Open-Meteo free endpoint is for non-commercial use. Published limits are 600 calls per minute, 5,000 per hour, 10,000 per day, and 300,000 per month, subject to the provider's terms and earlier throttling on shared IPs. One HTTP request can consume multiple weighted calls. The bundled query requests more than ten variables, and Open-Meteo counts variables across the current, hourly, and daily sections. A cache reduces repeated reads but does not enforce a deployment-wide quota. Review egress and usage before any hosted release. [Terms](https://open-meteo.com/en/terms) · [Pricing and request accounting](https://open-meteo.com/en/pricing) · [Data license](https://open-meteo.com/en/licence) · [Provider variable counting](https://github.com/open-meteo/open-meteo/blob/main/Sources/App/Controllers/ForecastapiController.swift#L2716-L2733)
 
 ## Error responses
 
@@ -61,14 +88,14 @@ Request validation returns HTTP 422. Optional `field_errors` entries contain onl
 | 405 | `METHOD_NOT_ALLOWED` | The route does not support the method. |
 | 409 | `CONFLICT` | The request conflicts with the resource state. |
 | 422 | `VALIDATION_ERROR` | The request failed input validation. |
-| 429 | `RATE_LIMITED` | The caller sent too many requests. |
+| 429 | `RATE_LIMITED` | A request or provider quota was reached. |
 | 500 | `INTERNAL_ERROR` | An unexpected server failure occurred. |
 | 502 | `BAD_GATEWAY` | An upstream service returned an invalid response. |
 | 503 | `SERVICE_UNAVAILABLE` | The service is temporarily unavailable. |
 | 504 | `GATEWAY_TIMEOUT` | An upstream service did not respond in time. |
 | Other | `HTTP_ERROR` | The application preserves the status and uses a generic message. |
 
-The mappings are available for future routes and services. Authentication, rate limiting, and provider integrations remain pending.
+The weather integration uses the shared mappings. Authentication and application-wide caller rate limiting remain pending.
 
 ## Request correlation and CORS
 

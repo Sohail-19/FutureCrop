@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import ValidationError, field_validator, model_validator
+from pydantic import Field, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict, SettingsError
 
 BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -87,6 +87,7 @@ class Settings(BaseSettings):
     debug: bool = False
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     cors_origins: tuple[str, ...] = LOCAL_CORS_ORIGINS
+    weather_cache_ttl_seconds: int = Field(default=600, ge=1, le=3600)
 
     @field_validator("cors_origins", mode="before")
     @classmethod

@@ -12,10 +12,13 @@ The backend uses process environment variables first, then the optional `backend
 | `FUTURECROP_DEBUG` | `false` | Boolean. Use `true` only for trusted local debugging. Production requires `false`. |
 | `FUTURECROP_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL` |
 | `FUTURECROP_CORS_ORIGINS` | `["http://localhost:5173","http://127.0.0.1:5173"]` | JSON array of HTTP(S) origins. Production requires an explicit, nonempty HTTPS allowlist. |
+| `FUTURECROP_WEATHER_CACHE_TTL_SECONDS` | `600` | Whole seconds in `1–3600`. Forecasts also expire when their calendar or hourly window stops covering the request. |
 
 Use origins such as `https://frontend.example.com` with an optional port. Exclude paths, trailing slashes, query strings, fragments, embedded credentials, and wildcards. Origins are normalized to lowercase hosts with default ports omitted. Production rejects localhost names, literal loopback addresses including IPv4-mapped IPv6, and unspecified addresses. Production origins should be explicitly approved by the operator. Validation checks syntax and policy without network access.
 
 Settings are validated before the app begins serving requests. Errors identify the setting or production rule without displaying the rejected value. The configured log level applies to the `futurecrop` application logger. Uvicorn manages its own server and access logging. The local command uses `--no-access-log` to avoid recording raw request targets. Apply the same protection or sanitize access logs in hosting infrastructure.
+
+The weather route uses the keyless non-commercial Open-Meteo endpoint. A runtime serving weather requests needs HTTPS egress to `api.open-meteo.com` and an installed IANA timezone database for Python's `zoneinfo`. Startup and readiness do not require provider access. Forecast coordinates are sent to Open-Meteo on cache misses. Keep raw coordinate query strings out of access logs. See [the forecast contract](API_CONTRACTS.md#weather-forecast) for cache and provider limits.
 
 ## Frontend setting
 

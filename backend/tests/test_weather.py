@@ -1,0 +1,466 @@
+import asyncio
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+import httpx
+import pytest
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+
+from app.core.config import ConfigurationError, load_settings
+from app.factory import create_app
+from app.modules.weather import provider, service
+from app.modules.weather.schemas import Coordinates
+
+PATH = "/api/v1/weather/forecast"
+REQUEST = {"latitude": 28.6139, "longitude": 77.209}
+PRIVATE_MARKER = "weather-test-detail-that-must-not-leak"
+
+
+@dataclass
+class WeatherClock:
+    now: datetime = datetime(2026, 7, 16, 12, 28, tzinfo=timezone.utc)
+    elapsed: float = 5000
+
+    def advance(self, seconds: float) -> None:
+        self.now += timedelta(seconds=seconds)
+        self.elapsed += seconds
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> WeatherClock:
+    current = WeatherClock()
+
+    class FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return current.now.astimezone(tz)
+
+    monkeypatch.setattr(provider, "datetime", FrozenDatetime)
+    monkeypatch.setattr(service, "datetime", FrozenDatetime)
+    monkeypatch.setattr(service, "monotonic", lambda: current.elapsed)
+    return current
+
+
+def fixture_forecast(now: datetime, zone_name: str = "Asia/Kolkata") -> dict:
+    """Synthetic Open-Meteo wire response, with varying hourly values to catch index errors."""
+    local = now.astimezone(ZoneInfo(zone_name))
+    fixed = timezone(local.utcoffset())
+    first_hour = int(local.replace(minute=0, second=0, microsecond=0).timestamp())
+    first_day = int(datetime.combine(local.date(), datetime.min.time(), fixed).timestamp())
+    hours = [first_hour + i * 3600 for i in range(49)]
+    days = [first_day + i * 86400 for i in range(7)]
+    base_units = {
+        "time": "unixtime", "temperature_2m": "°C", "relative_humidity_2m": "%",
+        "precipitation": "mm", "weather_code": "wmo code", "wind_speed_10m": "km/h",
+        "wind_direction_10m": "°", "wind_gusts_10m": "km/h",
+    }
+    return {
+        "latitude": 28.58, "longitude": 77.19,
+        "timezone": zone_name, "utc_offset_seconds": int(local.utcoffset().total_seconds()),
+        "current_units": {**base_units, "interval": "seconds", "apparent_temperature": "°C", "is_day": ""},
+        "current": {
+            "time": int(now.timestamp()) // 900 * 900, "interval": 900, "temperature_2m": 28.5,
+            "apparent_temperature": 30.5, "relative_humidity_2m": 78, "precipitation": 0.2,
+            "weather_code": 61, "wind_speed_10m": 14.5, "wind_direction_10m": 233,
+            "wind_gusts_10m": 25.1, "is_day": 1,
+        },
+        "hourly_units": {
+            **base_units, "precipitation_probability": "%", "soil_temperature_0cm": "°C",
+            "soil_moisture_0_to_1cm": "m³/m³", "et0_fao_evapotranspiration": "mm",
+        },
+        "hourly": {
+            "time": hours, "temperature_2m": [20 + i / 10 for i in range(49)],
+            "relative_humidity_2m": [74] * 49, "precipitation": [0.5] * 49,
+            "precipitation_probability": [65] * 49, "weather_code": [61] * 49,
+            "wind_speed_10m": [12.4] * 49, "wind_direction_10m": [235] * 49,
+            "wind_gusts_10m": [21.5] * 49, "soil_temperature_0cm": [25.1] * 49,
+            "soil_moisture_0_to_1cm": [0.31] * 49, "et0_fao_evapotranspiration": [0.12] * 49,
+        },
+        "daily_units": {
+            "time": "unixtime", "temperature_2m_min": "°C", "temperature_2m_max": "°C",
+            "precipitation_sum": "mm", "precipitation_probability_max": "%", "weather_code": "wmo code",
+            "wind_speed_10m_max": "km/h", "wind_gusts_10m_max": "km/h", "wind_direction_10m_dominant": "°",
+            "sunrise": "unixtime", "sunset": "unixtime", "et0_fao_evapotranspiration": "mm",
+        },
+        "daily": {
+            "time": days, "temperature_2m_min": [23.2] * 7, "temperature_2m_max": [32.1] * 7,
+            "precipitation_sum": [3.4] * 7, "precipitation_probability_max": [85] * 7, "weather_code": [61] * 7,
+            "wind_speed_10m_max": [20.1] * 7, "wind_gusts_10m_max": [37.1] * 7,
+            "wind_direction_10m_dominant": [236] * 7, "sunrise": [day + 5 * 3600 for day in days],
+            "sunset": [day + 19 * 3600 for day in days], "et0_fao_evapotranspiration": [2.8] * 7,
+        },
+    }
+
+
+@pytest.fixture
+def weather_client(monkeypatch: pytest.MonkeyPatch, application: FastAPI, clock: WeatherClock):
+    def make(handler: Callable[[httpx.Request], httpx.Response] | None = None, app: FastAPI = application):
+        if handler is None:
+            def handler(_request: httpx.Request) -> httpx.Response:
+                return httpx.Response(200, json=fixture_forecast(clock.now))
+
+        monkeypatch.setattr(
+            "app.factory.create_weather_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        )
+        return TestClient(app)
+
+    return make
+
+
+def assert_error(response: httpx.Response, status: int, code: str) -> None:
+    assert response.status_code == status
+    error = response.json()["error"]
+    assert error["code"] == code
+    assert error["request_id"] == response.headers["X-Request-ID"]
+    assert len(error["request_id"]) == 32
+    assert PRIVATE_MARKER not in response.text
+    assert "https://api.open-meteo.com" not in response.text
+
+
+def test_consolidated_metric_forecast(weather_client, clock: WeatherClock):
+    payload = fixture_forecast(clock.now)
+    calls = []
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json=payload)
+
+    with weather_client(upstream) as client:
+        response = client.get(PATH, params=REQUEST)
+    assert response.status_code == 200
+    assert len(calls) == 1
+    request = calls[0]
+    assert request.method == "GET"
+    assert (request.url.scheme, request.url.host, request.url.path) == ("https", "api.open-meteo.com", "/v1/forecast")
+    parameters = dict(request.url.params)
+    for block in ("current", "hourly", "daily"):
+        assert sorted(parameters.pop(block).split(",")) == sorted(payload[block].keys() - {"time", "interval"})
+    assert parameters == {
+        "latitude": "28.6139", "longitude": "77.209", "forecast_hours": "49", "forecast_days": "7",
+        "timezone": "auto", "timeformat": "unixtime", "temperature_unit": "celsius",
+        "wind_speed_unit": "kmh", "precipitation_unit": "mm",
+    }
+    data = response.json()
+    assert data["requested_coordinates"] == REQUEST
+    assert data["grid_coordinates"] == {"latitude": 28.58, "longitude": 77.19}
+    assert data["timezone"] == "Asia/Kolkata"
+    assert data["daily_utc_offset_seconds"] == 19_800
+    assert data["provider"]["name"] == "Open-Meteo"
+    assert data["provider"]["license_url"] == "https://creativecommons.org/licenses/by/4.0/"
+    assert data["retrieved_at"] == "2026-07-16T12:28:00Z"
+    assert data["model_updated_at"] is None
+    assert data["cache"] == {"hit": False, "age_seconds": 0, "ttl_seconds": 600, "expires_at": "2026-07-16T12:38:00Z"}
+    assert data["current"] == {
+        "time": "2026-07-16T17:45:00+05:30", "interval_seconds": 900, "temperature_c": 28.5,
+        "apparent_temperature_c": 30.5, "relative_humidity_percent": 78.0, "precipitation_mm": 0.2,
+        "weather_code": 61, "wind_speed_kmh": 14.5, "wind_direction_degrees": 233.0, "wind_gusts_kmh": 25.1,
+        "is_day": True,
+    }
+    assert len(data["hourly"]) == 48
+    assert data["hourly"][0] == {
+        "time": "2026-07-16T17:00:00+05:30", "temperature_c": 20.0, "relative_humidity_percent": 74.0,
+        "precipitation_mm": 0.5, "precipitation_probability_percent": 65.0, "weather_code": 61,
+        "wind_speed_kmh": 12.4, "wind_direction_degrees": 235.0, "wind_gusts_kmh": 21.5,
+        "soil_temperature_0cm_c": 25.1, "soil_moisture_0_to_1cm_m3_m3": 0.31, "reference_et0_mm": 0.12,
+    }
+    assert data["hourly"][-1]["time"] == "2026-07-18T16:00:00+05:30"
+    assert [day["date"] for day in data["daily"]] == [f"2026-07-{day}" for day in range(16, 23)]
+    assert data["daily"][0] == {
+        "date": "2026-07-16", "temperature_min_c": 23.2, "temperature_max_c": 32.1,
+        "precipitation_total_mm": 3.4, "precipitation_probability_max_percent": 85.0,
+        "wind_speed_max_kmh": 20.1, "wind_gusts_max_kmh": 37.1, "wind_direction_dominant_degrees": 236.0,
+        "weather_code": 61, "sunrise": "2026-07-16T05:00:00+05:30", "sunset": "2026-07-16T19:00:00+05:30",
+        "reference_et0_mm": 2.8,
+    }
+    assert data["validity"] == {
+        "hourly_start": "2026-07-16T17:00:00+05:30", "hourly_end": "2026-07-18T16:00:00+05:30",
+        "daily_start": "2026-07-16T00:00:00+05:30", "daily_end": "2026-07-23T00:00:00+05:30",
+    }
+
+
+def test_forecast_openapi_uses_shared_errors_and_coordinate_query_parameters(client: TestClient):
+    operation = client.get("/openapi.json").json()["paths"][PATH]["get"]
+    assert {parameter["name"]: (parameter["in"], parameter["required"]) for parameter in operation["parameters"]} == {
+        "latitude": ("query", True), "longitude": ("query", True),
+    }
+    responses = operation["responses"]
+    assert responses["200"]["content"]["application/json"]["schema"]["$ref"].endswith("/WeatherForecast")
+    for status in ("422", "429", "500", "502", "503", "504"):
+        assert responses[status]["content"]["application/json"]["schema"]["$ref"].endswith("/ErrorResponse")
+
+
+@pytest.mark.parametrize("query", [
+    {}, {"latitude": 1}, {"longitude": 1}, {**REQUEST, "latitude": 90.01}, {**REQUEST, "longitude": -180.01},
+    {**REQUEST, "latitude": "NaN"}, {**REQUEST, "longitude": "inf"}, {**REQUEST, "longitude": PRIVATE_MARKER},
+])
+def test_invalid_coordinates_never_call_provider(weather_client, query: dict):
+    def upstream(_request: httpx.Request) -> httpx.Response:
+        pytest.fail("Invalid coordinates reached the provider.")
+
+    with weather_client(upstream) as client:
+        response = client.get(PATH, params=query)
+    assert_error(response, 422, "VALIDATION_ERROR")
+    assert response.json()["error"]["field_errors"][0]["source"] == "query"
+
+
+def test_reports_missing_variables_and_solar_events_as_null(weather_client, clock: WeatherClock):
+    payload = fixture_forecast(clock.now)
+    del payload["latitude"], payload["longitude"]
+    payload["current"]["is_day"] = None
+    payload["hourly"]["precipitation"][0] = None
+    payload["hourly"]["soil_moisture_0_to_1cm"][0] = None
+    del payload["hourly"]["soil_temperature_0cm"], payload["hourly_units"]["soil_temperature_0cm"]
+    del payload["hourly"]["et0_fao_evapotranspiration"], payload["hourly_units"]["et0_fao_evapotranspiration"]
+    payload["daily"]["et0_fao_evapotranspiration"] = None
+    payload["daily"]["sunset"][0] = (1 << 63) - 1
+    with weather_client(lambda _: httpx.Response(200, json=payload)) as client:
+        response = client.get(PATH, params=REQUEST)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["grid_coordinates"] is None
+    assert data["current"]["is_day"] is None
+    assert data["hourly"][0]["precipitation_mm"] is None
+    assert data["hourly"][0]["soil_moisture_0_to_1cm_m3_m3"] is None
+    assert data["hourly"][1]["soil_moisture_0_to_1cm_m3_m3"] == 0.31
+    assert all(row["soil_temperature_0cm_c"] is None and row["reference_et0_mm"] is None for row in data["hourly"])
+    assert all(row["reference_et0_mm"] is None for row in data["daily"])
+    assert data["daily"][0]["sunset"] is None
+
+
+def test_repeated_hour_has_distinct_offsets_and_daily_boundaries(weather_client, clock: WeatherClock):
+    clock.now = datetime(2026, 11, 1, 5, 23, tzinfo=timezone.utc)
+    payload = fixture_forecast(clock.now, "America/New_York")
+    with weather_client(lambda _: httpx.Response(200, json=payload)) as client:
+        data = client.get(PATH, params=REQUEST).json()
+    assert [row["time"] for row in data["hourly"][:3]] == [
+        "2026-11-01T01:00:00-04:00", "2026-11-01T01:00:00-05:00", "2026-11-01T02:00:00-05:00",
+    ]
+    assert data["daily"][0]["date"] == "2026-11-01"
+    assert data["validity"]["daily_start"] == "2026-11-01T00:00:00-04:00"
+    assert data["daily_utc_offset_seconds"] == -14_400
+
+
+def test_cache_uses_exact_coordinates_slides_hourly_window_and_expires(weather_client, clock: WeatherClock):
+    calls = []
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.params["latitude"])
+        return httpx.Response(200, json=fixture_forecast(clock.now))
+
+    with weather_client(upstream) as client:
+        first = client.get(PATH, params=REQUEST).json()
+        clock.advance(120)  # 17:58 -> 18:00 in India; the cached lookahead covers the new hour.
+        hit = client.get(PATH, params={**REQUEST, "latitude": "28.61390"}).json()
+        assert hit["cache"] == {**first["cache"], "hit": True, "age_seconds": 120}
+        assert hit["retrieved_at"] == first["retrieved_at"]
+        assert hit["hourly"][0]["time"] == "2026-07-16T18:00:00+05:30"
+        assert hit["hourly"][0]["temperature_c"] == 20.1
+        assert hit["hourly"][-1]["time"] == "2026-07-18T17:00:00+05:30"
+        assert client.get(PATH, params={**REQUEST, "latitude": 28.61391}).json()["cache"]["hit"] is False
+        clock.advance(480)
+        updated = client.get(PATH, params=REQUEST).json()
+        assert updated["cache"]["hit"] is False
+        assert updated["retrieved_at"] != first["retrieved_at"]
+    assert calls == ["28.6139", "28.61391", "28.6139"]
+
+
+def test_cache_rolls_over_at_local_midnight(weather_client, clock: WeatherClock):
+    clock.now = datetime(2026, 7, 16, 18, 27, tzinfo=timezone.utc)
+    with weather_client() as client:
+        first = client.get(PATH, params=REQUEST).json()
+        clock.advance(180)
+        next_day = client.get(PATH, params=REQUEST).json()
+    assert first["cache"]["expires_at"] == "2026-07-16T18:30:00Z"
+    assert first["daily"][0]["date"] == "2026-07-16"
+    assert next_day["cache"]["hit"] is False
+    assert next_day["daily"][0]["date"] == "2026-07-17"
+    assert next_day["hourly"][0]["time"] == "2026-07-17T00:00:00+05:30"
+
+
+def test_cache_ttl_can_be_configured(weather_client, monkeypatch: pytest.MonkeyPatch, clock: WeatherClock):
+    monkeypatch.setenv("FUTURECROP_WEATHER_CACHE_TTL_SECONDS", "30")
+    app = create_app(load_settings(env_file=None))
+    with weather_client(app=app) as client:
+        assert client.get(PATH, params=REQUEST).json()["cache"]["ttl_seconds"] == 30
+        clock.advance(30)
+        assert client.get(PATH, params=REQUEST).json()["cache"]["hit"] is False
+
+
+@pytest.mark.parametrize("ttl", ["0", "3601"])
+def test_out_of_range_cache_ttl_is_rejected(monkeypatch: pytest.MonkeyPatch, ttl: str):
+    monkeypatch.setenv("FUTURECROP_WEATHER_CACHE_TTL_SECONDS", ttl)
+    with pytest.raises(ConfigurationError, match="FUTURECROP_WEATHER_CACHE_TTL_SECONDS"):
+        load_settings(env_file=None)
+
+
+@pytest.mark.parametrize("status", [302, 400, 500, 503])
+def test_upstream_http_errors_use_safe_envelope(weather_client, status: int):
+    with weather_client(lambda _: httpx.Response(status, text=PRIVATE_MARKER)) as client:
+        response = client.get(PATH, params=REQUEST)
+    assert_error(response, 502, "BAD_GATEWAY")
+
+
+@pytest.mark.parametrize(("failure", "status", "code"), [
+    (httpx.ConnectError, 502, "BAD_GATEWAY"), (httpx.ReadTimeout, 504, "GATEWAY_TIMEOUT"),
+])
+def test_transport_errors_use_safe_envelope(weather_client, failure, status: int, code: str):
+    def upstream(request: httpx.Request) -> httpx.Response:
+        raise failure(PRIVATE_MARKER, request=request)
+
+    with weather_client(upstream) as client:
+        response = client.get(PATH, params=REQUEST)
+    assert_error(response, status, code)
+
+
+def test_provider_quota_cooldown_preserves_good_cached_forecasts(weather_client, clock: WeatherClock):
+    calls = 0
+
+    def upstream(_request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            return httpx.Response(429, text=PRIVATE_MARKER, headers={"Retry-After": "45"})
+        return httpx.Response(200, json=fixture_forecast(clock.now))
+
+    with weather_client(upstream) as client:
+        other = {**REQUEST, "latitude": 29}
+        assert client.get(PATH, params=REQUEST).is_success
+        limited = client.get(PATH, params=other)
+        assert_error(limited, 429, "RATE_LIMITED")
+        assert limited.headers["Retry-After"] == "45"
+        clock.advance(20)
+        limited_again = client.get(PATH, params=other)
+        assert_error(limited_again, 429, "RATE_LIMITED")
+        assert limited_again.headers["Retry-After"] == "25"
+        assert client.get(PATH, params=REQUEST).json()["cache"]["hit"] is True
+        assert calls == 2
+        clock.advance(25)
+        assert client.get(PATH, params=other).is_success
+    assert calls == 3
+
+
+@pytest.mark.parametrize(("header", "delay"), [(PRIVATE_MARKER, 60), ("Thu, 16 Jul 2026 12:29:00 GMT", 60)])
+def test_retry_after_is_normalized_before_forwarding(weather_client, clock: WeatherClock, header: str, delay: int):
+    clock.now = datetime(2026, 7, 16, 12, 28, tzinfo=timezone.utc)
+    with weather_client(lambda _: httpx.Response(429, headers={"Retry-After": header})) as client:
+        response = client.get(PATH, params=REQUEST)
+    assert_error(response, 429, "RATE_LIMITED")
+    assert response.headers["Retry-After"] == str(delay)
+
+
+@pytest.mark.parametrize(("block", "field", "invalid"), [
+    ("hourly", "temperature_2m", [19]), ("daily", "sunset", [None]),
+    ("hourly_units", "temperature_2m", "°F"), ("hourly_units", "soil_moisture_0_to_1cm", "%"),
+    ("daily_units", "wind_speed_10m_max", "mph"), ("current_units", "interval", "minutes"),
+    ("current", "time", True), ("current", "is_day", 2), ("current", "relative_humidity_2m", 101),
+])
+def test_inconsistent_values_or_units_are_rejected(weather_client, clock: WeatherClock, block: str, field: str, invalid):
+    payload = fixture_forecast(clock.now)
+    payload[block][field] = invalid
+    with weather_client(lambda _: httpx.Response(200, json=payload)) as client:
+        response = client.get(PATH, params=REQUEST)
+    assert_error(response, 502, "BAD_GATEWAY")
+
+
+@pytest.mark.parametrize("variant", [
+    "invalid_json", "non_json", "oversize", "timezone", "offset", "gap", "old_days", "old_current",
+])
+def test_malformed_forecasts_are_rejected_without_caching(weather_client, clock: WeatherClock, variant: str):
+    payload = fixture_forecast(clock.now)
+    if variant == "timezone":
+        payload["timezone"] = "Unknown/Weather"
+    elif variant == "offset":
+        payload["utc_offset_seconds"] = 0
+    elif variant == "gap":
+        payload["hourly"]["time"][5] += 3600
+    elif variant == "old_days":
+        payload["daily"] = fixture_forecast(clock.now - timedelta(days=1))["daily"]
+    elif variant == "old_current":
+        payload["current"]["time"] -= 7200
+
+    calls = 0
+
+    def upstream(_request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            return httpx.Response(200, json=fixture_forecast(clock.now))
+        if variant == "invalid_json":
+            return httpx.Response(200, text=PRIVATE_MARKER, headers={"Content-Type": "application/json"})
+        if variant == "non_json":
+            return httpx.Response(200, text=PRIVATE_MARKER)
+        if variant == "oversize":
+            return httpx.Response(200, content=b" " * (provider.MAX_RESPONSE_BYTES + 1), headers={"Content-Type": "application/json"})
+        return httpx.Response(200, json=payload)
+
+    with weather_client(upstream) as client:
+        assert_error(client.get(PATH, params=REQUEST), 502, "BAD_GATEWAY")
+        assert client.get(PATH, params=REQUEST).is_success
+    assert calls == 2
+
+
+def test_concurrent_requests_share_fetch_even_when_first_waiter_cancels(clock: WeatherClock):
+    async def scenario() -> None:
+        starts = asyncio.Event()
+        release = asyncio.Event()
+        calls = 0
+
+        async def upstream(_request: httpx.Request) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            starts.set()
+            await release.wait()
+            return httpx.Response(200, json=fixture_forecast(clock.now))
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            forecasts = service.ForecastService(client, 600)
+            coordinates = Coordinates(**REQUEST)
+            first = asyncio.create_task(forecasts.get_forecast(coordinates))
+            await starts.wait()
+            second = asyncio.create_task(forecasts.get_forecast(coordinates))
+            first.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await first
+            release.set()
+            assert (await second).hourly[0].temperature_c == 20.0
+            assert (await forecasts.get_forecast(coordinates)).cache.hit is True
+            await forecasts.close()
+        assert calls == 1
+
+    asyncio.run(scenario())
+
+
+def test_cache_evicts_least_recently_used(weather_client, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(service, "CACHE_CAPACITY", 2)
+    with weather_client() as client:
+        for latitude, hit in [(1, False), (2, False), (1, True), (3, False), (1, True), (2, False)]:
+            result = client.get(PATH, params={**REQUEST, "latitude": latitude})
+            assert result.json()["cache"]["hit"] is hit
+
+
+def test_in_flight_limit_and_shutdown_are_bounded(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(service, "MAX_IN_FLIGHT", 1)
+
+    async def scenario() -> None:
+        starts = asyncio.Event()
+
+        async def upstream(_request: httpx.Request) -> httpx.Response:
+            starts.set()
+            await asyncio.Future()
+            pytest.fail("The waiting request should be cancelled by shutdown.")
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            forecasts = service.ForecastService(client, 600)
+            first = asyncio.create_task(forecasts.get_forecast(Coordinates(**REQUEST)))
+            await starts.wait()
+            with pytest.raises(HTTPException) as rejected:
+                await forecasts.get_forecast(Coordinates(latitude=0, longitude=0))
+            assert rejected.value.status_code == 503
+            await forecasts.close()
+            with pytest.raises(asyncio.CancelledError):
+                await first
+
+    asyncio.run(scenario())
