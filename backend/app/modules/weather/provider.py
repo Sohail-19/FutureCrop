@@ -33,6 +33,7 @@ _CURRENT = {
 }
 _HOURLY = {
     **_CONDITIONS,
+    "apparent_temperature": ("apparent_temperature_c", "°C"),
     "precipitation_probability": ("precipitation_probability_percent", "%"),
     "soil_temperature_0cm": ("soil_temperature_0cm_c", "°C"),
     "soil_moisture_0_to_1cm": ("soil_moisture_0_to_1cm_m3_m3", "m³/m³"),
@@ -51,7 +52,10 @@ _DAILY = {
     "sunset": ("sunset", "unixtime"),
     "et0_fao_evapotranspiration": ("reference_et0_mm", "mm"),
 }
-_OPTIONAL = {"soil_temperature_0cm", "soil_moisture_0_to_1cm", "et0_fao_evapotranspiration", "sunrise", "sunset"}
+_OPTIONAL_SERIES = {
+    "apparent_temperature", "soil_temperature_0cm", "soil_moisture_0_to_1cm",
+    "et0_fao_evapotranspiration", "sunrise", "sunset",
+}
 _MISSING_SOLAR_EVENT = (1 << 63) - 1
 
 
@@ -79,11 +83,11 @@ def _block(payload: dict, name: str) -> tuple[dict, dict]:
     return block, units
 
 
-def _value(block: dict, units: dict, key: str, expected_unit: str) -> object:
+def _value(block: dict, units: dict, key: str, expected_unit: str, *, optional: bool = False) -> object:
     value = block.get(key)
     if key in units and units[key] != expected_unit:
         raise ValueError("Unexpected weather unit.")
-    if key in _OPTIONAL and value is None:
+    if optional and value is None:
         return None
     if key not in block or key not in units:
         raise ValueError("Missing required weather data or unit.")
@@ -95,8 +99,9 @@ def _series(
 ) -> dict[str, list]:
     columns = {}
     for key, (field, unit) in fields.items():
-        values = _value(block, units, key, unit)
-        if values is None and key in _OPTIONAL:
+        optional = key in _OPTIONAL_SERIES
+        values = _value(block, units, key, unit, optional=optional)
+        if values is None and optional:
             values = [None] * size
         if not isinstance(values, list) or len(values) != size:
             raise ValueError("Weather values must align with forecast timestamps.")

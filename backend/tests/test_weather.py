@@ -68,12 +68,12 @@ def fixture_forecast(now: datetime, zone_name: str = "Asia/Kolkata") -> dict:
             "wind_gusts_10m": 25.1, "is_day": 1,
         },
         "hourly_units": {
-            **base_units, "precipitation_probability": "%", "soil_temperature_0cm": "°C",
+            **base_units, "apparent_temperature": "°C", "precipitation_probability": "%", "soil_temperature_0cm": "°C",
             "soil_moisture_0_to_1cm": "m³/m³", "et0_fao_evapotranspiration": "mm",
         },
         "hourly": {
             "time": hours, "temperature_2m": [20 + i / 10 for i in range(49)],
-            "relative_humidity_2m": [74] * 49, "precipitation": [0.5] * 49,
+            "apparent_temperature": [21.7] * 49, "relative_humidity_2m": [74] * 49, "precipitation": [0.5] * 49,
             "precipitation_probability": [65] * 49, "weather_code": [61] * 49,
             "wind_speed_10m": [12.4] * 49, "wind_direction_10m": [235] * 49,
             "wind_gusts_10m": [21.5] * 49, "soil_temperature_0cm": [25.1] * 49,
@@ -162,7 +162,7 @@ def test_consolidated_metric_forecast(weather_client, clock: WeatherClock):
     assert len(data["hourly"]) == 48
     assert data["hourly"][0] == {
         "time": "2026-07-16T17:00:00+05:30", "temperature_c": 20.0, "relative_humidity_percent": 74.0,
-        "precipitation_mm": 0.5, "precipitation_probability_percent": 65.0, "weather_code": 61,
+        "apparent_temperature_c": 21.7, "precipitation_mm": 0.5, "precipitation_probability_percent": 65.0, "weather_code": 61,
         "wind_speed_kmh": 12.4, "wind_direction_degrees": 235.0, "wind_gusts_kmh": 21.5,
         "soil_temperature_0cm_c": 25.1, "soil_moisture_0_to_1cm_m3_m3": 0.31, "reference_et0_mm": 0.12,
     }
@@ -211,6 +211,7 @@ def test_reports_missing_variables_and_solar_events_as_null(weather_client, cloc
     del payload["latitude"], payload["longitude"]
     payload["current"]["is_day"] = None
     payload["hourly"]["precipitation"][0] = None
+    del payload["hourly"]["apparent_temperature"], payload["hourly_units"]["apparent_temperature"]
     payload["hourly"]["soil_moisture_0_to_1cm"][0] = None
     del payload["hourly"]["soil_temperature_0cm"], payload["hourly_units"]["soil_temperature_0cm"]
     del payload["hourly"]["et0_fao_evapotranspiration"], payload["hourly_units"]["et0_fao_evapotranspiration"]
@@ -223,6 +224,7 @@ def test_reports_missing_variables_and_solar_events_as_null(weather_client, cloc
     assert data["grid_coordinates"] is None
     assert data["current"]["is_day"] is None
     assert data["hourly"][0]["precipitation_mm"] is None
+    assert all(row["apparent_temperature_c"] is None for row in data["hourly"])
     assert data["hourly"][0]["soil_moisture_0_to_1cm_m3_m3"] is None
     assert data["hourly"][1]["soil_moisture_0_to_1cm_m3_m3"] == 0.31
     assert all(row["soil_temperature_0cm_c"] is None and row["reference_et0_mm"] is None for row in data["hourly"])

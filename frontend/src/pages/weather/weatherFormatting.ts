@@ -23,14 +23,27 @@ export function describeWeather(code: number | null, isDay?: boolean | null) {
 
 const compass = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']
 const decimal = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 })
+const detailed = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 })
 
 export function formatDirection(degrees: number | null) {
   return degrees === null ? 'Unavailable' : compass[Math.round(degrees / 22.5) % compass.length]
 }
 
-export function formatMetric(value: number | null, unit: '°C' | '%' | 'mm' | 'km/h') {
+export type WeatherUnit = '°C' | '%' | 'mm' | 'km/h' | 'm³/m³'
+
+export function formatMetric(value: number | null, unit: WeatherUnit) {
   if (value === null) return 'Unavailable'
-  return `${decimal.format(value)}${unit === '%' ? '%' : ` ${unit}`}`
+  const number = unit === 'm³/m³' || (unit === 'mm' && value > 0 && value < 1) ? detailed : decimal
+  return `${number.format(value)}${unit === '%' ? '%' : ` ${unit}`}`
+}
+
+export function formatWindFrom(degrees: number | null) {
+  return degrees === null ? 'Unavailable' : `${formatDirection(degrees)} · ${decimal.format(degrees)}°`
+}
+
+export function completeTotal(values: (number | null)[]) {
+  if (!values.length || values.some((value) => value === null)) return null
+  return values.reduce<number>((sum, value) => sum + (value ?? 0), 0)
 }
 
 export function formatProbability(value: number | null) {
@@ -44,13 +57,14 @@ export function forecastTimes(timeZone: string) {
   })
   const dayStyle = { weekday: 'short', day: 'numeric', month: 'short' } as const
   const day = new Intl.DateTimeFormat('en-IN', { ...dayStyle, timeZone: 'UTC' })
-  const localDay = new Intl.DateTimeFormat('en-IN', { ...dayStyle, timeZone })
+  const shortDay = new Intl.DateTimeFormat('en-IN', { weekday: 'short', timeZone: 'UTC' })
+  const providerDate = (date: string) => new Date(date + 'T00:00:00Z')
   return {
     hour: (instant: string) => time.format(new Date(instant)),
     instant: (instant: string) => dateTime.format(new Date(instant)),
     // Daily strings are provider calendar dates. Interpreting them as instants would shift some days.
-    day: (date: string) => day.format(new Date(`${date}T00:00:00Z`)),
-    hourlyDay: (instant: string) => localDay.format(new Date(instant)),
+    day: (date: string) => day.format(providerDate(date)),
+    shortDay: (date: string) => shortDay.format(providerDate(date)),
   }
 }
 

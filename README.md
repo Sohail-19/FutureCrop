@@ -14,7 +14,7 @@ FutureCrop is an AI-powered agricultural decision support platform for farmers. 
 
 ## Current development state
 
-The legacy audit, credential containment, and technical Git setup are complete. The React shell checks FastAPI readiness, the Dashboard reads the module registry, and each placeholder page reads its module status. The backend also exposes application information, liveness, and API documentation. The five agricultural modules remain planned, and independent deployment is pending. The workspace retains disconnected legacy pages and services as migration references, and publication holds still apply. See the [progress tracker](docs/PROGRESS.md) for verification and open release requirements.
+The legacy audit, credential containment, and technical Git setup are complete. The React shell checks FastAPI readiness, the Dashboard reads the module registry, and each module page reads its status. AgriWeather Intelligence provides location search, current modeled conditions, and hourly and seven-day forecasts. Agricultural advisories, the remaining module features, and independent deployment are pending. The workspace retains disconnected legacy pages and services as migration references, and publication holds still apply. See the [progress tracker](docs/PROGRESS.md) for verification and open release requirements.
 
 ## Run the frontend
 
@@ -35,7 +35,7 @@ Open `http://127.0.0.1:5173` and use the backend command below in a second termi
 |---|---|
 | `/` | Dashboard |
 | `/crop` | Crop Intelligence placeholder |
-| `/weather` | AgriWeather Intelligence placeholder |
+| `/weather` | AgriWeather dashboard with location selection, local forecasts, and rainfall, wind, soil, and ET₀ analysis |
 | `/market` | Market Intelligence placeholder |
 | `/schemes` | Government Schemes Advisor placeholder |
 | `/assistant` | AI Farming Assistant placeholder |
@@ -78,13 +78,15 @@ From another terminal, open [Swagger UI](http://127.0.0.1:8000/docs), [ReDoc](ht
 | `GET /api/v1/modules` | All five planned modules and the total of 64 planned features |
 | `GET /api/v1/crop/status` | Crop Intelligence metadata |
 | `GET /api/v1/weather/status` | AgriWeather Intelligence metadata |
+| `GET /api/v1/weather/locations` | Indian place and postal-code search |
+| `GET /api/v1/weather/forecast` | Current modeled conditions and 48-hour and seven-day forecasts |
 | `GET /api/v1/market/status` | Market Intelligence metadata |
 | `GET /api/v1/schemes/status` | Government Schemes Advisor metadata |
 | `GET /api/v1/assistant/status` | AI Farming Assistant metadata |
 
 Liveness checks that the process responds. Readiness covers initialization of the current backend foundation. When a feature adds a required runtime dependency, extend readiness to check initialization of that dependency and return HTTP 503 while the service cannot accept requests. The current backend runs independently of credentials, legacy services, and data stores.
 
-The versioned routes report implementation status. For example, `GET /api/v1/weather/status` returns `{"id":"weather","name":"AgriWeather Intelligence","status":"planned","planned_features":23}`. The status endpoints provide development metadata while agricultural functionality is pending.
+The module status routes report the full planned feature scope. For example, `GET /api/v1/weather/status` returns `{"id":"weather","name":"AgriWeather Intelligence","status":"planned","planned_features":23}`. Weather forecast data is available through the separate weather endpoints. See the [API contracts](docs/API_CONTRACTS.md) for fields, units, and attribution.
 
 The frontend uses `/health/ready`, `/api/v1/modules`, and the selected module's status endpoint. The header shows the last readiness check for the backend foundation. A ready result leaves each metadata request independent. Failed requests use safe messages and show a support reference when the API supplies a valid `X-Request-ID`. See the [API contracts](docs/API_CONTRACTS.md).
 
@@ -111,7 +113,7 @@ Playwright starts and stops its own loopback servers. The development suite read
 
 ## Target stack
 
-The frontend foundation uses React, TypeScript, Vite, Tailwind CSS, React Router, and ESLint, with Vitest and Testing Library for development tests. Its dependencies are locked in [package-lock.json](frontend/package-lock.json). The backend foundation uses Python 3.11, FastAPI, Uvicorn, Pydantic, and Pydantic Settings, with pytest and pytest-cov for testing. Its environment is locked in [uv.lock](backend/uv.lock). Recharts and i18next are planned. The target uses Firebase Authentication and Firestore for private documents, a versioned SQLite or equivalent market read model, Open-Meteo for forecasts, and server-side Gemini with curated retrieval. Vercel and Render are proposed hosts.
+The frontend uses React, TypeScript, Vite, Tailwind CSS, React Router, and Recharts for weather charts. ESLint, Vitest, and Testing Library support development. Frontend dependencies are locked in [package-lock.json](frontend/package-lock.json). The backend uses Python 3.11, FastAPI, Uvicorn, Pydantic, and Pydantic Settings, with pytest and pytest-cov for testing. Its environment is locked in [uv.lock](backend/uv.lock). Weather forecasts use Open-Meteo. The target includes i18next, Firebase Authentication and Firestore for private documents, a versioned SQLite or equivalent market read model, and server-side Gemini with curated retrieval. Vercel and Render are proposed hosts.
 
 ## Security and configuration
 

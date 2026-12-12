@@ -47,6 +47,7 @@ export type CurrentConditions = Conditions & {
 }
 
 export type HourlyConditions = Conditions & {
+  apparent_temperature_c?: number | null
   precipitation_probability_percent: number | null
   soil_temperature_0cm_c: number | null
   soil_moisture_0_to_1cm_m3_m3: number | null
@@ -142,6 +143,7 @@ function isCurrent(value: unknown): value is CurrentConditions {
 
 function isHourly(value: unknown): value is HourlyConditions {
   return isRecord(value) && isConditions(value) && metric(value.precipitation_probability_percent, 0, 100) &&
+    (value.apparent_temperature_c === undefined || metric(value.apparent_temperature_c)) &&
     metric(value.soil_temperature_0cm_c) && metric(value.soil_moisture_0_to_1cm_m3_m3, 0, 1) && metric(value.reference_et0_mm, 0)
 }
 

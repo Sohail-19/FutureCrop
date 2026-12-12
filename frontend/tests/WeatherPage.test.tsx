@@ -5,9 +5,15 @@ import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { moduleNavigation } from '../src/navigation/modules'
 import { WeatherPage } from '../src/pages/weather/WeatherPage'
-import { describeWeather, forecastTimes, formatDirection, formatMetric, formatProbability } from '../src/pages/weather/weatherFormatting'
+import { completeTotal, describeWeather, forecastTimes, formatDirection, formatMetric, formatProbability } from '../src/pages/weather/weatherFormatting'
 import { deferred, errorEnvelope, jsonResponse, mockFetch, registryModules, sentinel } from './fixtures/api'
-import { exampleLocations, forecastFixture } from './fixtures/weather'
+import { exampleLocations, forecastFixture, weatherDashboardFixture } from './fixtures/weather'
+
+// jsdom has no layout. Real SVG sizing, keyboard tooltips and contrast are checked in Playwright.
+vi.mock('recharts', async (importOriginal) => ({
+  ...await importOriginal<typeof import('recharts')>(),
+  ResponsiveContainer: () => null,
+}))
 
 const weather = moduleNavigation.find(({ id }) => id === 'weather')!
 const searchName = 'Search Indian places or postal codes'
@@ -89,17 +95,20 @@ test('keyboard selection of an ambiguous location loads and attributes the corre
   await user.keyboard('{Enter}')
   const current = await screen.findByRole('region', { name: 'Current conditions' })
   expect(within(current).getByText('31 °C')).toBeVisible()
-  expect(within(current).getByText('Partly cloudy')).toBeVisible()
+  expect(within(current).getByText('Partly cloudy · Day')).toBeVisible()
   expect(within(current).getByText('0 mm')).toBeVisible()
   expect(within(current).getAllByText('Unavailable')).toHaveLength(2)
   expect(screen.getByRole('link', { name: 'GeoNames' })).toBeVisible()
   expect(screen.getByText('Cached · 32s old at request')).toBeVisible()
-  const hourly = screen.getByRole('region', { name: '48-hour forecast' })
-  const disclosure = within(hourly).getByText('Show remaining 40 hours')
+  const hourly = screen.getByRole('region', { name: 'Hourly forecast' })
+  const disclosure = within(hourly).getByText('View temperature data table')
   expect(disclosure.closest('details')).not.toHaveAttribute('open')
   await user.click(disclosure)
   expect(disclosure.closest('details')).toHaveAttribute('open')
-  expect(within(hourly).getAllByRole('listitem')).toHaveLength(48)
+  expect(within(hourly).getAllByRole('row')).toHaveLength(25)
+  await user.click(within(hourly).getByRole('button', { name: '48 hours' }))
+  expect(within(hourly).getAllByRole('row')).toHaveLength(49)
+  expect(requests).toHaveBeenCalledTimes(3)
   expect(within(screen.getByRole('list', { name: 'Daily forecast entries' })).getAllByRole('listitem')).toHaveLength(7)
   const query = new URL(requests.mock.calls.at(-1)![0].url).searchParams
   expect(query.get('latitude')).toBe('26.81')
@@ -136,7 +145,7 @@ test('manual entry validates both fields and sends zero and negative values unch
   fireEvent.change(screen.getByRole('textbox', { name: 'Longitude' }), { target: { value: '-85.13' } })
   await user.click(screen.getByRole('button', { name: 'Use coordinates' }))
   expect(await screen.findByRole('region', { name: 'Current conditions' })).toBeVisible()
-  expect(screen.getByText('Selected coordinates')).toHaveFocus()
+  expect(within(screen.getByRole('region', { name: 'Choose a location' })).getByText('Selected coordinates')).toHaveFocus()
   const query = new URL(requests.mock.calls.at(-1)![0].url).searchParams
   expect(query.get('latitude')).toBe('0')
   expect(query.get('longitude')).toBe('-85.13')
@@ -218,6 +227,60 @@ test('weather interpretation follows forecast timezones and distinguishes null f
   expect(formatProbability(0)).toBe('0%')
   expect(formatProbability(null)).toBe('Unavailable')
   expect(forecastTimes('Asia/Kolkata').hour('2026-07-16T23:45:00Z')).toMatch(/5:15\s*am/i)
-  expect(forecastTimes('Asia/Kolkata').hourlyDay('2026-07-16T23:45:00Z')).toMatch(/17 Jul/)
+  expect(forecastTimes('Asia/Kolkata').instant('2026-07-16T23:45:00Z')).toMatch(/17 Jul/)
   expect(forecastTimes('America/New_York').day('2026-07-16')).toMatch(/16 Jul/)
+})
+
+test('dashboard shows modeled conditions and all local daily readings with source details', async () => {
+  const user = userEvent.setup()
+  mockWeather((_request, url) => url.pathname.endsWith('/forecast')
+    ? Promise.resolve(jsonResponse(weatherDashboardFixture({ latitude: 25, longitude: 80 }))) : undefined)
+  renderWeather()
+  await enterCoordinates(user, '25', '80')
+  const current = within(await screen.findByRole('region', { name: 'Current conditions' }))
+  expect(current.getByText('Partly cloudy · Night')).toBeVisible()
+  expect(current.getByText(/16 Jul.*5:15/)).toBeVisible()
+  const daily = within(within(screen.getByRole('list', { name: 'Daily forecast entries' })).getAllByRole('listitem')[0])
+  expect(daily.getByText('Today')).toBeVisible()
+  expect(daily.getByText('W · 270°')).toBeVisible()
+  expect(daily.getByText(/5:15\s*am/i)).toBeVisible()
+  expect(daily.getByText(/6:45\s*pm/i)).toBeVisible()
+  expect(screen.getByText('Unavailable from provider')).toBeVisible()
+  await user.click(screen.getByText('Forecast coordinates'))
+  expect(screen.getByText('25.5°, 85°')).toBeVisible()
+})
+
+test('analysis controls preserve mixed and missing data without refetching', async () => {
+  const user = userEvent.setup()
+  const forecast = weatherDashboardFixture({ latitude: 25, longitude: 80 })
+  forecast.daily[3].precipitation_total_mm = null
+  forecast.hourly[0].soil_temperature_0cm_c = null
+  const requests = mockWeather((_request, url) => url.pathname.endsWith('/forecast') ? Promise.resolve(jsonResponse(forecast)) : undefined)
+  renderWeather()
+  await enterCoordinates(user, '25', '80')
+  const rain = within(await screen.findByRole('region', { name: 'Rainfall analysis' }))
+  expect(rain.getByText('A complete total needs all seven daily amounts.')).toBeVisible()
+  await user.selectOptions(rain.getByRole('combobox'), 'hourly')
+  await user.click(rain.getByText('View hourly precipitation data table'))
+  expect(rain.getAllByText('0 mm').length).toBeGreaterThan(0)
+  await user.selectOptions(rain.getByRole('combobox'), 'chance')
+  expect(rain.getAllByText('70%').length).toBeGreaterThan(0)
+  const wind = within(screen.getByRole('region', { name: 'Wind analysis' }))
+  expect(wind.getByText('SW · 225°')).toBeVisible()
+  const soil = within(screen.getByRole('region', { name: 'Soil conditions' }))
+  expect(soil.getByText('0.312 m³/m³', { selector: 'p' })).toBeVisible()
+  await user.selectOptions(soil.getByLabelText('Soil variable and depth'), 'soil_temperature_0cm_c')
+  expect(soil.getByText('Unavailable', { selector: 'p' })).toBeVisible()
+  const et = within(screen.getByRole('region', { name: 'Reference evapotranspiration' }))
+  await user.click(et.getByText('View daily et₀ data table'))
+  expect(et.getByRole('cell', { name: '2.7 mm' })).toBeVisible()
+  await user.selectOptions(et.getByLabelText('ET₀ period'), 'hourly')
+  expect(et.getByRole('cell', { name: '0.038 mm' })).toBeVisible()
+  expect(requests).toHaveBeenCalledTimes(2)
+})
+
+test('precipitation totals distinguish complete dry forecasts from partial forecasts', () => {
+  expect(completeTotal([0, 1, 2, 3, 4, 5, 6])).toBe(21)
+  expect(completeTotal([0, 0, 0, 0, 0, 0, 0])).toBe(0)
+  expect(completeTotal([0, 1, 2, null, 4, 5, 6])).toBeNull()
 })

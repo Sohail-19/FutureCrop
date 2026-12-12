@@ -68,7 +68,7 @@ test('the root displays Dashboard and activates its sidebar link', async () => {
 test.each(registryModules)('the direct /$id route activates $name', async ({ id, name, planned_features }) => {
   routeFixtures()
   renderAt(`/${id}`)
-  expect(screen.getByRole('heading', { level: 1, name })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument()
   expect(sidebarLink(name)).toHaveAttribute('aria-current', 'page')
   expect(sidebarLink('Dashboard')).not.toHaveAttribute('aria-current')
   expect(await screen.findByText(`${planned_features} planned features`)).toBeInTheDocument()

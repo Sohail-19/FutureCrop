@@ -40,3 +40,25 @@ export function forecastFixture(coordinates: Coordinates, temperature: number | 
     current: { ...base, interval_seconds: 900, apparent_temperature_c: null, is_day: true }, hourly, daily,
   }
 }
+
+export function weatherDashboardFixture(coordinates: Coordinates): WeatherForecast {
+  const forecast = forecastFixture(coordinates)
+  forecast.current.is_day = false
+  forecast.grid_coordinates = { latitude: 25.5, longitude: 85 }
+  forecast.hourly.forEach((hour, index) => {
+    hour.temperature_c = index === 4 ? null : 27 + (index % 12) / 2
+    hour.apparent_temperature_c = 32 - (index % 10) / 2
+    hour.precipitation_mm = index % 3 === 0 ? 0.4 : 0
+    hour.wind_gusts_kmh = 19 + (index % 5)
+    hour.soil_temperature_0cm_c = 25.2 + index / 10
+    hour.soil_moisture_0_to_1cm_m3_m3 = 0.312
+    hour.reference_et0_mm = index === 0 ? 0.038 : 0.19
+  })
+  forecast.daily.forEach((day, index) => {
+    day.precipitation_total_mm = index
+    day.reference_et0_mm = 2.7 + index / 10
+    day.sunrise = day.date + 'T05:15:00+05:30'
+    day.sunset = day.date + 'T18:45:00+05:30'
+  })
+  return forecast
+}

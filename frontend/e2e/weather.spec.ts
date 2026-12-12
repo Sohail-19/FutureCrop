@@ -1,4 +1,4 @@
-import { exampleLocations, forecastFixture } from '../tests/fixtures/weather'
+import { exampleLocations, forecastFixture, weatherDashboardFixture } from '../tests/fixtures/weather'
 import { expect, test } from './fixtures'
 import { apiOrigin, devOrigin } from './servers'
 
@@ -7,6 +7,7 @@ const forecastPath = '/api/v1/weather/forecast'
 const cors = { 'access-control-allow-origin': devOrigin }
 
 test('real shell and module status support responsive search, selection and stable forecast across themes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const weatherRequests: string[] = []
   await page.route(`${apiOrigin}${locationsPath}?*`, async (route) => {
     const url = new URL(route.request().url())
@@ -19,7 +20,7 @@ test('real shell and module status support responsive search, selection and stab
     const { latitude, longitude } = exampleLocations.results[1]
     expect(url.searchParams.get('latitude')).toBe(String(latitude))
     expect(url.searchParams.get('longitude')).toBe(String(longitude))
-    await route.fulfill({ json: forecastFixture({ latitude, longitude }), headers: cors })
+    await route.fulfill({ json: weatherDashboardFixture({ latitude, longitude }), headers: cors })
   })
   await page.setViewportSize({ width: 393, height: 852 })
   await page.goto('/weather')
@@ -28,21 +29,50 @@ test('real shell and module status support responsive search, selection and stab
   await page.getByRole('searchbox', { name: 'Search Indian places or postal codes' }).fill('800001')
   await page.getByRole('button', { name: 'Example Town, Second District, Uttar Pradesh, India' }).click()
   await expect(page.getByRole('region', { name: 'Current conditions' }).getByText('31 °C')).toBeVisible()
-  const hourly = page.getByRole('region', { name: '48-hour forecast' })
-  await expect(hourly.getByRole('listitem')).toHaveCount(8)
-  await hourly.getByText('Show remaining 40 hours').click()
-  await expect(hourly.getByRole('listitem')).toHaveCount(48)
+  const hourly = page.getByRole('region', { name: 'Hourly forecast' })
+  await expect(hourly.getByRole('button', { name: '24 hours' })).toHaveAttribute('aria-pressed', 'true')
+  await hourly.getByText('View temperature data table').click()
+  await expect(hourly.getByRole('row')).toHaveCount(25)
+  await hourly.getByRole('button', { name: '48 hours' }).click()
+  await expect(hourly.getByRole('row')).toHaveCount(49)
+  await hourly.getByText('View temperature data table').click()
   await expect(page.getByRole('region', { name: 'Seven-day forecast' }).getByRole('listitem')).toHaveCount(7)
-  const before = await page.getByRole('region', { name: 'Current conditions' }).boundingBox()
+  await expect(page.getByRole('region', { name: 'Rainfall analysis' })).toContainText('21 mm')
+  await expect(page.getByRole('region', { name: 'Wind analysis' })).toContainText('SW · 225°')
+  const soil = page.getByRole('region', { name: 'Soil conditions' })
+  await soil.getByRole('combobox', { name: 'Soil variable and depth' }).selectOption('soil_temperature_0cm_c')
+  await expect(soil).toContainText('25.2 °C')
   const theme = page.getByRole('combobox', { name: 'Theme' })
-  await theme.selectOption('dark')
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await expect(hourly.getByRole('listitem')).toHaveCount(48)
-  const after = await page.getByRole('region', { name: 'Current conditions' }).boundingBox()
-  expect([after?.width, after?.height]).toEqual([before?.width, before?.height])
+  const chart = hourly.getByRole('application', { name: /temperature forecast/i })
+  await expect(chart).toBeVisible()
+  await expect(chart.locator('.recharts-line-curve').first()).toHaveAttribute('d', /^M.+M/)
+  await hourly.getByRole('button', { name: '48 hours' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(chart).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(hourly.getByRole('status')).toContainText(/16 Jul.*IST/)
+  await expect(hourly.getByRole('status')).toContainText(/Feels like.*°C/)
+  await page.keyboard.press('Tab')
+  await expect(hourly.getByText('View temperature data table')).toBeFocused()
+  const widthOf = () => chart.evaluate((node) => Math.round(node.getBoundingClientRect().width))
+  const geometry = () => page.locator('.weather-dashboard section').evaluateAll((sections) => sections.map((section) => {
+    const { x, y, width, height } = section.getBoundingClientRect()
+    return [x, y + scrollY, width, height]
+  }).flat())
+  for (const width of [320, 393, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 852 })
+    const target = await hourly.locator('.weather-chart').evaluate((el) => Math.round(el.getBoundingClientRect().width))
+    await expect.poll(widthOf).toBe(target)
+    await theme.selectOption('light')
+    const light = await geometry()
+    await theme.selectOption('dark')
+    const dark = await geometry()
+    expect(Math.max(...light.map((value, index) => Math.abs(value - dark[index])))).toBeLessThanOrEqual(0.6)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  }
+  await expect(hourly.getByRole('button', { name: '48 hours' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(soil.getByRole('combobox', { name: 'Soil variable and depth' })).toHaveValue('soil_temperature_0cm_c')
   expect(weatherRequests).toEqual(['800001', '?latitude=26.81&longitude=82.72'])
-  await page.setViewportSize({ width: 320, height: 568 })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
 
 test('device location waits for an explicit click, handles denial, and reuses the forecast path', async ({ page }) => {
@@ -69,7 +99,7 @@ test('device location waits for an explicit click, handles denial, and reuses th
   await expect(page.getByText('internal location diagnostics')).toBeHidden()
   expect(requested).toEqual([])
   await page.getByRole('button', { name: 'Use my location' }).click()
-  await expect(page.getByText('Current location', { exact: true })).toBeFocused()
+  await expect(page.getByRole('region', { name: 'Choose a location' }).getByText('Current location', { exact: true })).toBeFocused()
   await expect(page.getByRole('region', { name: 'Current conditions' })).toBeVisible()
   expect(requested).toEqual(['?latitude=25.5941&longitude=85.1376'])
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([])

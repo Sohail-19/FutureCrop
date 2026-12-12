@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import type { ReadOptions } from '../../api/client'
 import { getWeatherForecast } from '../../api/weather'
-import type { HourlyConditions, WeatherForecast } from '../../api/weather'
+import type { WeatherForecast } from '../../api/weather'
 import { Icon } from '../../components/Icon'
 import { ApiErrorState } from '../../components/shared/ApiErrorState'
 import { Card } from '../../components/ui/Card'
@@ -13,100 +13,135 @@ import { BackToDashboard } from '../BackToDashboard'
 import { ModulePageIntro } from '../ModulePageIntro'
 import { LocationSelector } from './LocationSelector'
 import type { SelectedLocation } from './LocationSelector'
-import { describeWeather, forecastTimes, formatDirection, formatMetric, formatProbability } from './weatherFormatting'
+import { describeWeather, forecastTimes, formatMetric, formatProbability, formatWindFrom } from './weatherFormatting'
 
-const headingStyle = 'text-xl font-bold'
-const readingsStyle = 'grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3'
+import { WeatherAnalysis, WeatherSectionHeading } from './WeatherAnalysis'
+import './weather.css'
+
+type Times = ReturnType<typeof forecastTimes>
 
 function Reading({ label, value }: { label: string; value: string }) {
   return <div className="min-w-0"><dt className="text-muted">{label}</dt><dd className="mt-0.5 font-semibold wrap-anywhere">{value}</dd></div>
 }
 
-function HourRows({ hours, times }: { hours: HourlyConditions[]; times: ReturnType<typeof forecastTimes> }) {
-  return <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Hourly forecast entries">
-    {hours.map((hour) => (
-      <li key={hour.time} className="min-w-0 rounded-control border border-line bg-elevated p-3 text-sm">
-        <time dateTime={hour.time} className="block font-semibold">
-          {times.hour(hour.time)} <span className="block text-xs font-normal text-muted">{times.hourlyDay(hour.time)}</span>
-        </time>
-        <p className="mt-2 font-semibold">{formatMetric(hour.temperature_c, '°C')}</p>
-        <p className="text-muted">{describeWeather(hour.weather_code).label}</p>
-        <p className="mt-1 text-xs text-muted">Precipitation chance {formatProbability(hour.precipitation_probability_percent)}</p>
-      </li>
-    ))}
-  </ul>
-}
-
-function ForecastDetails({ data }: { data: WeatherForecast }) {
-  const { current, provider, cache } = data
-  const times = forecastTimes(data.timezone)
+function CurrentWeather({ current, location, times }: { current: WeatherForecast['current']; location: SelectedLocation; times: Times }) {
   const condition = describeWeather(current.weather_code, current.is_day)
+  const daylight = current.is_day === null ? 'Daylight unavailable' : current.is_day ? 'Day' : 'Night'
   return (
-    <div className="grid gap-5">
-      <section aria-labelledby="current-weather-title">
-        <Card header={<h2 id="current-weather-title" className={headingStyle}>Current conditions</h2>}>
-          <div className="flex flex-wrap items-center gap-4">
-            <div data-domain="weather" className="domain-mark grid size-14 shrink-0 place-items-center rounded-control">
-              <Icon name={condition.icon} className="size-8" />
-            </div>
+    <section aria-labelledby="current-weather-title" className="weather-current-grid grid gap-4">
+      <Card surface="elevated" className="weather-current" data-daylight={current.is_day === false ? 'night' : 'day'}>
+        <svg className="weather-current-art" viewBox="0 0 410 245" aria-hidden="true" focusable="false" fill="none">
+          <g stroke="currentColor">
+            <circle cx="291" cy="102" r="56" /><circle cx="291" cy="102" r="77" strokeDasharray="2 7" />
+            <path d="M291 13v12m0 154v12m-89-89h12m154 0h12" />
+            <path d="M0 211c86-67 177-77 246-34 51 31 96 34 164-1M0 226c85-61 171-67 234-29 53 31 119 35 176-8M41 245c76-49 145-51 211-21 36 17 106 18 158-6M138 245c58-20 105-9 134 0" />
+          </g>
+        </svg>
+        <div className="relative flex min-h-48 flex-col justify-between gap-5">
+          <div>
+            <h2 id="current-weather-title" className="font-heading text-lg font-bold">Current conditions</h2>
+            <p className="mt-1 text-sm">Modeled conditions · <time dateTime={current.time}>{times.instant(current.time)}</time></p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="weather-condition-mark grid size-13 shrink-0 place-items-center rounded-panel sm:size-16">
+              <Icon name={condition.icon} className="size-8 sm:size-10" />
+            </span>
             <div className="min-w-0">
-              <p className="font-heading text-3xl font-bold wrap-anywhere">{formatMetric(current.temperature_c, '°C')}</p>
-              <p className="font-semibold">{condition.label}</p>
-              <p className="text-sm text-muted">Model conditions at <time dateTime={current.time}>{times.instant(current.time)}</time></p>
+              <p className={'font-heading font-bold leading-none tracking-tight tabular-nums ' + (current.temperature_c === null ? 'text-xl' : 'text-4xl sm:text-5xl')}>
+                {formatMetric(current.temperature_c, '°C')}
+              </p>
+              <p className="mt-1 text-sm font-semibold">{condition.label} · {daylight}</p>
             </div>
           </div>
-          <dl className={`${readingsStyle} mt-4 border-t border-line pt-4`}>
-            <Reading label="Feels like" value={formatMetric(current.apparent_temperature_c, '°C')} />
-            <Reading label="Humidity" value={formatMetric(current.relative_humidity_percent, '%')} />
-            <Reading label={`Precipitation · preceding ${current.interval_seconds / 60} min`} value={formatMetric(current.precipitation_mm, 'mm')} />
-            <Reading label="Wind speed" value={formatMetric(current.wind_speed_kmh, 'km/h')} />
-            <Reading label="Wind direction" value={formatDirection(current.wind_direction_degrees)} />
-            <Reading label="Wind gusts" value={formatMetric(current.wind_gusts_kmh, 'km/h')} />
-          </dl>
-        </Card>
-      </section>
-      <section aria-labelledby="hourly-weather-title">
-        <Card header={<h2 id="hourly-weather-title" className={headingStyle}>48-hour forecast</h2>}>
-          <HourRows hours={data.hourly.slice(0, 8)} times={times} />
-          <details className="mt-3 border-t border-line pt-2">
-            <summary className="cursor-pointer rounded-control py-2 text-sm font-semibold text-action-ink">Show remaining 40 hours</summary>
-            <div className="mt-2"><HourRows hours={data.hourly.slice(8)} times={times} /></div>
-          </details>
-        </Card>
-      </section>
-      <section aria-labelledby="daily-weather-title">
-        <Card header={<h2 id="daily-weather-title" className={headingStyle}>Seven-day forecast</h2>}>
-          <ul className="grid gap-2 sm:grid-cols-2" aria-label="Daily forecast entries">
-            {data.daily.map((day) => (
-              <li key={day.date} className="rounded-control border border-line bg-elevated p-3 text-sm">
-                <time dateTime={day.date} className="font-semibold">{times.day(day.date)}</time>
-                <p className="mt-0.5 text-muted">{describeWeather(day.weather_code).label}</p>
-                <dl className="mt-2 grid grid-cols-2 gap-2">
+          <p className="flex items-start gap-2 text-sm font-semibold wrap-anywhere"><Icon name="pin" className="size-4" />{location.label}</p>
+        </div>
+      </Card>
+      <Card surface="glass" className="weather-current-readings" header={<h3 className="text-base font-bold">Current weather readings</h3>}>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+          <Reading label="Feels like" value={formatMetric(current.apparent_temperature_c, '°C')} />
+          <Reading label="Relative humidity" value={formatMetric(current.relative_humidity_percent, '%')} />
+          <Reading label={'Precipitation · preceding ' + current.interval_seconds / 60 + ' min'} value={formatMetric(current.precipitation_mm, 'mm')} />
+          <Reading label="Sustained wind" value={formatMetric(current.wind_speed_kmh, 'km/h')} />
+          <Reading label="Wind from" value={formatWindFrom(current.wind_direction_degrees)} />
+          <Reading label="Wind gusts" value={formatMetric(current.wind_gusts_kmh, 'km/h')} />
+        </dl>
+      </Card>
+    </section>
+  )
+}
+
+function DailyForecast({ days, times }: { days: WeatherForecast['daily']; times: Times }) {
+  return (
+    <section aria-labelledby="daily-weather-title">
+      <Card header={<WeatherSectionHeading id="daily-weather-title" icon="calendar">Seven-day forecast</WeatherSectionHeading>}>
+        <ul className="weather-day-grid grid gap-2.5" aria-label="Daily forecast entries">
+          {days.map((day, index) => {
+            const condition = describeWeather(day.weather_code)
+            return (
+              <li key={day.date} className="min-w-0 rounded-control border border-line bg-elevated p-3 text-xs wrap-anywhere"
+                data-today={index === 0 || undefined}>
+                <p className="font-semibold"><time dateTime={day.date}>{times.day(day.date)}</time></p>
+                {index === 0 && <span className="text-xs font-semibold text-action-ink">Today</span>}
+                <div className="mt-2 flex items-start gap-1.5">
+                  <Icon name={condition.icon} className="size-5 text-action-ink" />
+                  <p className="font-semibold">{condition.label}</p>
+                </div>
+                <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1.5">
                   <Reading label="Low" value={formatMetric(day.temperature_min_c, '°C')} />
                   <Reading label="High" value={formatMetric(day.temperature_max_c, '°C')} />
-                  <Reading label="Precipitation" value={formatMetric(day.precipitation_total_mm, 'mm')} />
+                  <div className="min-w-0"><dt className="text-muted"><abbr title="Precipitation">Precip.</abbr></dt>
+                    <dd className="mt-0.5 font-semibold">{formatMetric(day.precipitation_total_mm, 'mm')}</dd></div>
                   <Reading label="Peak chance" value={formatProbability(day.precipitation_probability_max_percent)} />
+                  <Reading label="Max wind" value={formatMetric(day.wind_speed_max_kmh, 'km/h')} />
+                  <Reading label="Max gusts" value={formatMetric(day.wind_gusts_max_kmh, 'km/h')} />
+                  <div className="col-span-2"><Reading label="Wind from" value={formatWindFrom(day.wind_direction_dominant_degrees)} /></div>
+                  <Reading label="Sunrise" value={day.sunrise === null ? 'Unavailable' : times.hour(day.sunrise)} />
+                  <Reading label="Sunset" value={day.sunset === null ? 'Unavailable' : times.hour(day.sunset)} />
                 </dl>
               </li>
-            ))}
-          </ul>
-        </Card>
-      </section>
-      <section aria-labelledby="weather-source-title">
-        <Card header={<h2 id="weather-source-title" className={headingStyle}>Source and freshness</h2>}>
-          <p className="text-sm text-muted">
-            Forecast by <a className="font-semibold text-action-ink underline" href={provider.url}>{provider.name}</a> ·{' '}
-            <a className="underline" href={provider.license_url}>{provider.license}</a>. {provider.changes}
-          </p>
-          <dl className={`${readingsStyle} mt-3`}>
-            <Reading label="Forecast timezone" value={data.timezone} />
-            <div><dt className="text-muted">Retrieved</dt><dd className="mt-0.5 font-semibold"><time dateTime={data.retrieved_at}>{times.instant(data.retrieved_at)}</time></dd></div>
-            <Reading label="Response freshness" value={cache.hit ? `Cached · ${cache.age_seconds}s old at request` : 'Provider retrieval'} />
-            <div><dt className="text-muted">Cache expires</dt><dd className="mt-0.5 font-semibold"><time dateTime={cache.expires_at}>{times.instant(cache.expires_at)}</time></dd></div>
-            {data.model_updated_at && <div><dt className="text-muted">Model updated</dt><dd className="mt-0.5 font-semibold"><time dateTime={data.model_updated_at}>{times.instant(data.model_updated_at)}</time></dd></div>}
+            )
+          })}
+        </ul>
+      </Card>
+    </section>
+  )
+}
+
+function ForecastSource({ data, times }: { data: WeatherForecast; times: Times }) {
+  const { provider, cache, grid_coordinates: grid, requested_coordinates: requested } = data
+  return (
+    <section aria-labelledby="weather-source-title">
+      <Card header={<WeatherSectionHeading id="weather-source-title" icon="info">Source and freshness</WeatherSectionHeading>}>
+        <p className="text-sm text-muted">
+          Forecast by <a className="font-semibold text-action-ink underline" href={provider.url}>{provider.name}</a> ·{' '}
+          <a className="underline" href={provider.license_url}>{provider.license}</a>. {provider.changes}
+        </p>
+        <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+          <Reading label="Forecast timezone" value={data.timezone} />
+          <div><dt className="text-muted">Retrieved</dt><dd className="mt-0.5 font-semibold"><time dateTime={data.retrieved_at}>{times.instant(data.retrieved_at)}</time></dd></div>
+          <Reading label="Response freshness" value={cache.hit ? 'Cached · ' + cache.age_seconds + 's old at request' : 'Provider retrieval'} />
+          <div><dt className="text-muted">Cache expires</dt><dd className="mt-0.5 font-semibold"><time dateTime={cache.expires_at}>{times.instant(cache.expires_at)}</time></dd></div>
+          <Reading label="Model updated" value={data.model_updated_at ? times.instant(data.model_updated_at) : 'Unavailable from provider'} />
+        </dl>
+        <details className="mt-3 border-t border-line pt-1 text-sm">
+          <summary className="w-fit cursor-pointer rounded-control py-2 font-semibold text-action-ink">Forecast coordinates</summary>
+          <dl className="grid gap-2 sm:grid-cols-2">
+            <Reading label="Requested coordinates" value={requested.latitude + '°, ' + requested.longitude + '°'} />
+            <Reading label="Forecast grid coordinates" value={grid ? grid.latitude + '°, ' + grid.longitude + '°' : 'Unavailable'} />
           </dl>
-        </Card>
-      </section>
+        </details>
+      </Card>
+    </section>
+  )
+}
+
+function ForecastDetails({ data, location }: { data: WeatherForecast; location: SelectedLocation }) {
+  const times = forecastTimes(data.timezone)
+  return (
+    <div className="grid min-w-0 gap-4">
+      <CurrentWeather current={data.current} location={location} times={times} />
+      <WeatherAnalysis data={data} times={times} dailyForecast={<DailyForecast days={data.daily} times={times} />} />
+      <ForecastSource data={data} times={times} />
     </div>
   )
 }
@@ -117,16 +152,16 @@ function SelectedForecast({ location }: { location: SelectedLocation }) {
   const { state, retry } = useApiRequest(load)
   if (state.status === 'loading') return <Card><Spinner label={`Loading forecast for ${location.label}…`} /></Card>
   if (state.status === 'error') return <Card><ApiErrorState heading="Weather forecast unavailable" error={state.error} onRetry={retry} retryLabel="Retry forecast" /></Card>
-  return <ForecastDetails data={state.data} />
+  return <ForecastDetails data={state.data} location={location} />
 }
 
 export function WeatherPage({ module }: { module: ModuleNavigationItem }) {
   const [location, setLocation] = useState<SelectedLocation | null>(null)
   return (
-    <div className="max-w-5xl">
+    <div className="weather-dashboard min-w-0">
       <BackToDashboard />
-      <ModulePageIntro module={module} description="Check current conditions and local forecasts for a selected location."
-        summary="Weather forecasts are available. The complete AgriWeather module is still in development." />
+      <ModulePageIntro module={module} description="Local forecasts, field conditions, and weather trends for your selected location."
+        summary="Forecasts are available. Agricultural advisories are planned." />
       <div className="grid gap-5">
         <LocationSelector location={location} onSelect={setLocation} />
         {location ? <SelectedForecast location={location} /> : (

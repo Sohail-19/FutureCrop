@@ -37,6 +37,7 @@ class CurrentConditions(WeatherConditions):
 
 
 class HourlyConditions(WeatherConditions):
+    apparent_temperature_c: Temperature | None = None
     precipitation_probability_percent: Percentage | None
     soil_temperature_0cm_c: Temperature | None = Field(description="Modeled grid estimate at the soil surface.")
     soil_moisture_0_to_1cm_m3_m3: SoilMoisture | None = Field(description="Modeled volumetric soil moisture estimate at 0–1 cm.")
