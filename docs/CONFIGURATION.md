@@ -18,7 +18,7 @@ Use origins such as `https://frontend.example.com` with an optional port. Exclud
 
 Settings are validated before the app begins serving requests. Errors identify the setting or production rule without displaying the rejected value. The configured log level applies to the `futurecrop` application logger. Uvicorn manages its own server and access logging. The local command uses `--no-access-log` to avoid recording raw request targets. Apply the same protection or sanitize access logs in hosting infrastructure.
 
-The weather route uses the keyless non-commercial Open-Meteo endpoint. A runtime serving weather requests needs HTTPS egress to `api.open-meteo.com` and an installed IANA timezone database for Python's `zoneinfo`. Startup and readiness do not require provider access. Forecast coordinates are sent to Open-Meteo on cache misses. Keep raw coordinate query strings out of access logs. See [the forecast contract](API_CONTRACTS.md#weather-forecast) for cache and provider limits.
+Weather uses the keyless non-commercial Open-Meteo endpoints. A runtime serving forecasts and place search needs HTTPS egress to `api.open-meteo.com` and `geocoding-api.open-meteo.com`, and an IANA timezone database for Python's `zoneinfo`. Startup and readiness do not require provider access. Coordinates and search terms are sent to Open-Meteo on cache misses. Keep raw query strings out of access logs. Device location requires a browser secure context and permission. Search and manual coordinates remain available if device access fails. [Weather API contracts](API_CONTRACTS.md#weather-location-search) · [Browser geolocation requirements](https://developer.mozilla.org/en-US/docs/Web/API/Geolocation/getCurrentPosition)
 
 ## Frontend setting
 

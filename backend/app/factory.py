@@ -13,7 +13,7 @@ from .core.config import Settings, load_settings
 from .core.errors import REQUEST_ID_HEADER, ErrorResponse, handle_http_exception, handle_request_validation
 from .core.middleware import RequestIdMiddleware, UnexpectedErrorMiddleware
 from .modules.system.router import router as system_router
-from .modules.weather.service import ForecastService, create_weather_client
+from .modules.weather.service import WeatherService, create_weather_client
 
 
 @asynccontextmanager
@@ -28,7 +28,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.propagate = False
     try:
         async with create_weather_client() as weather_client:
-            weather = ForecastService(weather_client, app.state.settings.weather_cache_ttl_seconds)
+            weather = WeatherService(weather_client, app.state.settings.weather_cache_ttl_seconds)
             app.state.weather = weather
             try:
                 logger.info("FutureCrop API started.")

@@ -6,6 +6,7 @@ import { moduleNavigation } from './navigation/modules'
 import { DashboardPage } from './pages/DashboardPage'
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { WeatherPage } from './pages/weather/WeatherPage'
 
 const Showcase = __FUTURECROP_DEV_SERVER__
   ? lazy(() => import('./DesignSystemShowcase').then(({ DesignSystemShowcase }) => ({ default: DesignSystemShowcase })))
@@ -28,7 +29,8 @@ export default function App() {
         <Route element={<AppLayout />}>
           <Route index element={<DashboardPage />} />
           {moduleNavigation.map((module) => (
-            <Route key={module.id} path={module.path} element={<ModulePlaceholderPage module={module} />} />
+            <Route key={module.id} path={module.path}
+              element={module.id === 'weather' ? <WeatherPage module={module} /> : <ModulePlaceholderPage module={module} />} />
           ))}
           <Route path="*" element={<NotFoundPage />} />
         </Route>

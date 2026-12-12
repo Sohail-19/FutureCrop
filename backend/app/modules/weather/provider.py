@@ -161,10 +161,10 @@ def _normalize(payload: object, retrieved_at: datetime) -> ProviderForecast:
     )
 
     block, units = _block(payload, "daily")
-    days = _timeline(block["time"], DAILY_COUNT, DAILY_COUNT, 86400, daily_zone)
+    days = _timeline(block["time"], DAILY_COUNT, DAILY_COUNT + 1, 86400, daily_zone)
     if days[0].hour or days[0].minute or days[0].second:
         raise ValueError("Expected provider day boundaries at local midnight.")
-    columns = _series(block, units, _DAILY, DAILY_COUNT)
+    columns = _series(block, units, _DAILY, len(days))
     daily = []
     for i, day in enumerate(days):
         values = {key: items[i] for key, items in columns.items()}
@@ -195,37 +195,47 @@ def _retry_delay(value: str | None) -> int:
     return 60
 
 
+async def request_provider_json(
+    client: httpx.AsyncClient, url: str, params: dict[str, str | int | float],
+) -> object:
+    try:
+        async with asyncio.timeout(8):
+            async with client.stream("GET", url, params=params) as response:
+                if response.status_code == 429:
+                    delay = _retry_delay(response.headers.get("Retry-After"))
+                    raise HTTPException(429, headers={"Retry-After": str(delay)})
+                response.raise_for_status()
+                if response.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+                    raise ValueError("Unexpected provider media type.")
+                body = bytearray()
+                async for chunk in response.aiter_bytes():
+                    body.extend(chunk)
+                    if len(body) > MAX_RESPONSE_BYTES:
+                        raise ValueError("Provider response exceeds its size limit.")
+        return json.loads(body)
+    except (TimeoutError, httpx.TimeoutException):
+        raise HTTPException(504) from None
+    except (httpx.HTTPError, ValueError, RecursionError):
+        raise HTTPException(502) from None
+
+
 async def fetch_forecast(client: httpx.AsyncClient, coordinates: Coordinates) -> ProviderForecast:
-    params = {
+    payload = await request_provider_json(client, FORECAST_URL, {
         "latitude": coordinates.latitude,
         "longitude": coordinates.longitude,
         "current": ",".join(_CURRENT),
         "hourly": ",".join(_HOURLY),
         "daily": ",".join(_DAILY),
         "forecast_hours": HOURLY_COUNT + 1,
-        "forecast_days": DAILY_COUNT,
+        # Near midnight in fractional-offset zones, upstream can start its range on the previous day.
+        "forecast_days": DAILY_COUNT + 1,
         "timezone": "auto",
         "timeformat": "unixtime",
         "temperature_unit": "celsius",
         "wind_speed_unit": "kmh",
         "precipitation_unit": "mm",
-    }
+    })
     try:
-        async with asyncio.timeout(8):
-            async with client.stream("GET", FORECAST_URL, params=params) as response:
-                if response.status_code == 429:
-                    delay = _retry_delay(response.headers.get("Retry-After"))
-                    raise HTTPException(429, headers={"Retry-After": str(delay)})
-                response.raise_for_status()
-                if response.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
-                    raise ValueError("Unexpected forecast media type.")
-                body = bytearray()
-                async for chunk in response.aiter_bytes():
-                    body.extend(chunk)
-                    if len(body) > MAX_RESPONSE_BYTES:
-                        raise ValueError("Forecast response exceeds its size limit.")
-        return _normalize(json.loads(body), datetime.now(timezone.utc))
-    except (TimeoutError, httpx.TimeoutException):
-        raise HTTPException(504) from None
-    except (httpx.HTTPError, KeyError, TypeError, ValueError, OverflowError, OSError, RecursionError, ZoneInfoNotFoundError):
+        return _normalize(payload, datetime.now(timezone.utc))
+    except (KeyError, TypeError, ValueError, OverflowError, OSError, ZoneInfoNotFoundError):
         raise HTTPException(502) from None

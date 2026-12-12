@@ -1,18 +1,28 @@
 import asyncio
 from collections import OrderedDict
+from collections.abc import Awaitable, Callable, Hashable
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
 from math import ceil
 from time import monotonic
+from typing import TypeVar
 
 import httpx
 from fastapi import HTTPException
 
+from .geocoding import fetch_locations
 from .provider import DAILY_COUNT, HOURLY_COUNT, ProviderForecast, fetch_forecast
-from .schemas import CacheFreshness, Coordinates, ForecastSource, ForecastValidity, HourlyConditions, WeatherForecast
+from .schemas import (
+    CacheFreshness, Coordinates, DailyConditions, ForecastSource, ForecastValidity, HourlyConditions,
+    LocationSearch, WeatherForecast,
+)
 
 CACHE_CAPACITY = 128
 MAX_IN_FLIGHT = 12
+LOCATION_TTL_SECONDS = 600
+
+Key = TypeVar("Key", bound=Hashable)
+Value = TypeVar("Value")
 
 
 def create_weather_client() -> httpx.AsyncClient:
@@ -31,32 +41,51 @@ class _CacheEntry:
     expires_at: datetime
 
 
-def _select_hours(forecast: ProviderForecast, now: datetime) -> tuple[HourlyConditions, ...] | None:
+@dataclass(frozen=True)
+class _ForecastWindow:
+    hours: tuple[HourlyConditions, ...]
+    days: tuple[DailyConditions, ...]
+    daily_start: datetime
+
+
+def _select_window(forecast: ProviderForecast, now: datetime) -> _ForecastWindow | None:
     local_now = now.astimezone(forecast.zone)
-    if forecast.daily_start.date() != local_now.date():
+    day_offset = (local_now.date() - forecast.daily_start.date()).days
+    if not 0 <= day_offset <= 1:
+        return None
+    days = forecast.daily[day_offset:day_offset + DAILY_COUNT]
+    if len(days) != DAILY_COUNT:
         return None
     # Comparing instants preserves both occurrences of a repeated hour at a DST transition.
     boundary = local_now.replace(minute=0, second=0, microsecond=0).timestamp()
     hours = tuple(hour for hour in forecast.hourly if hour.time.timestamp() >= boundary)[:HOURLY_COUNT]
     if len(hours) != HOURLY_COUNT or hours[0].time.timestamp() >= boundary + 3600:
         return None
-    return hours
+    return _ForecastWindow(hours, days, forecast.daily_start + timedelta(days=day_offset))
 
 
-def _observe_completion(task: asyncio.Task[_CacheEntry]) -> None:
+def _observe_completion(task: asyncio.Task) -> None:
     # A shared fetch can outlive a disconnected request. Consume its error even if no caller is left.
     if not task.cancelled():
         task.exception()
 
 
-class ForecastService:
+def _remember(cache: OrderedDict[Key, Value], key: Key, value: Value) -> None:
+    cache[key] = value
+    if len(cache) > CACHE_CAPACITY:
+        cache.popitem(last=False)
+
+
+class WeatherService:
     """Deduplicate and bound work within a single application process."""
 
     def __init__(self, client: httpx.AsyncClient, ttl_seconds: int) -> None:
         self._client = client
         self._ttl = ttl_seconds
         self._cache: OrderedDict[Coordinates, _CacheEntry] = OrderedDict()
-        self._in_flight: dict[Coordinates, asyncio.Task[_CacheEntry]] = {}
+        self._forecast_requests: dict[Coordinates, asyncio.Task[_CacheEntry]] = {}
+        self._locations: OrderedDict[str, tuple[float, LocationSearch]] = OrderedDict()
+        self._location_requests: dict[str, asyncio.Task[LocationSearch]] = {}
         self._rate_limited_until = 0.0
 
     async def get_forecast(self, coordinates: Coordinates) -> WeatherForecast:
@@ -64,52 +93,77 @@ class ForecastService:
         entry = self._cache.get(coordinates)
         if entry is not None:
             if monotonic() - entry.cached_at < self._ttl and now < entry.expires_at:
-                hours = _select_hours(entry.forecast, now)
-                if hours is not None:
+                window = _select_window(entry.forecast, now)
+                if window is not None:
                     self._cache.move_to_end(coordinates)
-                    return self._response(coordinates, entry, hours, hit=True)
+                    return self._response(coordinates, entry, window, hit=True)
             del self._cache[coordinates]
 
-        task = self._in_flight.get(coordinates)
+        entry = await self._shared_request(coordinates, self._forecast_requests, lambda: self._load_forecast(coordinates))
+        window = _select_window(entry.forecast, datetime.now(timezone.utc))
+        if window is None:
+            raise HTTPException(502)
+        return self._response(coordinates, entry, window, hit=False)
+
+    async def search_locations(self, query: str) -> LocationSearch:
+        key = query.casefold()
+        entry = self._locations.get(key)
+        if entry is not None:
+            expires, result = entry
+            if monotonic() < expires:
+                self._locations.move_to_end(key)
+                return result
+            del self._locations[key]
+
+        async def load() -> LocationSearch:
+            result = await fetch_locations(self._client, query)
+            _remember(self._locations, key, (monotonic() + LOCATION_TTL_SECONDS, result))
+            return result
+
+        return await self._shared_request(key, self._location_requests, load)
+
+    async def _shared_request(
+        self, key: Key, requests: dict[Key, asyncio.Task[Value]], load: Callable[[], Awaitable[Value]],
+    ) -> Value:
+        task = requests.get(key)
         if task is None:
             remaining = ceil(self._rate_limited_until - monotonic())
             if remaining > 0:
                 raise HTTPException(429, headers={"Retry-After": str(remaining)})
-            if len(self._in_flight) >= MAX_IN_FLIGHT:
+            if len(self._forecast_requests) + len(self._location_requests) >= MAX_IN_FLIGHT:
                 raise HTTPException(503)
-            task = asyncio.create_task(self._load(coordinates))
-            self._in_flight[coordinates] = task
+            task = asyncio.create_task(self._run_request(key, requests, load))
+            requests[key] = task
             task.add_done_callback(_observe_completion)
+        return await asyncio.shield(task)
 
-        entry = await asyncio.shield(task)
-        hours = _select_hours(entry.forecast, datetime.now(timezone.utc))
-        if hours is None:
-            raise HTTPException(502)
-        return self._response(coordinates, entry, hours, hit=False)
-
-    async def _load(self, coordinates: Coordinates) -> _CacheEntry:
+    async def _run_request(
+        self, key: Key, requests: dict[Key, asyncio.Task[Value]], load: Callable[[], Awaitable[Value]],
+    ) -> Value:
         try:
-            forecast = await fetch_forecast(self._client, coordinates)
-            if _select_hours(forecast, forecast.retrieved_at) is None:
-                raise HTTPException(502)
-            next_date = forecast.daily_start.date() + timedelta(days=1)
-            next_midnight = datetime.combine(next_date, time.min, forecast.zone).astimezone(timezone.utc)
-            expires_at = min(forecast.retrieved_at + timedelta(seconds=self._ttl), next_midnight)
-            entry = _CacheEntry(forecast, monotonic(), expires_at)
-            self._cache[coordinates] = entry
-            if len(self._cache) > CACHE_CAPACITY:
-                self._cache.popitem(last=False)
-            return entry
+            return await load()
         except HTTPException as error:
             if error.status_code == 429:
                 delay = int((error.headers or {}).get("Retry-After", "60"))
                 self._rate_limited_until = max(self._rate_limited_until, monotonic() + delay)
             raise
         finally:
-            self._in_flight.pop(coordinates, None)
+            requests.pop(key, None)
+
+    async def _load_forecast(self, coordinates: Coordinates) -> _CacheEntry:
+        forecast = await fetch_forecast(self._client, coordinates)
+        window = _select_window(forecast, forecast.retrieved_at)
+        if window is None:
+            raise HTTPException(502)
+        next_date = window.daily_start.date() + timedelta(days=1)
+        next_midnight = datetime.combine(next_date, time.min, forecast.zone).astimezone(timezone.utc)
+        expires_at = min(forecast.retrieved_at + timedelta(seconds=self._ttl), next_midnight)
+        entry = _CacheEntry(forecast, monotonic(), expires_at)
+        _remember(self._cache, coordinates, entry)
+        return entry
 
     def _response(
-        self, coordinates: Coordinates, entry: _CacheEntry, hours: tuple[HourlyConditions, ...], *, hit: bool,
+        self, coordinates: Coordinates, entry: _CacheEntry, window: _ForecastWindow, *, hit: bool,
     ) -> WeatherForecast:
         forecast = entry.forecast
         return WeatherForecast(
@@ -121,10 +175,10 @@ class ForecastService:
             retrieved_at=forecast.retrieved_at,
             model_updated_at=None,
             validity=ForecastValidity(
-                hourly_start=hours[0].time,
-                hourly_end=hours[-1].time,
-                daily_start=forecast.daily_start,
-                daily_end=forecast.daily_start + timedelta(days=DAILY_COUNT),
+                hourly_start=window.hours[0].time,
+                hourly_end=window.hours[-1].time,
+                daily_start=window.daily_start,
+                daily_end=window.daily_start + timedelta(days=DAILY_COUNT),
             ),
             cache=CacheFreshness(
                 hit=hit,
@@ -133,12 +187,12 @@ class ForecastService:
                 expires_at=entry.expires_at,
             ),
             current=forecast.current,
-            hourly=hours,
-            daily=forecast.daily,
+            hourly=window.hours,
+            daily=window.days,
         )
 
     async def close(self) -> None:
-        tasks = tuple(self._in_flight.values())
+        tasks = (*self._forecast_requests.values(), *self._location_requests.values())
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)

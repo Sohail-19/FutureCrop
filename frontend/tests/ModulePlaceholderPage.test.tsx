@@ -9,7 +9,7 @@ import { ModulePlaceholderPage } from '../src/pages/ModulePlaceholderPage'
 import { deferred, errorEnvelope, jsonResponse, mockFetch, registryModules } from './fixtures/api'
 
 const crop = moduleNavigation.find(({ id }) => id === 'crop')!
-const weather = moduleNavigation.find(({ id }) => id === 'weather')!
+const market = moduleNavigation.find(({ id }) => id === 'market')!
 
 function moduleView(module: ModuleNavigationItem) {
   return <MemoryRouter initialEntries={[module.path]}><Routes>
@@ -18,7 +18,7 @@ function moduleView(module: ModuleNavigationItem) {
   </Routes></MemoryRouter>
 }
 
-test.each(registryModules)('$name renders its matching status and planned count', async (entry) => {
+test.each(registryModules.filter(({ id }) => id !== 'weather'))('$name renders its matching status and planned count', async (entry) => {
   const metadata = moduleNavigation.find((item) => item.id === entry.id)
   expect(metadata).toBeDefined()
   if (!metadata) throw new Error('Expected navigation metadata for the module.')
@@ -65,13 +65,13 @@ test('rapid switching aborts the old module without showing its late data or a c
   const { rerender } = render(moduleView(crop))
   await waitFor(() => expect(fetch).toHaveBeenCalledOnce())
   const signal = fetch.mock.calls[0][0].signal
-  rerender(moduleView(weather))
+  rerender(moduleView(market))
   expect(signal.aborted).toBe(true)
   expect(screen.getByRole('status')).toHaveTextContent('Loading module status…')
-  await act(async () => { next.resolve(jsonResponse(registryModules[1])) })
+  await act(async () => { next.resolve(jsonResponse(registryModules[2])) })
   await act(async () => { first.resolve(jsonResponse({ ...registryModules[0], planned_features: 987 })) })
-  expect(screen.getByRole('heading', { name: 'AgriWeather Intelligence' })).toBeInTheDocument()
-  expect(screen.getByRole('status')).toHaveTextContent('23 planned features')
+  expect(screen.getByRole('heading', { name: 'Market Intelligence' })).toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('8 planned features')
   expect(screen.queryByText('987 planned features')).not.toBeInTheDocument()
   expect(screen.queryByText('Module status unavailable')).not.toBeInTheDocument()
 })

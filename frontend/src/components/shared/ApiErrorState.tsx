@@ -10,8 +10,11 @@ function errorMessage(error: ApiError) {
     case 'INVALID_RESPONSE': return 'The backend returned an unexpected response. Try again.'
     case 'VALIDATION_ERROR': return 'The backend rejected this request. Try again or share the reference if the problem continues.'
     case 'NOT_FOUND': return 'The requested information could not be found on the backend.'
+    case 'RATE_LIMITED': return 'Too many requests. Try again later.'
     case 'INTERNAL_ERROR': return 'The backend could not load this information. Try again.'
+    case 'BAD_GATEWAY': return 'The data provider could not supply usable information. Try again shortly.'
     case 'SERVICE_UNAVAILABLE': return 'The backend is temporarily unavailable. Try again shortly.'
+    case 'GATEWAY_TIMEOUT': return 'The data provider took too long to respond. Try again.'
     default: return 'This information could not be loaded. Try again.'
   }
 }

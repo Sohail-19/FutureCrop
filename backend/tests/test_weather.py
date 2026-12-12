@@ -139,7 +139,7 @@ def test_consolidated_metric_forecast(weather_client, clock: WeatherClock):
     for block in ("current", "hourly", "daily"):
         assert sorted(parameters.pop(block).split(",")) == sorted(payload[block].keys() - {"time", "interval"})
     assert parameters == {
-        "latitude": "28.6139", "longitude": "77.209", "forecast_hours": "49", "forecast_days": "7",
+        "latitude": "28.6139", "longitude": "77.209", "forecast_hours": "49", "forecast_days": "8",
         "timezone": "auto", "timeformat": "unixtime", "temperature_unit": "celsius",
         "wind_speed_unit": "kmh", "precipitation_unit": "mm",
     }
@@ -280,6 +280,23 @@ def test_cache_rolls_over_at_local_midnight(weather_client, clock: WeatherClock)
     assert next_day["hourly"][0]["time"] == "2026-07-17T00:00:00+05:30"
 
 
+def test_provider_can_start_before_the_local_day_and_hour(weather_client, clock: WeatherClock):
+    clock.now = datetime(2026, 7, 16, 18, 37, tzinfo=timezone.utc)
+    payload = fixture_forecast(clock.now - timedelta(hours=1))
+    payload["current"]["time"] += 3600
+    # The eighth upstream day lets the endpoint discard yesterday and still return seven calendar days.
+    for name, column in payload["daily"].items():
+        column.append(column[-1] + 86400 if name in ("time", "sunrise", "sunset") else column[-1])
+    with weather_client(lambda _: httpx.Response(200, json=payload)) as client:
+        response = client.get(PATH, params=REQUEST)
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data["hourly"]) == 48
+    assert data["hourly"][0]["time"] == "2026-07-17T00:00:00+05:30"
+    assert [day["date"] for day in data["daily"]] == [f"2026-07-{day}" for day in range(17, 24)]
+    assert data["validity"]["daily_end"] == "2026-07-24T00:00:00+05:30"
+
+
 def test_cache_ttl_can_be_configured(weather_client, monkeypatch: pytest.MonkeyPatch, clock: WeatherClock):
     monkeypatch.setenv("FUTURECROP_WEATHER_CACHE_TTL_SECONDS", "30")
     app = create_app(load_settings(env_file=None))
@@ -416,7 +433,7 @@ def test_concurrent_requests_share_fetch_even_when_first_waiter_cancels(clock: W
             return httpx.Response(200, json=fixture_forecast(clock.now))
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
-            forecasts = service.ForecastService(client, 600)
+            forecasts = service.WeatherService(client, 600)
             coordinates = Coordinates(**REQUEST)
             first = asyncio.create_task(forecasts.get_forecast(coordinates))
             await starts.wait()
@@ -453,7 +470,7 @@ def test_in_flight_limit_and_shutdown_are_bounded(monkeypatch: pytest.MonkeyPatc
             pytest.fail("The waiting request should be cancelled by shutdown.")
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
-            forecasts = service.ForecastService(client, 600)
+            forecasts = service.WeatherService(client, 600)
             first = asyncio.create_task(forecasts.get_forecast(Coordinates(**REQUEST)))
             await starts.wait()
             with pytest.raises(HTTPException) as rejected:

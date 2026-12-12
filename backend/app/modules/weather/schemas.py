@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 
 Latitude = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False, strict=True)]
 Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False, strict=True)]
@@ -11,6 +11,7 @@ Percentage = Annotated[float, Field(ge=0, le=100, strict=True)]
 Direction = Annotated[float, Field(ge=0, le=360, strict=True)]
 SoilMoisture = Annotated[float, Field(ge=0, le=1, strict=True)]
 WeatherCode = Annotated[int, Field(ge=0, le=99, strict=True)]
+LocationText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160, strict=True)]
 
 
 class Coordinates(BaseModel, frozen=True):
@@ -63,6 +64,28 @@ class ForecastSource(BaseModel):
     license: Literal["CC BY 4.0"] = "CC BY 4.0"
     license_url: Literal["https://creativecommons.org/licenses/by/4.0/"] = "https://creativecommons.org/licenses/by/4.0/"
     changes: Literal["Selected and normalized by FutureCrop."] = "Selected and normalized by FutureCrop."
+
+
+class LocationSource(ForecastSource):
+    data_source: Literal["GeoNames"] = "GeoNames"
+    data_source_url: Literal["https://www.geonames.org/"] = "https://www.geonames.org/"
+
+
+class WeatherLocation(Coordinates):
+    id: Annotated[int, Field(gt=0, le=9_007_199_254_740_991, strict=True)]
+    name: LocationText
+    admin1: LocationText | None = None
+    admin2: LocationText | None = None
+    admin3: LocationText | None = None
+    admin4: LocationText | None = None
+    country: LocationText | None = None
+    country_code: Literal["IN"]
+    timezone: LocationText | None = None
+
+
+class LocationSearch(BaseModel):
+    results: Annotated[tuple[WeatherLocation, ...], Field(max_length=10)]
+    attribution: LocationSource = Field(default_factory=LocationSource)
 
 
 class ForecastValidity(BaseModel):

@@ -6,6 +6,7 @@ const report = production ? 'production' : 'development'
 const desktop = { width: 1440, height: 900 }
 const mobile = { width: 393, height: 852 }
 const mobileOnly = '**/mobile.spec.ts'
+const mobileCases = [mobileOnly, '**/weather.spec.ts']
 const productionOnly = '**/production.spec.ts'
 const chromiumOnly = ['**/api-contracts.spec.ts', '**/controlled.spec.ts', '**/recovery.spec.ts']
 const localServers = [backendServer(apiOrigin, devOrigin), frontendServer(devOrigin, apiOrigin)]
@@ -32,8 +33,8 @@ export default defineConfig({
     { name: 'chromium', testIgnore: [mobileOnly, productionOnly], use: { ...devices['Desktop Chrome'], viewport: desktop } },
     { name: 'firefox', testIgnore: [mobileOnly, productionOnly, ...chromiumOnly], use: { ...devices['Desktop Firefox'], viewport: desktop } },
     { name: 'webkit', testIgnore: [mobileOnly, productionOnly, ...chromiumOnly], use: { ...devices['Desktop Safari'], viewport: desktop } },
-    { name: 'mobile-chromium', testMatch: mobileOnly, use: { ...devices['Pixel 7'], viewport: mobile } },
-    { name: 'mobile-webkit', testMatch: mobileOnly, use: { ...devices['iPhone 15'], viewport: mobile } },
+    { name: 'mobile-chromium', testMatch: mobileCases, use: { ...devices['Pixel 7'], viewport: mobile } },
+    { name: 'mobile-webkit', testMatch: mobileCases, use: { ...devices['iPhone 15'], viewport: mobile } },
   ],
   webServer: production ? {
     command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 44173 --strictPort',

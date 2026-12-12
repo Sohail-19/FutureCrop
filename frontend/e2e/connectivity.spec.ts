@@ -43,8 +43,13 @@ for (const module of modules) {
     await page.goto(`/${module.id}`)
     const main = page.getByRole('main', { name: module.name })
     await expect(main.getByRole('heading', { level: 1 })).toHaveText(module.name)
-    await expect(main.getByRole('heading', { name: 'Planned capabilities' })).toBeVisible()
-    await expect(main.getByRole('listitem')).toHaveCount(3)
+    if (module.id === 'weather') {
+      await expect(main.getByRole('heading', { name: 'Choose a location' })).toBeVisible()
+      await expect(main.getByRole('heading', { name: 'Select a location to see the forecast' })).toBeVisible()
+    } else {
+      await expect(main.getByRole('heading', { name: 'Planned capabilities' })).toBeVisible()
+      await expect(main.getByRole('listitem')).toHaveCount(3)
+    }
     await expect(main.getByRole('status').getByText('planned', { exact: true })).toBeVisible()
     await expect(main.getByRole('status')).toContainText(`${module.planned_features} planned features`)
     const response = await statusResponse

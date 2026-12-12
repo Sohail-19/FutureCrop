@@ -1,6 +1,6 @@
 # FutureCrop API contracts
 
-The React application shell and placeholder pages use the modular FastAPI backend for readiness and module metadata. The development-only design-system showcase makes no API requests.
+The React application shell and module pages use the modular FastAPI backend for readiness and module metadata. The weather page also uses location search and forecasts. The development-only design-system showcase makes no API requests.
 
 ## Current routes
 
@@ -12,6 +12,7 @@ The React application shell and placeholder pages use the modular FastAPI backen
 | `GET /api/v1/modules` | `{"modules":[…],"total_planned_features":64}` with all five module entries and their combined feature count |
 | `GET /api/v1/crop/status` | Crop Intelligence module metadata |
 | `GET /api/v1/weather/status` | AgriWeather Intelligence module metadata |
+| `GET /api/v1/weather/locations` | Up to ten Indian place matches with attribution, or an empty results array |
 | `GET /api/v1/weather/forecast` | Current conditions, 48 hourly samples, and seven daily forecasts for the requested coordinates |
 | `GET /api/v1/market/status` | Market Intelligence module metadata |
 | `GET /api/v1/schemes/status` | Government Schemes Advisor module metadata |
@@ -19,11 +20,19 @@ The React application shell and placeholder pages use the modular FastAPI backen
 
 For example, AgriWeather Intelligence returns `{"id":"weather","name":"AgriWeather Intelligence","status":"planned","planned_features":23}`. Each module status agrees with discovery. The backend registry is authoritative for the planned feature counts. Readiness covers the local application and does not probe the forecast provider.
 
-Swagger UI is at `/docs`, ReDoc is at `/redoc`, and the OpenAPI schema is at `/openapi.json`. The operation schemas retain their existing success models and document the shared 500 error response. Unknown routes and unsupported methods have no matching OpenAPI operation. The weather forecast operation documents its query parameters and the shared 422, 429, 502, 503, and 504 error models. Operations without validated inputs omit 422.
+Swagger UI is at `/docs`, ReDoc is at `/redoc`, and the OpenAPI schema is at `/openapi.json`. Each weather operation with query parameters documents the shared 422, 429, 502, 503, and 504 error models. Unknown routes and unsupported methods have no matching OpenAPI operation. Operations without validated inputs omit 422.
+
+## Weather location search
+
+`GET /api/v1/weather/locations?q=Patna` accepts a place name or postal code of 2–100 characters. Searches are normalized for whitespace and Unicode composition. Open-Meteo receives `countryCode=IN` and requests at most ten results. Devanagari queries request Hindi names where available. Other queries use English, with provider fallbacks when a translation is unavailable. Cities, towns, villages, administrative areas, and postal codes are limited to the provider index. Search can include an exact first-level administrative qualifier such as `Kesaria, Bihar`. [Geocoding API and matching rules](https://open-meteo.com/en/docs/geocoding-api)
+
+The response includes `results` and `attribution`. Each result has a provider ID, `name`, `latitude`, `longitude`, `country_code`, and nullable `country`, `timezone`, and `admin1` through `admin4`. Administrative levels follow the provider hierarchy. Retain the supplied GeoNames and Open-Meteo data credits and license link when displaying results or a selected place. Valid queries with no matches return `200` and `results: []`. The operation uses the same safe provider error status codes as forecasts. [GeoNames data terms](https://www.geonames.org/export/)
+
+Location results, including empty results, are cached by normalized case-insensitive query for ten minutes, with up to 128 entries per worker. Each worker's location and forecast caches share the in-flight request cap and provider cooldown. Both weather endpoints return `Cache-Control: no-store` to clients, while bounded backend caches remain in memory.
 
 ## Weather forecast
 
-`GET /api/v1/weather/forecast?latitude=28.6139&longitude=77.209` requires finite decimal degrees. Latitude is in `[-90, 90]` and longitude in `[-180, 180]`. This public route sends those coordinates to the keyless Open-Meteo Forecast API. The frontend continues to use weather module status until its forecast integration lands.
+`GET /api/v1/weather/forecast?latitude=28.6139&longitude=77.209` requires finite decimal degrees. Latitude is in `[-90, 90]` and longitude in `[-180, 180]`. The weather page requests a forecast only after a selection. A user can select a search result, manually enter coordinates, or request device location with an explicit click. Device coordinates are rounded to four decimal places before sending and kept only in page state. Forecast requests go through the backend to the keyless Open-Meteo Forecast API. The separate module status continues to report the full AgriWeather scope as planned.
 
 | Field | Contents |
 |---|---|
@@ -41,7 +50,7 @@ Weather values use °C, km/h, mm, percentage points on a 0–100 scale, wind dir
 
 Missing observations and unavailable optional variables are `null`. A measured or forecast zero remains zero. Soil data are model grid estimates. ET₀ is reference evapotranspiration for the reported interval. Actual crop demand and irrigation decisions require additional inputs and separately reviewed advisory rules.
 
-Each cache miss makes one request for the current conditions, 49 upstream hours including a one-hour cache buffer, and seven days. Successful results are reused by exact numeric coordinate pair, with a default ten-minute TTL and early expiry at local midnight or when forecast coverage is insufficient. The cache holds up to 128 entries per worker, merges concurrent misses for the same coordinates, and permits up to 12 unique in-flight misses. Workers and replicas maintain separate caches and cooldowns, and a restart clears both. Responses use no persisted or stale fallback. See [backend configuration](CONFIGURATION.md).
+Each cache miss makes one request for current conditions, up to 49 upstream hours, and up to eight upstream days. The extra hour and day cover provider boundary offsets, including the previous-day start observed shortly after midnight in India. The public response still returns 48 hours and seven calendar days beginning today. Successful results are reused by exact numeric coordinate pair, with a default ten-minute TTL and early expiry at local midnight or when forecast coverage is insufficient. The forecast cache holds up to 128 entries per worker and merges concurrent misses for the same coordinates. The in-flight cap of 12 is shared with location search. Workers and replicas maintain separate caches and cooldowns, and a restart clears both. Responses use no persisted or stale fallback. See [backend configuration](CONFIGURATION.md).
 
 `422` covers invalid input, `429` covers provider quota and its per-worker cooldown with a normalized `Retry-After` in seconds, `502` covers unusable responses, upstream HTTP failures other than quota, or network failures, `503` covers local forecast request capacity, and `504` covers a provider timeout. The route uses the shared error envelope and request ID. Provider URLs, bodies, and raw exception details stay out of API errors.
 
@@ -132,11 +141,13 @@ const weatherRequest = getModuleStatus('weather', { signal: controller.signal, t
 |---|---|---|
 | Application header | `GET /health/ready` | Checking, foundation ready, backend not ready, or unable to connect |
 | Dashboard at `/` | `GET /api/v1/modules` | Registry module count, total planned features, and each module's registry status and count |
-| `/crop`, `/weather`, `/market`, `/schemes`, `/assistant` | `GET /api/v1/{module}/status` | The selected module's status and planned feature count |
+| `/crop`, `/weather`, `/market`, `/schemes`, `/assistant` | `GET /api/v1/{module}/status` | The selected module's registry status and planned feature count |
+| `/weather` location selector | `GET /api/v1/weather/locations` | Debounced place and postal-code matches, with administrative context and attribution |
+| `/weather` selected location | `GET /api/v1/weather/forecast` | Current conditions, 48-hour and seven-day forecasts, and source and freshness information |
 
 A valid `{"status":"ready"}` describes the foundation at the time of that check. The header uses **Backend not ready** for a 503 with a recognized API error envelope. The client verifies the code and request ID and checks that the ID agrees with the header when present. A generic 503 page, invalid success response, timeout, or failed connection leaves readiness unverified. The current backend checks only its own foundation. Its normal readiness response is HTTP 200. The frontend uses neither application info nor liveness for startup.
 
-Each surface has its own loading and failure state. On failure, the Dashboard retains module links from local navigation metadata, and module pages retain their planned-capability descriptions. Counts and backend status appear only after validation. Retry restarts only the failed request. The client aborts obsolete requests and silently discards cancellation. Safe support references come from the validated API error envelope or exposed response header. User-facing messages never display response bodies.
+Each surface has its own loading and failure state. The Dashboard retains its module links on failure. The weather page keeps location controls available if its forecast fails, and other module pages retain their planned-capability descriptions. Counts and backend status appear only after validation. Retry restarts only the failed request. The client aborts obsolete requests and silently discards cancellation. Safe support references come from the validated API error envelope or exposed response header. User-facing messages never display response bodies. Forecast labels follow the provider's published WMO code mapping, and timestamps use the forecast location's timezone. [Weather codes](https://open-meteo.com/en/docs#weather_variable_documentation)
 
 ## Reproduce the checks
 
