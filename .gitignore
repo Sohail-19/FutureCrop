@@ -89,6 +89,8 @@ Desktop.ini
 
 # Local crop benchmark inputs and prepared splits remain outside publication.
 /backend/offline/crop_data/
+# Local mandi acquisition bundles keep provider captures and derived data outside Git.
+/backend/offline/market_data_raw/
 
 # Legacy models and database held for artifact provenance and data review.
 /backendCrop/model.pkl

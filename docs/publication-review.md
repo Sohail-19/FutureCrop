@@ -23,6 +23,10 @@ This inventory covers the local legacy snapshot as reviewed on 8 December 2026. 
 | `backendCrop/requirements.txt`, `backendPrice/requirements.txt`, `backendWeather/requirements.txt` | Third-party Python dependencies | 0 B vendored | Requirement files declare packages. Dependency code and wheels are not bundled. | Resolved dependency licenses and notices unreviewed | Pending provenance verification | Resolve and inventory the exact environment in a later phase. |
 | `**/__pycache__/*.pyc` | Generated Python bytecode, 17 files at intake | 70,696 B removed | Interpreter caches under the three legacy services. | No separate release assessment needed for disposed files | Excluded generated artifact | Retain the bytecode and cache ignore rules. |
 
+## Market acquisition outputs
+
+Bundles under `backend/offline/market_data_raw/` remain Git-ignored. The daily OGD resource declares GODL–India and requires attribution. AGMARKNET permits accurate reproduction with source acknowledgment and requires permission for third-party material. Review the terms and provenance of each historical export before release. Data acquisition does not change the provenance or publication holds on the retained legacy CSV, database or models. [Market source terms and evidence](MARKET_DATA.md)
+
 ## Initial source boundary
 
 The root ignore rules preserve secret-file and generated-file protections. The dataset and catalog holds prevent distribution without documented source terms. Model and database holds cover artifact trust, data rights, and derived or synthetic content. Media, icon, and logo holds cover rights that the snapshot does not establish. Four exact source files are also held because they embed unresolved branding, testimonials, or performance claims. They stay available in the workspace as migration references. The remaining application source and documentation are includable.

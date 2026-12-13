@@ -127,6 +127,10 @@ Set the real public HTTPS API base URL in the frontend host's build environment.
 
 Terminate TLS at the hosting edge and restrict trusted proxy addresses in Uvicorn. The protected API requires the ASGI scheme to be HTTPS. When a proxy terminates TLS, configure trusted forwarded headers so Uvicorn can set that scheme. Use `--proxy-headers` and set `--forwarded-allow-ips` to the trusted proxy address or range. Keep direct backend ingress restricted. Add the four public Firebase values to the frontend build environment and supply private ADC only to the backend. [Uvicorn proxy settings](https://www.uvicorn.org/settings/#http)
 
+## Offline market acquisition
+
+Set the owner-controlled `FUTURECROP_OGD_API_KEY` in the local backend dotenv file or as an environment secret for the offline mandi acquisition command. Market acquisition uses separate settings and the key is optional for FastAPI startup. See [market acquisition and API setup](MARKET_DATA.md).
+
 ## CORS and credentials
 
 CORS uses the same configured origin allowlist throughout. The default policy permits GET, PUT and DELETE, with `Content-Type` and `Authorization` in addition to browser-safelisted headers. The exact crop paths `/api/v1/crop/suitability`, `/api/v1/crop/soil-health` and `/api/v1/crop/fertilizer-advice` permit POST with `Content-Type` and browser-safelisted headers. These assessments are read-only with respect to stored application data. A disallowed origin receives no origin permission on a normal request. Preflights with an unapproved origin, method or header return HTTP 400. Credentialed and cookie-based CORS are disabled.
