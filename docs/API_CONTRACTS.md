@@ -11,6 +11,10 @@ The React application shell and module pages use the modular FastAPI backend for
 | `GET /health/ready` | `{"status":"ready"}` |
 | `GET /api/v1/modules` | `{"modules":[…],"total_planned_features":64}` with all five module entries and their combined feature count |
 | `GET /api/v1/crop/status` | Crop Intelligence module metadata |
+| `GET /api/v1/crop/catalog` | Versioned agronomic references for seven crops with local scope and source links |
+| `POST /api/v1/crop/suitability` | Source-labeled factor assessments, evidence coverage, available scores and comparable ranked matches |
+| `GET /api/v1/crop/model/status` | Production eligibility, availability and unresolved blockers |
+| `POST /api/v1/crop/predict` | Reserved production boundary. Valid requests return HTTP 503. |
 | `GET /api/v1/weather/status` | AgriWeather Intelligence module metadata |
 | `GET /api/v1/weather/locations` | Up to ten Indian place matches with attribution, or an empty results array |
 | `GET /api/v1/weather/forecast` | Current conditions, 48 hourly samples, and seven daily forecasts for the requested coordinates |
@@ -26,6 +30,37 @@ The React application shell and module pages use the modular FastAPI backend for
 For example, AgriWeather Intelligence returns `{"id":"weather","name":"AgriWeather Intelligence","status":"available","planned_features":23}`. The other four modules report `planned`. Each module status agrees with discovery. The backend registry is authoritative for the approved feature counts exposed under the existing `planned_features` field. Readiness covers the local application and does not probe the forecast provider.
 
 Swagger UI is at `/docs`, ReDoc is at `/redoc`, and the OpenAPI schema is at `/openapi.json`. Each weather operation with query parameters documents the shared 422, 429, 502, 503, and 504 error models. Unknown routes and unsupported methods have no matching OpenAPI operation. Operations without validated inputs omit 422.
+
+## Crop suitability and model eligibility
+
+The catalog covers rice, wheat, maize, mustard, potato, cotton and sugarcane. References are scoped to Punjab for wheat, Haryana for mustard, Tamil Nadu plains for potato, and Tamil Nadu for the other four crops. Rice has contextual guidance until the production system is known. Passing a regional check establishes the intended reference scope. It does not establish field suitability. The five-module registry and feature counts retain their established values.
+
+`POST /api/v1/crop/suitability` accepts `site` and an optional list of one to seven unique `crops`. Omitting `crops` evaluates the catalog. Use `{"value": …, "source": …}` readings and a `location` with `state`, optional `zone` and `source`. A caller can explicitly pass location, soil type, and season from a signed-in user's previously fetched profile. The assessment itself reads no account or farm records, persists no payload, and returns `Cache-Control: no-store`.
+
+```json
+{
+  "crops": ["wheat"],
+  "site": {
+    "location": {"state": "Punjab", "source": "farm_profile"},
+    "season": {"value": "rabi", "source": "farm_profile"},
+    "soil_ph": {"value": 7.2, "source": "laboratory_test"},
+    "soil_type": {"value": "loamy", "source": "farm_profile"},
+    "well_drained": {"value": false, "source": "field_observation"}
+  }
+}
+```
+
+The example returns **80.0** because drainage falls outside the reference and the other three scored factors match. The API reports each factor's status, reason, supplied value and source, plus matched and unmatched factors, missing inputs, evidence weights, crop references and limitations. State and optional plains/hills context are assessed before any scoring. Out-of-scope sites report `outside_reference_scope`. Missing or incompatible evidence leaves `score: null` and `status: "insufficient_information"` where evidence is required.
+
+For a crop with at least two locally applicable weighted factors, evaluate every such factor before calculating `100 × matched weight / applicable weight`, rounded to one decimal. Weights are 2 for laboratory pH and 1 each for season, planting month, soil type and observed drainage. Unreviewed rules and non-scoring context carry zero weight. Regional scope is a prerequisite. A score measures agreement with the listed reference factors. It cannot establish crop performance or agricultural success.
+
+`ranked_matches` contains up to three positive scores only when the scored candidates have identical evaluated factor lists under this rule version. Ties are ordered by crop ID. If scored candidates use different factors, `ranking_status` is `different_evidence_coverage` and the API returns individual assessments with an empty ranking. Weak or inapplicable evidence may produce no ranking.
+
+For pH use `laboratory_test`, or explicitly confirm a manual/profile value with `laboratory_confirmed: true`. Weather-grid and unconfirmed profile pH are incompatible with laboratory rules. Temperature uses °C. Only the source-backed cotton vegetative-stage daily mean band is compared here, as a contextual check. A single instantaneous reading, a daily minimum/maximum, or a forecast does not supply that comparison. Rainfall is in mm with an explicit period. Seasonal or annual context may be described, and a short-range forecast cannot establish field water supply. The site contract takes no N/P/K readings or benchmark feature substitutions. A future approved model must define its independently reviewed measurement contract.
+
+`GET /api/v1/crop/model/status` reports `prediction_available: false`, `production_eligible: false`, and `educational_benchmark: "offline_only"`. The reserved prediction POST accepts the shared `{"site": …}` envelope and returns the standard `503 SERVICE_UNAVAILABLE` error for valid requests. Invalid request bodies return the normal sanitized 422. There is no eligibility override or model-loading path. Offline SHAP and classifier results stay outside these routes. [Model evaluation](CROP_MODEL_EVALUATION.md)
+
+The two crop POST routes can be exercised with an in-process client, same-origin setup or command-line HTTP client. Existing cross-origin browser preflight policy still permits GET, PUT and DELETE. The Phase 7 frontend integration must explicitly authorize its POST origin/method policy.
 
 ## Weather location search
 

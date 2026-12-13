@@ -92,9 +92,38 @@ Actual covered validation examples follow. Probabilities express benchmark label
 | Maize | maize 0.99995721, cotton 0.00003563, jute 0.00000649 |
 | Apple | apple 0.99990297, grapes 0.00009688, papaya 0.00000015 |
 
+## Offline SHAP explanations
+
+Use the separate `crop-explain` group from `backend/`. This adds SHAP and its four required packages to local explanation runs only. The script checks the Phase 6.2 digest before deserializing its own byte-matched benchmark artifact. It loads no legacy artifacts. Recreate a missing artifact with the locked training command above on the verified platform. The explainer refuses a different digest. SHAP 0.51.0 was verified on Python 3.11.17, macOS arm64. The lock has a separate SHAP selection for Python 3.12 and later. The SHAP group omits Intel macOS on Python 3.11 because the upstream LLVM/NumPy wheel constraints did not resolve to a compatible setup there.
+
+```sh
+uv sync --locked --group crop-explain
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+  uv run --locked --group crop-explain python -m offline.crop_shap ../backendCrop/Crop_recommendation.csv
+uv run --locked --group crop-explain pytest -q tests offline/tests offline/shap_tests
+```
+
+TreeExplainer uses `tree_path_dependent` and `model_output="raw"` against the Random Forest. In this classifier that output is the **uncalibrated class probability**. The report shows signed contributions, input values, and the per-class baseline for all three displayed ranks alongside the separate calibrated benchmark probabilities. Baseline plus all seven terms must reconstruct each forest probability within **1e-6 absolute error**. Explanations are withheld for rows that fail the prediction coverage check. SHAP describes the model's learned associations. The terms provide no evidence of agricultural causation or field suitability. [Official TreeExplainer contract](https://shap.readthedocs.io/en/stable/generated/shap.TreeExplainer.html)
+
+On 330 validation rows, contribution shape was **330 × 7 × 22** and maximum reconstruction error was **8.88e-16**. Global mean absolute SHAP values average across all those rows and all model classes, in probability units.
+
+| Feature | Mean absolute contribution |
+| --- | ---: |
+| humidity | 0.03231 |
+| K | 0.02679 |
+| rainfall | 0.02654 |
+| N | 0.02571 |
+| P | 0.02479 |
+| temperature | 0.00952 |
+| ph | 0.00501 |
+
+For validation group 1386, the rice forest probability was **0.925**, reconstructed from a **0.04523** baseline and seven signed terms. Rainfall input **287.57669 mm (unknown period)** contributed **+0.24554** to rice and **−0.04823** to the jute alternative. The separately scaled benchmark probabilities were **0.99993983** for rice and **0.00005971** for jute. This observation illustrates class-conditional attribution and cannot set a rainfall requirement.
+
+The measured local run took **16.8 ms** to load the digest-verified artifact and initialize the explainer after imports, **248.6 ms** for the validation batch, and **6.3–8.6 ms** per shown example including coverage and ranking. Five additional packages totaled **138.5 MiB** of installed files excluding bytecode on this arm64 environment, mainly llvmlite. The default FastAPI dependency export excludes SHAP and the offline ML stack. The detailed SHAP output stays in the ignored `backend/offline/crop_data/crop-benchmark-v1-shap.json`.
+
 ## Agronomic reference screen
 
-The offline catalog stores separately sourced season, temperature, soil type, pH where comparable, water, field limitations and local scope. It assesses region and available source-defined planting month, pH band and observed drainage. A missing input or unmatched region withholds the affected assessment. A result outside a reference band calls for local review. Temperature and water remain qualitative where stage, aggregation or production system prevent a defensible numerical comparison. There is no combined numerical score, probability or dosage advice.
+The catalog now runs in the lightweight Crop Intelligence module and remains independent of the offline classifier. It scores source-backed season, planting window, pH, soil type and drainage only when all applicable weighted factors have evidence within the reviewed region. Temperature and water guidance are separate contextual checks. Suitability and classification each retain their own scale. [Scoring rules and API contract](API_CONTRACTS.md#crop-suitability-and-model-eligibility)
 
 | Crop | Reviewed regional scope | Example screening boundary |
 | --- | --- | --- |
@@ -106,6 +135,6 @@ The offline catalog stores separately sourced season, temperature, soil type, pH
 | Cotton | Tamil Nadu | District and production-system calendars. Soil and water guidance remain qualitative. |
 | Sugarcane | Tamil Nadu | Main December–May window, pH 6.5–7.5 and drainage check. |
 
-For example, a Punjab wheat record with measured pH 7.2 and poor drainage matches the pH band and flags drainage. A Haryana mustard or Tamil Nadu plains potato assessment uses the local reference scope. Regional GAEZ ratings and climatic context remain distinct from measured farm inputs. [Catalog, per-crop sources and rules](../backend/offline/crop_suitability.py)
+For example, a Punjab wheat record with measured pH 7.2 and poor drainage matches the pH band and flags drainage. A Haryana mustard or Tamil Nadu plains potato assessment uses the local reference scope. Regional GAEZ ratings and climatic context remain distinct from measured farm inputs. [Catalog and per-crop sources](../backend/app/modules/crop/references.py)
 
 Keep the trained classifier offline. A future release requires traceable and redistributable inputs, compatible measurement units and aggregation periods, a representative wheat and rice label set, and independent farm or region/season holdouts. Only a reviewed artifact should later enter an allowlisted release process. Source-backed agronomic rules can be evaluated separately.

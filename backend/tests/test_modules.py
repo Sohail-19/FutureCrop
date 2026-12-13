@@ -84,7 +84,7 @@ def test_versioned_routes_and_models_in_openapi(client: TestClient) -> None:
     assert item["$ref"] == "#/components/schemas/ModuleMetadata"
 
 
-@pytest.mark.parametrize("path", ["/api/v1/unknown/status", "/api/v1/crop/predict"])
+@pytest.mark.parametrize("path", ["/api/v1/unknown/status", "/api/v1/crop/unknown"])
 def test_unknown_module_route(client: TestClient, path: str) -> None:
     response = client.get(path)
     assert response.status_code == 404
@@ -112,7 +112,7 @@ with TestClient(app) as client:
     assert client.get("/health/ready").json() == {"status": "ready"}
     assert client.get("/api/v1/modules").status_code == 200
 
-    isolated = {"backendCrop", "backendWeather", "backendPrice", "offline", "sklearn", "joblib"}
+    isolated = {"backendCrop", "backendWeather", "backendPrice", "offline", "sklearn", "joblib", "shap", "numba"}
     assert not isolated.intersection(name.split(".")[0] for name in sys.modules)
 """
     process = subprocess.run(

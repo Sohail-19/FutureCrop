@@ -19,6 +19,11 @@ crop-data = [
     "pandas>=2.3,<3",
     "scikit-learn==1.9.1",
 ]
+crop-explain = [
+    { include-group = "crop-data" },
+    'shap==0.51.0; python_version < "3.12" and (sys_platform != "darwin" or platform_machine != "x86_64")',
+    'shap==0.54.1; python_version >= "3.12"',
+]
 dev = [
     "httpx2==2.18.1",
     "pytest==9.2.0",
