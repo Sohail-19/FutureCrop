@@ -3,10 +3,10 @@ import { useLocale } from '../i18n/useLocale'
 import { Link } from 'react-router'
 import type { ModuleMetadata } from '../api/types'
 import { Icon } from '../components/Icon'
-import { Badge } from '../components/ui/Badge'
 import { Card } from '../components/ui/Card'
 import { Skeleton } from '../components/ui/Skeleton'
 import type { ModuleNavigationItem } from '../navigation/modules'
+import { ModuleStatusBadge } from './ModuleStatusBadge'
 
 export function DashboardModuleCard({ module, metadata, loading }: {
   module: ModuleNavigationItem
@@ -27,7 +27,7 @@ export function DashboardModuleCard({ module, metadata, loading }: {
           <div className={`module-card-content relative grid h-full min-w-0 content-start gap-3 ${featured ? 'md:max-w-[68%]' : ''}`}>
             <div className="flex items-start justify-between gap-3">
               <span className="module-mark domain-mark grid size-11 shrink-0 place-items-center rounded-control"><Icon name={icon} className="size-6" /></span>
-              {metadata && <Badge id={`${id}-status`} variant={metadata.status === 'available' ? 'success' : 'neutral'}>{t('module_status_' + metadata.status)}</Badge>}
+              {metadata && <ModuleStatusBadge id={`${id}-status`} status={metadata.status} />}
               {loading && <Skeleton className="h-6 w-14 rounded-full" />}
             </div>
             <div>

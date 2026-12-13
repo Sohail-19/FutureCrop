@@ -7,11 +7,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 EXPECTED_MODULES = {
-    "crop": ("Crop Intelligence", 10),
-    "weather": ("AgriWeather Intelligence", 23),
-    "market": ("Market Intelligence", 8),
-    "schemes": ("Government Schemes Advisor", 12),
-    "assistant": ("AI Farming Assistant", 11),
+    "crop": ("Crop Intelligence", 10, "partial"),
+    "weather": ("AgriWeather Intelligence", 23, "available"),
+    "market": ("Market Intelligence", 8, "planned"),
+    "schemes": ("Government Schemes Advisor", 12, "planned"),
+    "assistant": ("AI Farming Assistant", 11, "planned"),
 }
 
 
@@ -25,11 +25,11 @@ def test_module_discovery(client: TestClient) -> None:
     assert {module["id"] for module in modules} == EXPECTED_MODULES.keys()
 
     for module in modules:
-        name, count = EXPECTED_MODULES[module["id"]]
+        name, count, status = EXPECTED_MODULES[module["id"]]
         assert module == {
             "id": module["id"],
             "name": name,
-            "status": "available" if module["id"] == "weather" else "planned",
+            "status": status,
             "planned_features": count,
         }
 
@@ -59,7 +59,7 @@ def test_versioned_routes_and_models_in_openapi(client: TestClient) -> None:
         "/api/v1/modules": ("Modules", "ModuleDiscoveryResponse"),
         **{
             f"/api/v1/{module_id}/status": (name, "ModuleMetadata")
-            for module_id, (name, _) in EXPECTED_MODULES.items()
+            for module_id, (name, _, _) in EXPECTED_MODULES.items()
         },
     }
 
@@ -78,7 +78,7 @@ def test_versioned_routes_and_models_in_openapi(client: TestClient) -> None:
 
     metadata = schemas["ModuleMetadata"]["properties"]
     assert set(schemas["ModuleId"]["enum"]) == EXPECTED_MODULES.keys()
-    assert set(metadata["status"]["enum"]) == {"planned", "available"}
+    assert set(metadata["status"]["enum"]) == {"planned", "partial", "available"}
     assert metadata["planned_features"]["exclusiveMinimum"] == 0
     item = schemas["ModuleDiscoveryResponse"]["properties"]["modules"]["items"]
     assert item["$ref"] == "#/components/schemas/ModuleMetadata"

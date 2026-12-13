@@ -5,12 +5,12 @@ import type { ReadOptions } from '../api/client'
 import { getModuleStatus } from '../api/modules'
 import { Icon } from '../components/Icon'
 import { ApiErrorState } from '../components/shared/ApiErrorState'
-import { Badge } from '../components/ui/Badge'
 import { Card } from '../components/ui/Card'
 import { PageHeader } from '../components/ui/PageHeader'
 import { Spinner } from '../components/ui/Spinner'
 import { useApiRequest } from '../hooks/useApiRequest'
 import type { ModuleNavigationItem } from '../navigation/modules'
+import { ModuleStatusBadge } from './ModuleStatusBadge'
 
 export function ModulePageIntro({ module, description, summary }: {
   module: ModuleNavigationItem
@@ -33,7 +33,7 @@ export function ModulePageIntro({ module, description, summary }: {
             {state.status === 'loading' && <span className="flex items-center gap-2 text-sm"><Spinner decorative /> {t('loading_module_status')}</span>}
             {state.status === 'success' && (
               <>
-                <Badge variant={state.data.status === 'available' ? 'success' : 'warning'}>{t('module_status_' + state.data.status)}</Badge>
+                <ModuleStatusBadge status={state.data.status} />
                 <p className="text-xs font-semibold">{t('approved_feature_count', { count: state.data.planned_features })}</p>
               </>
             )}

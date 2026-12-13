@@ -1,6 +1,8 @@
 import { dashboard, expect, expectRegistry, modulePath, modules, readiness, readinessPath, registryPath, test } from './fixtures'
 import { apiOrigin, devOrigin } from './servers'
 
+const statusLabels = { available: 'Available', partial: 'Partially available', planned: 'Planned' } as const
+
 test('Dashboard reads the real registry and readiness without polling', async ({ page }) => {
   await page.clock.install()
   const requests: string[] = []
@@ -24,7 +26,7 @@ test('Dashboard reads the real registry and readiness without polling', async ({
   for (const module of modules) {
     const card = dashboard(page).getByRole('link', { name: module.name })
     await expect(card).toHaveAttribute('href', `/${module.id}`)
-    await expect(card.getByText(module.status === 'available' ? 'Available' : 'Planned', { exact: true })).toBeVisible()
+    await expect(card.getByText(statusLabels[module.status], { exact: true })).toBeVisible()
     await expect(card).toContainText(`${module.planned_features} planned features`)
   }
 
@@ -53,7 +55,7 @@ for (const module of modules) {
       await expect(main.getByRole('listitem')).toHaveCount(3)
     }
     const status = main.locator('.module-intro').getByRole('status')
-    await expect(status.getByText(module.status === 'available' ? 'Available' : 'Planned', { exact: true })).toBeVisible()
+    await expect(status.getByText(statusLabels[module.status], { exact: true })).toBeVisible()
     await expect(status).toContainText(`${module.planned_features} planned features`)
     const response = await statusResponse
     expect(response.status()).toBe(200)

@@ -19,7 +19,7 @@ function expectRegistry(total: number, modules = registryModules) {
   for (const module of modules) {
     const card = screen.getByRole('link', { name: module.name })
     expect(card).toHaveAttribute('href', `/${module.id}`)
-    expect(within(card).getByText(module.id === 'weather' ? 'Available' : 'Planned')).toBeInTheDocument()
+    expect(within(card).getByText(({ available: 'Available', partial: 'Partially available', planned: 'Planned' } as const)[module.status])).toBeInTheDocument()
     expect(card).toHaveTextContent(`${module.planned_features} planned features`)
   }
 }

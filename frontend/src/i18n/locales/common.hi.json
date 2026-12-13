@@ -134,6 +134,7 @@
   "route_farm_profile": "खेत प्रोफ़ाइल",
   "page_not_found": "पेज नहीं मिला",
   "module_status_planned": "योजना में",
+  "module_status_partial": "कुछ सुविधाएँ उपलब्ध",
   "module_status_available": "उपलब्ध",
   "approved_feature_count": "{{count, number}} स्वीकृत सुविधाएँ",
   "module_details_unavailable": "मॉड्यूल की जानकारी उपलब्ध नहीं है",

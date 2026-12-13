@@ -28,3 +28,7 @@
 .crop-rank-card {
   border-inline-start: 3px solid var(--color-primary);
 }
+
+[data-domain="crop"] :is(h2, h3)[id] {
+  scroll-margin-block-start: 6.5rem;
+}

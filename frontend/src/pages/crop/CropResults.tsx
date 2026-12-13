@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import type { ReactNode } from 'react'
 import type { CropAssessment, CropCatalog, CropFactor, CropFactorName, CropId, SuitabilityResponse } from '../../api/crop'
 import { seasons, soilTypes } from '../../api/profiles'
 import { Icon } from '../../components/Icon'
@@ -11,7 +10,7 @@ import { EmptyState } from '../../components/ui/EmptyState'
 import { Spinner } from '../../components/ui/Spinner'
 import type { useApiRequest } from '../../hooks/useApiRequest'
 import { useLocale } from '../../i18n/useLocale'
-import { cropText } from './cropCopy'
+import { cropPlace, cropText } from './cropCopy'
 
 const factorVariants = {
   within_reference: 'success', outside_reference: 'warning', missing_input: 'neutral',
@@ -47,7 +46,7 @@ function FactorDetail({ factor, assessment }: { factor: CropFactor; assessment: 
   } else if (typeof value === 'string') {
     if (factor.name === 'soil_type') display = Object.hasOwn(soilTypes, value) ? common('profile_value_' + value) : t('texture_' + value, { defaultValue: value })
     else if (factor.name === 'season' && Object.hasOwn(seasons, value)) display = common('profile_value_' + value)
-    else display = value
+    else display = factor.name === 'location' ? cropPlace(value) : value
   }
 
   const contributes = assessment.score !== null && assessment.coverage.evaluated_factors.includes(factor.name)
@@ -72,7 +71,7 @@ function FactorDetail({ factor, assessment }: { factor: CropFactor; assessment: 
 export function SourceLinks({ sources }: { sources: { title: string; url: string }[] }) {
   return <ul className="grid gap-2 text-sm">
     {sources.map((source) => <li key={source.url}><a href={source.url} lang="en"
-      className="break-words font-semibold text-action-ink underline underline-offset-3">{source.title}</a></li>)}
+      className="inline-block min-h-11 content-center wrap-anywhere font-semibold text-action-ink underline underline-offset-3">{source.title}</a></li>)}
   </ul>
 }
 
@@ -108,17 +107,17 @@ function AssessmentCard({ item }: { item: CropAssessment }) {
           <Score score={item.score} crop={name} />}
         {location && <p className="text-sm text-muted">{cropText(location, 'reason', location.reason)}</p>}
         <EvidenceCount item={item} />
-        <div className="grid gap-2 sm:grid-cols-3">
-          {groups.map(({ label, items }) => items.length > 0 && <div key={label} className="text-sm">
-            <p className="font-bold">{t(label)}</p>
-            <p className="mt-0.5 text-muted">{new Intl.ListFormat(locale).format(items.map((name) => t('factor_' + name)))}</p>
-          </div>)}
-        </div>
         <details className="rounded-control border-t border-line pt-1">
           <summary className="min-h-11 cursor-pointer rounded-control py-3 text-sm font-bold text-action-ink">
             {t('explain_crop', { crop: name })}
           </summary>
           <div className="grid gap-4 pt-2">
+        <div className="grid gap-2 lg:grid-cols-3">
+          {groups.map(({ label, items }) => items.length > 0 && <div key={label} className="text-sm">
+            <p className="font-bold">{t(label)}</p>
+            <p className="mt-0.5 text-muted">{new Intl.ListFormat(locale).format(items.map((name) => t('factor_' + name)))}</p>
+          </div>)}
+        </div>
             <ul className="grid gap-2 lg:grid-cols-2">{item.factors.map((factor) => <FactorDetail key={factor.name} assessment={item} factor={factor} />)}</ul>
             <div className="text-sm">
               <h4 className="mb-1.5 font-bold">{t('sources')}</h4><SourceLinks sources={item.sources} />
@@ -136,8 +135,9 @@ function AssessmentCard({ item }: { item: CropAssessment }) {
 function Results({ data }: { data: SuitabilityResponse }) {
   const { t, locale } = useLocale('crop')
   const number = new Intl.NumberFormat(locale)
-  const assessments = [...data.assessments].sort((a, b) =>
-    Number(a.status === 'outside_reference_scope') - Number(b.status === 'outside_reference_scope'))
+  const [showIndividual, setShowIndividual] = useState(data.ranked_matches.length === 0)
+  const relevant = data.assessments.filter((item) => item.status !== 'outside_reference_scope')
+  const outside = data.assessments.filter((item) => item.status === 'outside_reference_scope')
   return <div className="grid gap-5">
     <p role="status" className="sr-only">{t('assessment_ready', { count: data.assessments.length })}</p>
     {data.ranked_matches.length ? <section aria-labelledby="crop-matches" className="grid gap-3">
@@ -168,8 +168,21 @@ function Results({ data }: { data: SuitabilityResponse }) {
         <p>{t('scoring_limitations')}</p><p>{t('rule_version', { version: data.reference_version })}</p></div>
     </details>
     <section aria-labelledby="crop-detail-heading" className="grid gap-3">
-      <h3 id="crop-detail-heading" className="text-lg font-bold">{t('individual_assessments')}</h3>
-      <ul className="grid gap-3">{assessments.map((item) => <AssessmentCard key={item.crop} item={item} />)}</ul>
+      <details open={showIndividual} onToggle={(event) => setShowIndividual(event.currentTarget.open)} className="rounded-control border border-line bg-surface px-3">
+        <summary className="min-h-11 cursor-pointer rounded-control py-3 font-semibold text-action-ink">
+          <h3 id="crop-detail-heading" className="inline">{t('individual_assessments')}</h3>
+        </summary>
+        <div className="grid gap-2 pb-3">
+          {relevant.length > 0 && <ul className="grid gap-3">{relevant.map((item) => <AssessmentCard key={item.crop} item={item} />)}</ul>}
+          {outside.length > 0 && <details className="rounded-control border border-line px-3">
+            <summary className="min-h-11 cursor-pointer rounded-control py-3 font-semibold text-action-ink">
+              {t('outside_group', { count: outside.length })}
+            </summary>
+            <p className="mb-3 text-sm text-muted">{t('comparison_scope_note')}</p>
+            <ul className="grid gap-2 pb-3">{outside.map((item) => <AssessmentCard key={item.crop} item={item} />)}</ul>
+          </details>}
+        </div>
+      </details>
     </section>
   </div>
 }
@@ -204,31 +217,39 @@ function Comparison({ data, catalog }: { data: SuitabilityResponse; catalog?: Cr
     </fieldset>
     {selection.length >= 2 && <>
       <p role="status" className="mt-3 text-sm font-semibold">{t('compare_' + comparisonStatus(selection))}</p>
-      <ul className={`mt-3 grid gap-3 ${selection.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-2 xl:grid-cols-3'}`}>
+      <ul className={`mt-3 grid gap-3 ${selection.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-2 lg:grid-cols-3'}`}>
         {selection.map((item) => {
           const entry = catalog?.crops.find(({ crop }) => crop === item.crop)
           const location = item.factors.find(({ name }) => name === 'location')
           const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
           return <li key={item.crop} className="grid min-w-0 content-start gap-2 rounded-control border border-line p-3 text-sm">
-            <h3 className="text-base font-bold">{t('crop_' + item.crop)}</h3>
-            <Badge variant={item.score === null ? 'neutral' : 'info'}>{t('assessment_' + item.status)}</Badge>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <h3 className="text-base font-bold">{t('crop_' + item.crop)}</h3>
+              <Badge variant={item.score === null ? 'neutral' : 'info'}>{t('assessment_' + item.status)}</Badge>
+            </div>
             {item.score !== null && <p>{t('suitability_score')} · {t('score_out_of_100', { score: number.format(item.score) })}</p>}
             <EvidenceCount item={item} />
             {location && <p className="text-muted">{cropText(location, 'reason', location.reason)}</p>}
-            <dl className="grid gap-2">
-              {entry && (['season', 'soils', 'temperature', 'water'] as const).map((field) =>
-                <div key={field}><dt className="font-bold">{t('reference_label_' + field)}</dt>
-                  <dd>{cropText(entry, field, entry[field])}</dd></div>)}
-              {entry?.drainage === true && <div><dt className="font-bold">{t('factor_well_drained')}</dt>
-                <dd>{t('well_drained')}</dd></div>}
-              {item.factors.filter(({ name, status }) => name !== 'location' && status !== 'reference_only' &&
-                status !== 'not_assessed').map((factor) => <div key={factor.name}>
-                  <dt className="font-bold">{t('factor_' + factor.name)}</dt>
-                  <dd>{t('factor_status_' + factor.status)} · {cropText(factor, 'reason', factor.reason)}</dd>
-                </div>)}
-            </dl>
+            {entry && <dl className="grid gap-2">
+              {(['season', 'soils'] as const).map((field) => <div key={field}>
+                <dt className="font-bold">{t('reference_label_' + field)}</dt>
+                <dd>{cropText(entry, field, entry[field])}</dd>
+              </div>)}
+            </dl>}
             <details className="border-t border-line">
               <summary className="min-h-11 cursor-pointer py-3 font-semibold text-action-ink">{t('compare_references')}</summary>
+              <dl className="mb-3 grid gap-2">
+                {entry && (['temperature', 'water'] as const).map((field) => <div key={field}>
+                  <dt className="font-bold">{t('reference_label_' + field)}</dt>
+                  <dd>{cropText(entry, field, entry[field])}</dd>
+                </div>)}
+                {entry?.drainage === true && <div><dt className="font-bold">{t('factor_well_drained')}</dt><dd>{t('well_drained')}</dd></div>}
+                {item.factors.filter(({ name, status }) => name !== 'location' && status !== 'reference_only' &&
+                  status !== 'not_assessed').map((factor) => <div key={factor.name}>
+                    <dt className="font-bold">{t('factor_' + factor.name)}</dt>
+                    <dd>{t('factor_status_' + factor.status)} · {cropText(factor, 'reason', factor.reason)}</dd>
+                  </div>)}
+              </dl>
               <SourceLinks sources={item.sources} />
               <ul className="my-2 list-disc ps-4 text-muted">{item.limitations.map((limit, index) =>
                 <li key={limit}>{cropText(item, 'limitations.' + index, limit)}</li>)}</ul>
@@ -240,24 +261,25 @@ function Comparison({ data, catalog }: { data: SuitabilityResponse; catalog?: Cr
   </Card>
 }
 
-export function CropResults({ request, submitted, catalog, children }: {
-  request: ReturnType<typeof useApiRequest<SuitabilityResponse | null>>; submitted: boolean; catalog?: CropCatalog; children: ReactNode
+export function CropResults({ request, submitted, catalog, outdated }: {
+  request: ReturnType<typeof useApiRequest<SuitabilityResponse | null>>; submitted: boolean; catalog?: CropCatalog; outdated: boolean
 }) {
   const { t } = useLocale('crop')
   const { state, retry } = request
   const data = submitted && state.status === 'success' ? state.data : null
   return <>
     <section aria-labelledby="crop-assessment-heading" className="grid gap-3">
-      <div><h2 id="crop-assessment-heading" className="text-xl font-bold">{t('suitability_assessment')}</h2>
+      <div><h2 id="crop-assessment-heading" tabIndex={-1} className="text-xl font-bold">{t('suitability_assessment')}</h2>
         <p className="mt-1 text-sm text-muted">{t('assessment_intro')}</p></div>
-      {!submitted ? <Card><EmptyState heading={t('choose_conditions')} description={t('choose_conditions_help')} /></Card> :
+      {!submitted ? (outdated ? <Alert announcement="polite" heading={t('field_inputs_changed')} variant="info">
+        <a href="#crop-fields" className="inline-flex min-h-11 items-center underline">{t('field_conditions')}</a>
+      </Alert> : <Card><EmptyState heading={t('choose_conditions')} description={t('choose_conditions_help')} /></Card>) :
         state.status === 'loading' ? <Card><Spinner label={t('assessing')} /></Card> :
           state.status === 'error' ? <Card><ApiErrorState heading={t('assessment_error')} error={state.error}
             onRetry={retry} retryLabel={t('retry_assessment')} /></Card> : data && <Results data={data} />}
     </section>
-    {children}
     <section aria-labelledby="crop-compare-heading" className="grid gap-3">
-      <h2 id="crop-compare-heading" className="text-xl font-bold">{t('compare_crops')}</h2>
+      <h2 id="crop-compare-heading" tabIndex={-1} className="text-xl font-bold">{t('compare_crops')}</h2>
       {data ? <Comparison data={data} catalog={catalog} /> : <p className="text-sm text-muted">{t('compare_empty')}</p>}
     </section>
   </>

@@ -85,6 +85,7 @@ test('keeps the form blank, validates pH and submits only supplied readings', as
   const ranked = await screen.findByRole('region', { name: 'Ranked crop matches' })
   expect(ranked).toHaveTextContent('66.7 / 100')
   expect(requests).toEqual([{ site: { location: { state: 'Punjab', source: 'manual' }, soil_ph: { value: 7.2, source: 'laboratory_test' } } }])
+  await user.click(screen.getByText('Individual crop assessments'))
   const evidence = screen.getByText('Explain Wheat assessment').closest('details')!
   await user.click(within(evidence).getByText('Explain Wheat assessment'))
   expect(screen.getByText(/laboratory pH reference band 6.5–7.5/)).toBeVisible()
@@ -100,6 +101,7 @@ test('keeps input, open evidence and existing results when language or theme cha
   const ph = screen.getByRole('textbox', { name: 'Laboratory soil pH' })
   await user.type(ph, '७.२')
   await user.click(screen.getByRole('button', { name: 'Assess suitability' }))
+  await user.click(await screen.findByText('Individual crop assessments'))
   const evidence = await screen.findByText('Explain Wheat assessment')
   await user.click(evidence)
   const requests = fetch.mock.calls.length
@@ -123,6 +125,7 @@ test.each(['missing', 'outside'] as const)('shows %s evidence with individual re
   await userEvent.click(screen.getByRole('button', { name: 'Assess suitability' }))
   expect(await screen.findByText('No comparable ranking')).toBeVisible()
   expect(screen.queryByRole('meter')).not.toBeInTheDocument()
+  if (mode === 'outside') await userEvent.click(screen.getByText(/Crops outside the reviewed area/))
   const wheat = screen.getByRole('heading', { name: /^Wheat$/ }).closest('li')!
   expect(within(wheat).getByText(mode === 'missing' ? 'Insufficient information' : 'Outside reviewed area')).toBeVisible()
 })
@@ -339,4 +342,64 @@ test('compares selected results and identifies an unsupported area with a maximu
   expect(within(region).getByRole('checkbox', { name: 'Rice' })).toBeDisabled()
   await user.click(wheat)
   expect(within(region).getByRole('checkbox', { name: 'Rice' })).toBeEnabled()
+})
+
+test('uses the current field inputs for soil and fertilizer independently and ignores stale results after an edit', async () => {
+  const user = userEvent.setup()
+  const delayed = deferred<Response>()
+  const posted: { path: string; body: unknown; signal: AbortSignal }[] = []
+  const fetch = services(undefined, async (request, path) => {
+    posted.push({ path, body: await request.json(), signal: request.signal })
+    return path.endsWith('/soil-health') ? delayed.promise : jsonResponse(exampleFertilizer)
+  })
+  renderPage()
+  await screen.findByRole('option', { name: 'Tamil Nadu' })
+  await user.selectOptions(screen.getByRole('combobox', { name: /^State$/ }), 'Tamil Nadu')
+  const ph = screen.getByRole('textbox', { name: 'Laboratory soil pH' })
+  await user.type(ph, '७.३')
+  await user.click(screen.getByRole('button', { name: 'Analyze soil properties' }))
+  await waitFor(() => expect(posted).toHaveLength(1))
+  expect(posted[0].body).toMatchObject({ site: { location: { state: 'Tamil Nadu' }, soil_ph: { value: 7.3, source: 'laboratory_test' } } })
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Crop for fertilizer guidance' }), 'maize')
+  await user.click(screen.getByRole('button', { name: 'Check fertilizer guidance' }))
+  expect(await screen.findByText('Lab requirement fixture')).toBeVisible()
+  expect(posted[1].body).toMatchObject({ crop: 'maize', site: { soil_ph: { value: 7.3 } } })
+  await user.clear(ph)
+  await user.type(ph, '15')
+  expect(posted[0].signal.aborted).toBe(true)
+  expect(screen.queryByText('Lab requirement fixture')).not.toBeInTheDocument()
+  await act(async () => delayed.resolve(jsonResponse(exampleSoil)))
+  expect(screen.queryByText('210 mg/kg')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Analyze soil properties' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Check fertilizer guidance' })).toBeDisabled()
+  expect(fetch.mock.calls.some(([request]) => request.url.endsWith('/suitability'))).toBe(false)
+})
+
+test('removing and reviewing a saved farm requires choosing its weather location again', async () => {
+  const user = userEvent.setup()
+  let forecasts = 0
+  services(undefined, async (request) => {
+    if (request.url.endsWith('/farm')) return jsonResponse(sampleFarm)
+    const forecast = forecastFixture(sampleFarm.coordinates!)
+    forecast.cache.expires_at = new Date(Date.now() + 300_000).toISOString()
+    forecasts += 1
+    return jsonResponse(forecast)
+  })
+  renderPage(owner('fixture-one'))
+  const apply = async () => {
+    await user.click(screen.getByRole('button', { name: 'Use saved farm details' }))
+    await user.click(await screen.findByRole('button', { name: 'Apply to blank fields' }))
+  }
+  await apply()
+  await user.click(screen.getByRole('button', { name: 'Use current weather' }))
+  await user.click(screen.getByRole('button', { name: 'Use saved farm location' }))
+  expect(await screen.findByRole('link', { name: 'Open-Meteo' })).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Remove saved details' }))
+  expect(screen.queryByRole('link', { name: 'Open-Meteo' })).not.toBeInTheDocument()
+  await apply()
+  expect(forecasts).toBe(1)
+  expect(screen.queryByRole('link', { name: 'Open-Meteo' })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Use saved farm location' }))
+  expect(await screen.findByRole('link', { name: 'Open-Meteo' })).toBeVisible()
+  expect(forecasts).toBe(2)
 })

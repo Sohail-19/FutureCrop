@@ -134,6 +134,7 @@
   "route_farm_profile": "Farm profile",
   "page_not_found": "Page not found",
   "module_status_planned": "Planned",
+  "module_status_partial": "Partially available",
   "module_status_available": "Available",
   "approved_feature_count": "{{count, number}} planned features",
   "module_details_unavailable": "Module details unavailable",

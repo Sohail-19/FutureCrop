@@ -42,6 +42,8 @@ test('the built SPA shows fixture data and can refresh a nested route', async ({
   await expect(readiness(page)).toHaveText('Backend foundation ready')
   await expectRegistry(page)
   expect((await discovery).status()).toBe(200)
+  await expect(dashboard(page).getByRole('link', { name: 'Crop Intelligence' }))
+    .toContainText('Partially available')
   await dashboard(page).getByRole('link', { name: 'AgriWeather Intelligence' }).click()
   await expect(page.getByRole('main')).toContainText('23 planned features')
   await page.reload()

@@ -29,7 +29,7 @@ The React application shell and module pages use the modular FastAPI backend for
 | `GET /api/v1/schemes/status` | Government Schemes Advisor module metadata |
 | `GET /api/v1/assistant/status` | AI Farming Assistant module metadata |
 
-For example, AgriWeather Intelligence returns `{"id":"weather","name":"AgriWeather Intelligence","status":"available","planned_features":23}`. The other four modules report `planned`. Each module status agrees with discovery. The backend registry is authoritative for the approved feature counts exposed under the existing `planned_features` field. Readiness covers the local application and does not probe the forecast provider.
+For example, AgriWeather Intelligence returns `{"id":"weather","name":"AgriWeather Intelligence","status":"available","planned_features":23}`. Crop Intelligence reports `partial`, shown as Partially available in the UI. Its regional screening, soil analysis, fertilizer guidance and comparison are available. Production model prediction stays blocked. Market Intelligence, Government Schemes Advisor and AI Farming Assistant report `planned`. Each module status agrees with discovery. The backend registry is authoritative for the approved feature counts exposed under the existing `planned_features` field. Readiness covers the local application and does not probe the forecast provider.
 
 Swagger UI is at `/docs`, ReDoc is at `/redoc`, and the OpenAPI schema is at `/openapi.json`. Each weather operation with query parameters documents the shared 422, 429, 502, 503, and 504 error models. Unknown routes and unsupported methods have no matching OpenAPI operation. Operations without validated inputs omit 422.
 
@@ -62,7 +62,7 @@ For pH use `laboratory_test`, or explicitly confirm a manual/profile value with 
 
 `GET /api/v1/crop/model/status` reports `prediction_available: false`, `production_eligible: false`, and `educational_benchmark: "offline_only"`. The reserved prediction POST accepts the shared `{"site": …}` envelope and returns the standard `503 SERVICE_UNAVAILABLE` error for valid requests. Invalid request bodies return the normal sanitized 422. There is no eligibility override or model-loading path. Offline SHAP and classifier results stay outside these routes. [Model evaluation](CROP_MODEL_EVALUATION.md)
 
-The Crop Intelligence dashboard reads the catalog and model status. It submits manual field values and compatible saved values the user has reviewed. Guest access remains available. Draft changes cancel pending assessments. The account-scoped workspace discards imported values and related results on sign-out or account changes.
+The Crop Intelligence dashboard reads the catalog and model status. It submits manual field values and compatible saved values the user has reviewed. Guest access remains available. Suitability, soil health and fertilizer guidance reuse the current field inputs with their provenance. Each runs on explicit submission. Editing the field inputs invalidates associated results and cancels pending requests. The account-scoped workspace discards imported values and related results on sign-out or account changes.
 
 ### Soil health and fertilizer guidance
 

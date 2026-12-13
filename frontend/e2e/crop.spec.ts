@@ -32,6 +32,7 @@ test('assesses the documented Punjab example through real CORS in both themes an
   expect((await response.json()).ranked_matches).toEqual([{ crop: 'wheat', score: 80 }])
   await expect(page.getByRole('region', { name: 'Ranked crop matches' })).toContainText('80 / 100')
   await expect(page.getByText('Production prediction unavailable')).toBeVisible()
+  await page.getByText('Individual crop assessments', { exact: true }).click()
   await page.getByText('Explain Wheat assessment').press('Enter')
   await expect(page.getByText('Compare with the laboratory pH reference band 6.5–7.5.')).toBeVisible()
   const sent = requests.length
@@ -42,7 +43,7 @@ test('assesses the documented Punjab example through real CORS in both themes an
     }))
   const viewport = page.viewportSize()!
   const theme = page.getByRole('switch', { name: 'Dark mode' })
-  for (const width of viewport.width > 800 ? [1440, 768] : [393, 320]) {
+  for (const width of viewport.width > 800 ? [1440, 1024, 768] : [393, 320]) {
     await page.setViewportSize({ width, height: viewport.height })
     await page.evaluate(() => document.fonts.ready)
     await setAppearance(theme, 'light')
@@ -82,7 +83,8 @@ test('shows individual scores when the backend reports different evidence covera
   await expect(individual.getByRole('meter', { name: 'Suitability score for Sugarcane out of 100' })).toBeVisible()
 })
 
-test('screens soil, reviews fertilizer evidence and compares compatible and incompatible crop results', async ({ page }) => {
+test('screens soil, reviews fertilizer evidence and compares compatible and incompatible crop results', async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' })
   await page.goto('/crop')
   await page.getByRole('combobox', { name: 'State', exact: true }).selectOption('Tamil Nadu')
   await page.getByRole('combobox', { name: 'Planting month' }).selectOption('2')
@@ -97,6 +99,12 @@ test('screens soil, reviews fertilizer evidence and compares compatible and inco
   await comparison.getByRole('checkbox', { name: 'Sugarcane', exact: true }).check()
   await expect(comparison.getByRole('status')).toContainText('different weighted factors')
   await expect(comparison.getByRole('checkbox', { name: 'Rice', exact: true })).toBeDisabled()
+  const comparativeEvidence = comparison.getByText('Field checks and sources', { exact: true }).first()
+  await comparison.getByRole('checkbox', { name: 'Sugarcane', exact: true }).focus()
+  await page.keyboard.press('Tab')
+  await expect(comparativeEvidence).toBeFocused()
+  await expect(comparativeEvidence).not.toHaveCSS('outline-style', 'none')
+  await page.keyboard.press('Enter')
 
   await page.getByRole('combobox', { name: 'Laboratory pH method' }).selectOption('water_1_2')
   await page.getByText('Available N, P and K from a lab report (optional)').click()
@@ -129,7 +137,23 @@ test('screens soil, reviews fertilizer evidence and compares compatible and inco
   await page.getByRole('button', { name: 'हिंदी' }).click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi')
   await expect(page.getByRole('region', { name: 'मिट्टी के स्वास्थ्य का आकलन' }).getByText('इस संदर्भ के अनुसार कम')).toBeVisible()
-  await expect(page.getByRole('region', { name: 'फ़सलों की तुलना' }).getByRole('status')).toContainText('अलग-अलग भार')
+  const hindiComparison = page.getByRole('region', { name: 'फ़सलों की तुलना' })
+  await expect(hindiComparison.getByRole('status')).toContainText('अलग-अलग भार')
+  await expect(hindiComparison.getByRole('checkbox', { name: 'मक्का' })).toBeChecked()
+  await expect(hindiComparison.getByText('खेत की जाँच और जानकारी के स्रोत').first().locator('..')).toHaveAttribute('open', '')
+  await expect(page.getByText('कुछ सुविधाएँ उपलब्ध', { exact: true })).toBeVisible()
+  const viewport = page.viewportSize()!
+  for (const width of testInfo.project.name === 'chromium' ? [320, 393, 768, 1024, 1440] : [viewport.width]) {
+    if (page.viewportSize()!.width !== width) await page.setViewportSize({ width, height: viewport.height })
+    const geometry = await hindiComparison.evaluate(async (region) => {
+      await document.fonts.ready
+      return {
+        width: document.documentElement.scrollWidth,
+        smallestTarget: Math.min(...[...region.querySelectorAll('label, summary')].map((element) => element.getBoundingClientRect().height)),
+      }
+    })
+    expect(geometry.width).toBe(width)
+    expect(geometry.smallestTarget).toBeGreaterThanOrEqual(44)
+  }
   expect(requests).toEqual([])
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width)
 })

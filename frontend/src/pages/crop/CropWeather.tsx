@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import type { ReadOptions } from '../../api/client'
 import type { FarmProfile } from '../../api/profiles'
 import { getWeatherForecast } from '../../api/weather'
@@ -71,30 +71,38 @@ function WeatherEvidence({ forecast, refresh }: { forecast: WeatherForecast; ref
 export function CropWeather({ farm }: { farm: FarmProfile | null }) {
   const { t } = useLocale('crop')
   const [enabled, setEnabled] = useState(false)
-  const [selected, setSelected] = useState<SelectedLocation | 'farm' | null>(null)
-  const location = useMemo<SelectedLocation | null>(() => {
-    if (selected !== 'farm') return selected
-    if (!farm?.coordinates) return null
-    return {
+  const { t: weather } = useLocale('weather')
+  const [selected, setSelected] = useState<{ location: SelectedLocation; farm?: FarmProfile } | null>(null)
+  const location = selected && (!selected.farm || selected.farm === farm) ? selected.location : null
+
+  function selectFarm() {
+    if (!farm?.coordinates) return
+    setSelected({ farm, location: {
       ...farm.coordinates, label: farm.locality ?? farm.farm_name,
       context: [farm.district, farm.state].filter(Boolean).join(', '),
-    }
-  }, [selected, farm])
+    } })
+  }
   const { latitude, longitude } = location ?? {}
   const { state, retry, refresh } = useApiRequest(useCallback((options: ReadOptions) =>
     enabled && latitude !== undefined && longitude !== undefined
       ? getWeatherForecast({ latitude, longitude }, options) : Promise.resolve(null), [enabled, latitude, longitude]))
   return <section aria-labelledby="crop-weather-title" className="grid gap-3">
-    <div><h2 id="crop-weather-title" className="text-xl font-bold">{t('weather_title')}</h2>
+    <div><h2 id="crop-weather-title" tabIndex={-1} className="text-xl font-bold">{t('weather_title')}</h2>
       <p className="mt-1 text-sm text-muted">{t('weather_help')}</p></div>
     {!enabled ? <Button className="w-fit" variant="secondary" onClick={() => setEnabled(true)}>{t('weather_action')}</Button> :
       <>
         <div className="flex flex-wrap gap-2">
-          {!!farm?.coordinates && selected !== 'farm' &&
-            <Button variant="secondary" onClick={() => setSelected('farm')}>{t('weather_saved_location')}</Button>}
+          {!!farm?.coordinates && (!location || selected?.farm !== farm) &&
+            <div className="grid gap-1">
+              <Button className="w-fit" variant="secondary" aria-describedby="crop-weather-coordinate-note"
+                onClick={selectFarm}>{t('weather_saved_location')}</Button>
+              <p id="crop-weather-coordinate-note" className="text-sm text-muted">
+                {weather('using_this_location_sends_its_coordinates_to_the')}
+              </p>
+            </div>}
           <Button variant="outline" onClick={() => { setEnabled(false); setSelected(null) }}>{t('weather_clear')}</Button>
         </div>
-        <LocationSelector location={location} onSelect={setSelected} heading={t('weather_location')} />
+        <LocationSelector location={location} onSelect={(value) => setSelected({ location: value })} heading={t('weather_location')} />
         {location && (state.status === 'loading' ? <Spinner label={t('weather_loading')} /> :
           state.status === 'error' ? <ApiErrorState heading={t('weather_error')} error={state.error} onRetry={retry} retryLabel={t('advanced_retry')} /> :
           state.data && <WeatherEvidence key={state.data.retrieved_at + latitude + ':' + longitude} forecast={state.data} refresh={refresh} />)}

@@ -34,7 +34,7 @@ export async function setAppearance(toggle: Locator, appearance: string) {
 
 // These are expected results for the current registry, not substitutes for live responses.
 export const modules = [
-  { id: 'crop', name: 'Crop Intelligence', status: 'planned', planned_features: 10 },
+  { id: 'crop', name: 'Crop Intelligence', status: 'partial', planned_features: 10 },
   { id: 'weather', name: 'AgriWeather Intelligence', status: 'available', planned_features: 23 },
   { id: 'market', name: 'Market Intelligence', status: 'planned', planned_features: 8 },
   { id: 'schemes', name: 'Government Schemes Advisor', status: 'planned', planned_features: 12 },
