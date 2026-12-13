@@ -14,8 +14,10 @@ dependencies = [
 
 [dependency-groups]
 crop-data = [
+    "joblib>=1.5,<2",
     "numpy>=2.2,<2.5",
     "pandas>=2.3,<3",
+    "scikit-learn==1.9.1",
 ]
 dev = [
     "httpx2==2.18.1",

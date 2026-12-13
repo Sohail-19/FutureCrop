@@ -112,8 +112,8 @@ with TestClient(app) as client:
     assert client.get("/health/ready").json() == {"status": "ready"}
     assert client.get("/api/v1/modules").status_code == 200
 
-legacy = {"backendCrop", "backendWeather", "backendPrice"}
-assert not legacy.intersection(name.split(".")[0] for name in sys.modules)
+    isolated = {"backendCrop", "backendWeather", "backendPrice", "offline", "sklearn", "joblib"}
+    assert not isolated.intersection(name.split(".")[0] for name in sys.modules)
 """
     process = subprocess.run(
         [sys.executable, "-B", "-c", script],
