@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { expect, test, setAppearance } from './fixtures'
 import { apiOrigin } from './servers'
 
 test('unconfigured account routes and public weather remain usable together', async ({ page, request }) => {
@@ -9,7 +9,7 @@ test('unconfigured account routes and public weather remain usable together', as
   await expect(page.getByText(/Authentication configuration is required/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeDisabled()
   await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toHaveCount(0)
-  await page.getByRole('combobox', { name: 'Theme' }).selectOption('dark')
+  await setAppearance(page.getByRole('switch', { name: 'Dark mode' }), 'dark')
   await page.getByRole('link', { name: 'Create an account' }).click()
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')

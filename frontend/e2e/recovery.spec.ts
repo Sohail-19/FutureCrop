@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createServer as createViteServer } from 'vite'
-import { dashboard, expect, expectRegistry, readiness, test } from './fixtures'
+import { dashboard, expect, expectRegistry, readiness, test, setAppearance } from './fixtures'
 import { backendServer, frontendDirectory, recoveryApi, recoveryOrigin } from './servers'
 import type { LocalServer } from './servers'
 
@@ -94,8 +94,8 @@ test('a dedicated backend process can stop and recover without reloading the Das
       if (new URL(request.url()).origin === recoveryApi) themeRequests.push(request.url())
     }
     page.on('request', recordRequest)
-    const theme = page.getByRole('combobox', { name: 'Theme' })
-    await theme.selectOption('dark')
+    const theme = page.getByRole('switch', { name: 'Dark mode' })
+    await setAppearance(theme, 'dark')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await expect(readiness(page)).toHaveText('Unable to connect to backend')
     await expect(dashboard(page).getByText('Live module metadata unavailable')).toBeVisible()

@@ -1,8 +1,9 @@
 import { createContext, useContext } from 'react'
-import type { ThemePreference } from './preference'
+import type { ResolvedTheme, ThemePreference } from './preference'
 
 export const ThemeContext = createContext<{
   preference: ThemePreference
+  resolved: ResolvedTheme
   selectTheme: (preference: ThemePreference) => void
 } | null>(null)
 

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { glassTextContrast } from './componentChecks'
-import { dashboard, expect, expectRegistry, modules, readiness, test } from './fixtures'
+import { dashboard, expect, expectRegistry, modules, readiness, test, setAppearance } from './fixtures'
 import { frontendDirectory, previewApi } from './servers'
 
 const execute = promisify(execFile)
@@ -78,10 +78,10 @@ test('the built Dashboard ships local artwork and an opaque registry glass fallb
   await page.reload()
   expect(queries).toBeGreaterThanOrEqual(1)
   await expectRegistry(page)
-  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const theme = page.getByRole('switch', { name: 'Dark mode' })
   const measurements: Record<string, number> = {}
   for (const [appearance, background] of Object.entries({ light: 'rgb(255, 255, 255)', dark: 'rgb(22, 56, 46)' })) {
-    await theme.selectOption(appearance)
+    await setAppearance(theme, appearance)
     await expect(glass).toHaveCSS('backdrop-filter', 'none')
     await expect(glass).toHaveCSS('background-color', background)
     await expect(glass).toHaveCSS('border-top-width', '1px')
@@ -127,7 +127,7 @@ test('same-origin bootstrap applies the saved theme and paints its canvas before
     gate.resolve()
   }
   await expect(page.getByRole('main', { name: 'AgriWeather Intelligence' })).toContainText('23 planned features')
-  await expect(page.getByRole('combobox', { name: 'Theme' })).toHaveValue('dark')
+  await expect(page.getByRole('switch', { name: 'Dark mode' })).toBeChecked()
   const favicon = await page.request.get('/favicon.svg')
   expect(favicon.ok()).toBe(true)
   expect(favicon.headers()['content-type']).toContain('image/svg+xml')

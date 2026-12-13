@@ -34,7 +34,7 @@ test('short mobile reflow and doubled root text retain readable layouts and cont
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await expectRegistry(page)
-  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const theme = page.getByRole('switch', { name: 'Dark mode' })
   const opener = page.getByRole('button', { name: 'Open navigation' })
   const drawer = page.getByRole('dialog', { name: 'Navigation' })
   const expectReflow = async () => {

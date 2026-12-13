@@ -11,7 +11,7 @@ The frontend uses Tailwind CSS v4 and the official Vite plugin. This document de
 
 ## Theme preference and first paint
 
-The app has one React tree and one router. The [ThemeProvider](../frontend/src/theme/ThemeProvider.tsx) holds a typed Light, Dark, or System preference above the router. The header and development showcase use the same labeled native selector. Explicit settings and System persist under `futurecrop.theme`. An absent or invalid stored value uses System. When storage is blocked, the page can still change theme for the session. System observes `prefers-color-scheme` changes and removes its listener when the preference changes or the provider unmounts. Explicit choices stay stable as the OS appearance changes.
+The app has one React tree and one router. The [ThemeProvider](../frontend/src/theme/ThemeProvider.tsx) holds a typed Light, Dark, or System preference above the router. The application header, authentication screens, and development showcase use the same Sun/Moon switch. It displays the resolved appearance and switches to an explicit Light or Dark preference when activated. Account offers **Use system appearance**. Explicit settings and System persist under `futurecrop.theme`. An absent or invalid stored value uses System. When storage is blocked, the page can still change theme for the session. System observes `prefers-color-scheme` changes and removes its listener when the preference changes or the provider unmounts. Explicit choices stay stable as the OS appearance changes.
 
 [The small same-origin bootstrap](../frontend/public/theme-init.js) executes from the HTML head before the app module. It validates the stored preference and supplies `data-theme-preference` and resolved `data-theme` on the document root. The stylesheet sets the matching `color-scheme`. Before attributes exist, CSS can follow the system preference. Production-shaped browser testing held the application script back and observed the expected dark canvas and root attributes with the React root empty. The test used a same-origin script, style, and font policy. Theme selection does not depend on the API, change routes, or recreate the shell.
 
@@ -113,7 +113,7 @@ The [Orbit Crop SVG](../frontend/src/assets/brand/orbit-crop-mark.svg) uses one 
 | [Skeleton](../frontend/src/components/ui/Skeleton.tsx) | Decorative shape for expected content. Provide dimensions and pair it with a named loading state on the region. |
 | [EmptyState](../frontend/src/components/ui/EmptyState.tsx) | Heading and description with optional action and decorative visual. |
 | [PageHeader](../frontend/src/components/ui/PageHeader.tsx) | Responsive page title, optional description, and action area. Use once per view. |
-| [ThemeSelector](../frontend/src/components/ui/ThemeSelector.tsx) | Labeled native Light, Dark, and System selector with a 44 CSS px minimum touch height. |
+| [ThemeToggle](../frontend/src/components/ui/ThemeToggle.tsx) | Sun/Moon switch with a sliding indicator, keyboard activation, and a 44 CSS px touch height. Account offers **Use system appearance**. |
 
 ### Form controls and status
 

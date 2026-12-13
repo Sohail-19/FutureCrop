@@ -1,10 +1,10 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect } from './fixtures'
+import { expect, setAppearance } from './fixtures'
 
 export async function expectShowcaseGeometry(page: Page, widths: number[]) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/dev/design-system')
-  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const theme = page.getByRole('switch', { name: 'Dark mode' })
   const input = page.getByRole('textbox', { name: 'Preview label' })
   const density = page.getByRole('combobox', { name: 'Display density' })
   await input.fill('बारिश के बाद खेत की तैयारी — a retained preview draft')
@@ -21,13 +21,13 @@ export async function expectShowcaseGeometry(page: Page, widths: number[]) {
 
   for (const width of widths) {
     await page.setViewportSize({ width, height: 852 })
-    await theme.selectOption('light')
+    await setAppearance(theme, 'light')
     await page.evaluate(() => window.scrollTo(0, 580))
     const before = await measure()
     const scroll = await page.evaluate(() => window.scrollY)
     expect(scroll).toBeGreaterThan(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-    await theme.selectOption('dark')
+    await setAppearance(theme, 'dark')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     const after = await measure()
     expect(after).toHaveLength(before.length)

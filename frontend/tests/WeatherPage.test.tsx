@@ -3,10 +3,17 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
+import { AuthContext } from '../src/auth/useAuth'
+import type { AuthUser } from '../src/auth/useAuth'
+import { ThemeToggle } from '../src/components/ui/ThemeToggle'
+import { ThemeProvider } from '../src/theme/ThemeProvider'
 import { moduleNavigation } from '../src/navigation/modules'
 import { WeatherPage } from '../src/pages/weather/WeatherPage'
+import { reverseGeocodingTimeoutMs } from '../src/pages/weather/deviceLocation'
 import { completeTotal, describeWeather, forecastTimes, formatDirection, formatMetric, formatProbability } from '../src/pages/weather/weatherFormatting'
 import { deferred, errorEnvelope, jsonResponse, mockFetch, registryModules, sentinel } from './fixtures/api'
+import { deviceCoordinates, mockDeviceCoordinates, reverseLocationFixture } from './fixtures/deviceLocation'
+import { sampleFarm } from './fixtures/profiles'
 import { exampleLocations, forecastFixture, weatherDashboardFixture } from './fixtures/weather'
 
 // jsdom has no layout. Real SVG sizing, keyboard tooltips and contrast are checked in Playwright.
@@ -18,8 +25,23 @@ vi.mock('recharts', async (importOriginal) => ({
 const weather = moduleNavigation.find(({ id }) => id === 'weather')!
 const searchName = 'Search Indian places or postal codes'
 
-function renderWeather() {
-  return render(<MemoryRouter initialEntries={['/weather']}><WeatherPage module={weather} /></MemoryRouter>)
+const session = {
+  observe: () => () => {}, register: async () => {}, login: async () => {}, resetPassword: async () => {}, logout: async () => {},
+}
+const farmer = { uid: 'fixture-farmer', getIdToken: async () => 'fixture.farmer.token' }
+const otherFarmer = { uid: 'fixture-other', getIdToken: async () => 'fixture.other.token' }
+
+function renderWeather(user: AuthUser | null = null) {
+  function element(current: AuthUser | null) {
+    return <ThemeProvider>
+      <ThemeToggle />
+      <MemoryRouter initialEntries={['/weather']}>
+        <AuthContext value={{ status: 'ready', user: current, session }}><WeatherPage module={weather} /></AuthContext>
+      </MemoryRouter>
+    </ThemeProvider>
+  }
+  const result = render(element(user))
+  return { ...result, changeUser: (next: AuthUser | null) => result.rerender(element(next)) }
 }
 
 function mockWeather(override?: (request: Request, url: URL) => Promise<Response> | undefined) {
@@ -190,12 +212,151 @@ test.each([
   const requests = mockWeather()
   renderWeather()
   await user.click(screen.getByRole('button', { name: 'Use my location' }))
+  if (secure && failure) await user.click(screen.getByRole('button', { name: /share device location/i }))
   expect(screen.getByText(message)).toBeVisible()
   expect(screen.getByRole('searchbox', { name: searchName })).toBeVisible()
   expect(screen.getByText('Enter coordinates manually')).toBeVisible()
   expect(requests).toHaveBeenCalledOnce()
   expect(locate).toHaveBeenCalledTimes(secure && failure ? 1 : 0)
 })
+
+const provider = 'https://api.bigdatacloud.net'
+const nameUnavailable = 'Place name unavailable. Using your device coordinates.'
+
+async function requestDeviceName(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Use my location' }))
+  await user.click(screen.getByRole('button', { name: /share device location/i }))
+}
+
+test('device name lookup requires opt-in, omits credentials and uses the original coordinates for the forecast', async () => {
+  const user = userEvent.setup()
+  const locate = mockDeviceCoordinates()
+  const lookup = deferred<Response>()
+  const fetch = mockWeather((_request, url) => url.origin === provider ? lookup.promise : undefined)
+  renderWeather()
+  await user.click(screen.getByRole('button', { name: 'Use my location' }))
+  expect(screen.getByText(/receives your public IP address/)).toBeVisible()
+  expect(screen.getByRole('link', { name: /BigDataCloud privacy policy/ })).toBeVisible()
+  expect(locate).not.toHaveBeenCalled()
+  expect(fetch.mock.calls.some(([request]) => request.url.startsWith(provider))).toBe(false)
+  await user.click(screen.getByRole('button', { name: /share device location/i }))
+  expect(locate).toHaveBeenCalledOnce()
+  expect(screen.getByText('Finding your place name…')).toBeVisible()
+  const [[request]] = fetch.mock.calls.filter(([entry]) => entry.url.startsWith(provider))
+  const url = new URL(request.url)
+  expect(url.pathname).toBe('/data/reverse-geocode-client')
+  expect([...url.searchParams]).toEqual([
+    ['latitude', String(deviceCoordinates.latitude)], ['longitude', String(deviceCoordinates.longitude)], ['localityLanguage', 'en'],
+  ])
+  expect(request.method).toBe('GET')
+  expect(request.credentials).toBe('omit')
+  expect(request.referrerPolicy).toBe('no-referrer')
+  expect(request.redirect).toBe('error')
+  expect([...request.headers]).toEqual([])
+  await user.click(screen.getByRole('switch', { name: 'Dark mode' }))
+  expect(fetch.mock.calls.filter(([entry]) => entry.url.startsWith(provider))).toHaveLength(1)
+  await act(async () => lookup.resolve(jsonResponse(reverseLocationFixture)))
+  expect(within(await screen.findByRole('region', { name: 'Current conditions' })).getByText('Fixture village')).toBeVisible()
+  const forecast = fetch.mock.calls.find(([entry]) => entry.url.includes('/forecast'))?.[0]
+  expect(new URL(forecast!.url).search).toBe('?latitude=25.594145&longitude=85.137618')
+})
+
+test('choosing coordinates only requests a forecast without looking up a name', async () => {
+  const user = userEvent.setup()
+  mockDeviceCoordinates()
+  const fetch = mockWeather()
+  renderWeather()
+  await user.click(screen.getByRole('button', { name: 'Use my location' }))
+  await user.click(screen.getByRole('button', { name: 'Use coordinates only' }))
+  expect(await screen.findByRole('region', { name: 'Current conditions' })).toHaveTextContent('Current location')
+  expect(fetch.mock.calls.some(([request]) => request.url.startsWith(provider))).toBe(false)
+  expect(screen.queryByText(nameUnavailable)).not.toBeInTheDocument()
+})
+
+test('cancelling while the browser locates the device prevents a late position from being sent', async () => {
+  const user = userEvent.setup()
+  const locate = vi.fn<(success: PositionCallback) => void>()
+  vi.stubGlobal('isSecureContext', true)
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { geolocation: { getCurrentPosition: locate } }))
+  const fetch = mockWeather()
+  renderWeather()
+  await requestDeviceName(user)
+  expect(screen.getByText('Finding your position…')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Cancel device location' }))
+  await act(async () => locate.mock.calls[0][0]({ coords: deviceCoordinates } as GeolocationPosition))
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(screen.getByRole('heading', { name: 'Select a location to see the forecast' })).toBeVisible()
+})
+
+test.each([
+  ['provider failure', () => jsonResponse({ error: sentinel }, { status: 503 }), /HTTP 503/],
+  ['invalid JSON', () => new Response('Invalid provider response'), /could not be verified/],
+  ['IP-based result', () => jsonResponse({ ...reverseLocationFixture, lookupSource: 'ipGeolocation' }), /could not be verified/],
+  ['legacy IP-based result', () => jsonResponse({ ...reverseLocationFixture, lookupSource: 'ip geolocation' }), /could not be verified/],
+  ['missing place name', () => jsonResponse({ ...reverseLocationFixture, locality: '', city: { name: sentinel } }), /did not provide a locality/],
+] as const)('device GPS remains usable after %s', async (_scenario, response, message) => {
+  const user = userEvent.setup()
+  mockDeviceCoordinates()
+  mockWeather(async (_request, url) => url.origin === provider ? response() : jsonResponse(forecastFixture(deviceCoordinates)))
+  renderWeather()
+  await requestDeviceName(user)
+  expect(await screen.findByText(nameUnavailable)).toBeVisible()
+  expect(screen.getByText(message)).toBeVisible()
+  expect(await screen.findByRole('region', { name: 'Current conditions' })).toHaveTextContent('Current location')
+  expect(screen.queryByText(/Fixture village|harmless-private-fixture-value/)).not.toBeInTheDocument()
+})
+
+test('the lookup times out while reading the body and still uses the device coordinates', async () => {
+  vi.useFakeTimers()
+  mockDeviceCoordinates()
+  let request: Request | undefined
+  mockWeather((entry, url) => {
+    if (url.origin !== provider) return undefined
+    request = entry
+    const json = () => new Promise<never>((_resolve, reject) => {
+      entry.signal.addEventListener('abort', () => reject(entry.signal.reason), { once: true })
+    })
+    return Promise.resolve(Object.assign(new Response(), { json }))
+  })
+  renderWeather()
+  fireEvent.click(screen.getByRole('button', { name: 'Use my location' }))
+  fireEvent.click(screen.getByRole('button', { name: /share device location/i }))
+  await act(async () => { await vi.advanceTimersByTimeAsync(reverseGeocodingTimeoutMs - 1) })
+  expect(screen.getByText('Finding your place name…')).toBeVisible()
+  expect(request?.signal.aborted).toBe(false)
+  await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+  expect(request?.signal.aborted).toBe(true)
+  expect(screen.getByText(nameUnavailable)).toBeVisible()
+  expect(screen.getByText('The BigDataCloud lookup timed out.')).toBeVisible()
+  expect(screen.getByRole('region', { name: 'Current conditions' })).toHaveTextContent('Current location')
+})
+
+test.each(['Cancel device location', 'Use coordinates now', 'Use saved farm location'])(
+  'device lookup is cancelled by %s and ignores a late result', async (action) => {
+    const user = userEvent.setup()
+    mockDeviceCoordinates()
+    const lookup = deferred<Response>()
+    const fetch = mockWeather((_request, url) => {
+      if (url.origin === provider) return lookup.promise
+      if (url.pathname.endsWith('/farm')) return Promise.resolve(jsonResponse(sampleFarm))
+    })
+    renderWeather(farmer)
+    await screen.findByRole('button', { name: 'Use saved farm location' })
+    await requestDeviceName(user)
+    const lookupRequest = fetch.mock.calls.find(([request]) => request.url.startsWith(provider))?.[0]
+    await user.click(screen.getByRole('button', { name: action }))
+    expect(lookupRequest?.signal.aborted).toBe(true)
+    await act(async () => lookup.resolve(jsonResponse(reverseLocationFixture)))
+    expect(screen.queryByText('Fixture village')).not.toBeInTheDocument()
+    if (action === 'Cancel device location') {
+      expect(screen.getByRole('button', { name: 'Use my location' })).toHaveFocus()
+      expect(fetch.mock.calls.some(([request]) => request.url.includes('/forecast'))).toBe(false)
+    } else {
+      expect(await screen.findByRole('region', { name: 'Current conditions' }))
+        .toHaveTextContent(action === 'Use coordinates now' ? 'Current location' : 'Demo Village')
+    }
+  },
+)
 
 test('forecast rejects invalid metadata or coordinates that disagree with the request', async () => {
   const user = userEvent.setup()
@@ -283,4 +444,102 @@ test('precipitation totals distinguish complete dry forecasts from partial forec
   expect(completeTotal([0, 1, 2, 3, 4, 5, 6])).toBe(21)
   expect(completeTotal([0, 0, 0, 0, 0, 0, 0])).toBe(0)
   expect(completeTotal([0, 1, 2, null, 4, 5, 6])).toBeNull()
+})
+
+test('uses a validated farm only on selection and keeps the choice during theme changes', async () => {
+  const user = userEvent.setup()
+  const gps = vi.fn()
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { geolocation: { getCurrentPosition: gps } }))
+  const fetch = mockWeather((request, url) => {
+    if (url.pathname.endsWith('/farm')) {
+      expect(request.headers.get('Authorization')).toBe('Bearer fixture.farmer.token')
+      return Promise.resolve(jsonResponse(sampleFarm))
+    }
+    expect(request.headers.has('Authorization')).toBe(false)
+  })
+  renderWeather(farmer)
+  const saved = await screen.findByRole('button', { name: 'Use saved farm location' })
+  expect(fetch.mock.calls.filter(([request]) => request.url.includes('/forecast'))).toHaveLength(0)
+  expect(gps).not.toHaveBeenCalled()
+  await user.click(saved)
+  const current = within(await screen.findByRole('region', { name: 'Current conditions' }))
+  expect(current.getByText('Demo Village')).toBeVisible()
+  const forecast = fetch.mock.calls.find(([request]) => request.url.includes('/forecast'))?.[0]
+  expect(forecast?.url).toContain('latitude=25.59&longitude=85.13')
+  expect(forecast?.headers.has('Authorization')).toBe(false)
+  const requestsBeforeTheme = fetch.mock.calls.length
+  await user.click(screen.getByRole('switch', { name: 'Dark mode' }))
+  expect(current.getByText('Demo Village')).toBeVisible()
+  expect(fetch).toHaveBeenCalledTimes(requestsBeforeTheme)
+  await user.click(screen.getByRole('button', { name: 'Change location' }))
+  await enterCoordinates(user, '21', '75')
+  expect(within(await screen.findByRole('region', { name: 'Current conditions' })).getByText('Selected coordinates')).toBeVisible()
+  expect(fetch.mock.calls.filter(([request]) => request.url.includes('/farm'))).toHaveLength(1)
+})
+
+test.each([
+  { profile: null, message: 'You haven’t created a farm profile.' },
+  { profile: { ...sampleFarm, coordinates: null }, message: 'Your farm profile has no saved coordinates.' },
+])('offers public weather when no saved coordinates are available', async ({ profile, message }) => {
+  const request = mockWeather((_request, url) => url.pathname.endsWith('/farm') ? Promise.resolve(jsonResponse(profile)) : undefined)
+  renderWeather(farmer)
+  expect(await screen.findByText(message)).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Manage farm profile' })).toHaveAttribute('href', '/farm-profile')
+  expect(screen.queryByRole('button', { name: 'Use saved farm location' })).not.toBeInTheDocument()
+  expect(screen.getByRole('searchbox', { name: searchName })).toBeEnabled()
+  expect(request.mock.calls.some(([entry]) => entry.url.includes('/forecast'))).toBe(false)
+})
+
+test('farm service errors are safe and retry only the private lookup', async () => {
+  const user = userEvent.setup()
+  let calls = 0
+  const fetch = mockWeather((_request, url) => {
+    if (!url.pathname.endsWith('/farm')) return undefined
+    return Promise.resolve(++calls === 1 ? jsonResponse(errorEnvelope('SERVICE_UNAVAILABLE'), { status: 503 }) : jsonResponse(sampleFarm))
+  })
+  renderWeather(farmer)
+  expect(await screen.findByText('Saved farm location unavailable')).toBeVisible()
+  expect(screen.queryByText(sentinel)).not.toBeInTheDocument()
+  expect(screen.getByRole('searchbox', { name: searchName })).toBeEnabled()
+  await user.click(screen.getByRole('button', { name: 'Retry farm profile' }))
+  expect(await screen.findByRole('button', { name: 'Use saved farm location' })).toBeEnabled()
+  expect(fetch.mock.calls.some(([entry]) => entry.url.includes('/forecast'))).toBe(false)
+})
+
+test('an account change aborts the old farm lookup and ignores its late result', async () => {
+  const late = deferred<Response>()
+  const fetch = mockWeather((request, url) => {
+    if (url.pathname.endsWith('/farm')) {
+      return request.headers.get('Authorization') === 'Bearer fixture.farmer.token' ? late.promise : Promise.resolve(jsonResponse(null))
+    }
+  })
+  const view = renderWeather(farmer)
+  await waitFor(() => expect(fetch.mock.calls.find(([entry]) => entry.url.endsWith('/farm'))).toBeTruthy())
+  const first = fetch.mock.calls.find(([entry]) => entry.url.endsWith('/farm'))?.[0]
+  view.changeUser(otherFarmer)
+  expect(first?.signal.aborted).toBe(true)
+  expect(await screen.findByText('You haven’t created a farm profile.')).toBeVisible()
+  await act(async () => late.resolve(jsonResponse(sampleFarm)))
+  expect(screen.queryByText(/Demo Greenfield Farm/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Use saved farm location' })).not.toBeInTheDocument()
+})
+
+test('sign-out aborts a saved forecast and restores the earlier public selection', async () => {
+  const user = userEvent.setup()
+  const late = deferred<Response>()
+  const fetch = mockWeather((_request, url) => {
+    if (url.pathname.endsWith('/farm')) return Promise.resolve(jsonResponse(sampleFarm))
+    if (url.searchParams.get('latitude') === '25.59') return late.promise
+  })
+  const view = renderWeather(farmer)
+  await enterCoordinates(user, '21', '75')
+  expect(within(await screen.findByRole('region', { name: 'Current conditions' })).getByText('Selected coordinates')).toBeVisible()
+  await user.click(await screen.findByRole('button', { name: 'Use saved farm location' }))
+  await waitFor(() => expect(fetch.mock.calls.find(([entry]) => entry.url.includes('latitude=25.59'))).toBeTruthy())
+  const prior = fetch.mock.calls.find(([entry]) => entry.url.includes('latitude=25.59'))?.[0]
+  view.changeUser(null)
+  expect(prior?.signal.aborted).toBe(true)
+  expect(await screen.findByRole('region', { name: 'Current conditions' })).toHaveTextContent('Selected coordinates')
+  await act(async () => late.resolve(jsonResponse(forecastFixture({ latitude: 25.59, longitude: 85.13 }, 99))))
+  expect(screen.queryByText(/Demo Village|Demo Greenfield Farm|99 °C/)).not.toBeInTheDocument()
 })

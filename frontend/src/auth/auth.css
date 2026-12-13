@@ -1,0 +1,41 @@
+.auth-workspace {
+  background:
+    radial-gradient(ellipse at 10% 5%, color-mix(in srgb, var(--fc-secondary-soft), transparent 18%), transparent 56%),
+    var(--fc-canvas);
+}
+
+.auth-landscape {
+  --landscape-sky: light-dark(#c5e8e3, #123f34);
+  --landscape-shade: light-dark(#e7f4eb, #0b2b24);
+  background: var(--landscape-sky);
+  color: var(--fc-ink);
+  box-shadow: var(--fc-elevated-shadow);
+}
+
+.auth-landscape-wash {
+  background: linear-gradient(172deg, var(--landscape-shade) 0%, var(--landscape-sky) 27%, transparent 58%);
+}
+
+.auth-landscape-art {
+  mask-image: linear-gradient(to bottom, transparent, black 34%);
+}
+
+.auth-landscape-accent {
+  display: block;
+  color: var(--fc-action-ink);
+}
+
+.auth-panel {
+  box-shadow: var(--fc-glass-highlight), var(--fc-glass-shadow);
+}
+
+.auth-panel-mark {
+  background: var(--fc-secondary-soft);
+  color: var(--fc-action-ink);
+  border: 1px solid var(--fc-line);
+}
+
+@media (forced-colors: active) {
+  .auth-landscape-art { display: none; }
+  .auth-panel-mark { border-color: ButtonText; }
+}

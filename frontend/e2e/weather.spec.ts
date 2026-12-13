@@ -1,5 +1,5 @@
 import { exampleLocations, forecastFixture, weatherDashboardFixture } from '../tests/fixtures/weather'
-import { expect, test } from './fixtures'
+import { expect, test, setAppearance } from './fixtures'
 import { apiOrigin, devOrigin } from './servers'
 
 const locationsPath = '/api/v1/weather/locations'
@@ -42,7 +42,7 @@ test('real shell and module status support responsive search, selection and stab
   const soil = page.getByRole('region', { name: 'Soil conditions' })
   await soil.getByRole('combobox', { name: 'Soil variable and depth' }).selectOption('soil_temperature_0cm_c')
   await expect(soil).toContainText('25.2 °C')
-  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const theme = page.getByRole('switch', { name: 'Dark mode' })
   const chart = hourly.getByRole('application', { name: /temperature forecast/i })
   await expect(chart).toBeVisible()
   await expect(chart.locator('.recharts-line-curve').first()).toHaveAttribute('d', /^M.+M/)
@@ -63,9 +63,9 @@ test('real shell and module status support responsive search, selection and stab
     await page.setViewportSize({ width, height: 852 })
     const target = await hourly.locator('.weather-chart').evaluate((el) => Math.round(el.getBoundingClientRect().width))
     await expect.poll(widthOf).toBe(target)
-    await theme.selectOption('light')
+    await setAppearance(theme, 'light')
     const light = await geometry()
-    await theme.selectOption('dark')
+    await setAppearance(theme, 'dark')
     const dark = await geometry()
     expect(Math.max(...light.map((value, index) => Math.abs(value - dark[index])))).toBeLessThanOrEqual(0.6)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
@@ -75,7 +75,7 @@ test('real shell and module status support responsive search, selection and stab
   expect(weatherRequests).toEqual(['800001', '?latitude=26.81&longitude=82.72'])
 })
 
-test('device location waits for an explicit click, handles denial, and reuses the forecast path', async ({ page }) => {
+test('device location handles denial, supports coordinates only, and resolves a name after retry and consent', async ({ page }) => {
   await page.addInitScript(() => {
     let calls = 0
     Object.defineProperty(navigator, 'geolocation', { value: {
@@ -86,21 +86,50 @@ test('device location waits for an explicit click, handles denial, and reuses th
     } })
   })
   const requested: string[] = []
+  const lookups: string[] = []
+  await page.route('https://api.bigdatacloud.net/data/reverse-geocode-client?*', async (route) => {
+    const request = route.request()
+    lookups.push(new URL(request.url()).search)
+    expect(request.method()).toBe('GET')
+    expect(request.headers()).not.toHaveProperty('authorization')
+    expect(request.headers()).not.toHaveProperty('referer')
+    if (lookups.length === 1) return route.abort('blockedbyclient')
+    await route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { lookupSource: 'coordinates', city: 'Fixture village' } })
+  })
   await page.route(`${apiOrigin}${forecastPath}?*`, async (route) => {
     requested.push(new URL(route.request().url()).search)
-    await route.fulfill({ json: forecastFixture({ latitude: 25.5941, longitude: 85.1376 }), headers: cors })
+    await route.fulfill({ json: forecastFixture({ latitude: 25.594145, longitude: 85.137618 }), headers: cors })
   })
   await page.goto('/weather')
   await expect(page.getByRole('heading', { name: 'Select a location to see the forecast' })).toBeVisible()
   await expect(page.getByText(/access was denied/)).toBeHidden()
   expect(requested).toEqual([])
   await page.getByRole('button', { name: 'Use my location' }).click()
+  await expect(page.getByText(/receives your public IP address/)).toBeVisible()
+  expect(lookups).toEqual([])
+  await page.getByRole('button', { name: /share device location/i }).click()
   await expect(page.getByText(/access was denied/)).toBeVisible()
   await expect(page.getByText('internal location diagnostics')).toBeHidden()
   expect(requested).toEqual([])
   await page.getByRole('button', { name: 'Use my location' }).click()
+  await page.getByRole('button', { name: 'Use coordinates only' }).click()
   await expect(page.getByRole('region', { name: 'Choose a location' }).getByText('Current location', { exact: true })).toBeFocused()
   await expect(page.getByRole('region', { name: 'Current conditions' })).toBeVisible()
-  expect(requested).toEqual(['?latitude=25.5941&longitude=85.1376'])
+  expect(lookups).toEqual([])
+  expect(requested).toEqual(['?latitude=25.594145&longitude=85.137618'])
+  await page.getByRole('button', { name: 'Change location' }).click()
+  await page.getByRole('button', { name: 'Use my location' }).click()
+  await page.getByRole('button', { name: /share device location/i }).click()
+  await expect(page.getByText(/browser could not reach BigDataCloud/)).toBeVisible()
+  const current = page.getByRole('region', { name: 'Current conditions' })
+  await expect(current).toContainText('Current location')
+  await page.getByRole('button', { name: 'Retry name lookup' }).click()
+  const share = page.getByRole('button', { name: /share device location/i })
+  await expect(share).toBeFocused()
+  expect(lookups).toHaveLength(1)
+  await share.click()
+  await expect(current).toContainText('Fixture village')
+  expect(lookups).toEqual(Array(2).fill('?latitude=25.594145&longitude=85.137618&localityLanguage=en'))
+  expect(requested).toHaveLength(1)
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([])
 })

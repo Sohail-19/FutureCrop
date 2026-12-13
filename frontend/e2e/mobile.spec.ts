@@ -1,4 +1,4 @@
-import { dashboard, expect, expectRegistry, readiness, test } from './fixtures'
+import { dashboard, expect, expectRegistry, readiness, test, setAppearance } from './fixtures'
 import { expectShowcaseGeometry } from './componentChecks'
 
 test('the mobile drawer and Dashboard cards share the canonical order with reduced motion', async ({ page }) => {
@@ -6,11 +6,11 @@ test('the mobile drawer and Dashboard cards share the canonical order with reduc
   await page.goto('/')
   await expectRegistry(page)
   const menu = page.getByRole('button', { name: 'Open navigation' })
-  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const theme = page.getByRole('switch', { name: 'Dark mode' })
   const dialog = page.getByRole('dialog', { name: 'Navigation' })
   const cardPaths = ['/weather', '/crop', '/market', '/schemes', '/assistant']
   for (const appearance of ['light', 'dark']) {
-    await theme.selectOption(appearance)
+    await setAppearance(theme, appearance)
     await expect(page.locator('html')).toHaveAttribute('data-theme', appearance)
     const cards = dashboard(page).getByRole('link')
     expect(await cards.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).toEqual(cardPaths)
@@ -27,19 +27,19 @@ test('showcase controls and identical theme geometry fit both mobile widths', as
   await expectShowcaseGeometry(page, [320, 393])
 })
 
-test('the theme selector fits beside navigation at both mobile widths and keeps card geometry', async ({ page }) => {
+test('the theme toggle fits beside navigation at both mobile widths and keeps card geometry', async ({ page }) => {
   await page.goto('/')
   await expectRegistry(page)
   await page.evaluate(() => document.fonts.ready)
-  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const theme = page.getByRole('switch', { name: 'Dark mode' })
   const drawer = page.getByRole('button', { name: 'Open navigation' })
   const card = dashboard(page).getByRole('link', { name: 'Crop Intelligence' })
   for (const width of [320, 393]) {
     await page.setViewportSize({ width, height: 852 })
-    await theme.selectOption('light')
+    await setAppearance(theme, 'light')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
     const before = await card.boundingBox()
-    await theme.selectOption('dark')
+    await setAppearance(theme, 'dark')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     const after = await card.boundingBox()
     expect(before).not.toBeNull()
@@ -49,11 +49,12 @@ test('the theme selector fits beside navigation at both mobile widths and keeps 
     }
     const header = await page.getByRole('banner').evaluate((element) => {
       const brand = element.querySelector('a')!.getBoundingClientRect()
-      const select = element.querySelector('select')!.getBoundingClientRect()
+      const toggle = element.querySelector('[role="switch"]')!.getBoundingClientRect()
       const menu = element.querySelector('button[aria-controls="mobile-navigation"]')!.getBoundingClientRect()
-      return { overlaps: brand.right > select.left || select.right > menu.left, overflow: document.documentElement.scrollWidth > innerWidth, touchHeight: select.height }
+      return { overlaps: brand.right > toggle.left || toggle.right > menu.left, overflow: document.documentElement.scrollWidth > innerWidth,
+        touchTarget: toggle.height >= 44 && toggle.width >= 44 }
     })
-    expect(header).toEqual({ overlaps: false, overflow: false, touchHeight: 44 })
+    expect(header).toEqual({ overlaps: false, overflow: false, touchTarget: true })
     await drawer.click()
     await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible()
     await page.getByRole('button', { name: 'Close navigation' }).click()

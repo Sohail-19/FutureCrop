@@ -1,4 +1,4 @@
-import { dashboard, expect, expectRegistry, modulePath, modules, readiness, readinessPath, registryPath, test } from './fixtures'
+import { dashboard, expect, expectRegistry, modulePath, modules, readiness, readinessPath, registryPath, test, setAppearance } from './fixtures'
 import { apiOrigin, devOrigin } from './servers'
 
 const cors = { 'access-control-allow-origin': devOrigin, 'access-control-expose-headers': 'X-Request-ID' }
@@ -51,8 +51,8 @@ test('network failure leaves navigation available and one keyboard retry per att
     await expect(dashboard(page).getByText(/Reference/)).toBeHidden()
     await expect(dashboard(page).locator('dl')).toHaveCount(0)
     await expect(dashboard(page).getByRole('link')).toHaveCount(5)
-    const theme = page.getByRole('combobox', { name: 'Theme' })
-    await theme.selectOption('dark')
+    const theme = page.getByRole('switch', { name: 'Dark mode' })
+    await setAppearance(theme, 'dark')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await expect(discoveryError(page)).toContainText('could not be reached')
     expect(requests).toBe(1)
@@ -67,7 +67,7 @@ test('network failure leaves navigation available and one keyboard retry per att
     await page.keyboard.press('Enter')
     await expect(dashboard(page).getByRole('status')).toHaveText('Loading module metadata…')
     await expect.poll(() => requests).toBe(2)
-    await theme.selectOption('light')
+    await setAppearance(theme, 'light')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
     await expect(dashboard(page).getByRole('status')).toHaveText('Loading module metadata…')
     expect(requests).toBe(2)

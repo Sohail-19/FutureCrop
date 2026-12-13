@@ -1,32 +1,51 @@
 import type { Locator } from '@playwright/test'
-import { dashboard, expect, expectRegistry, modulePath, readiness, readinessPath, registryPath, test } from './fixtures'
-import { apiOrigin } from './servers'
+import { dashboard, expect, expectRegistry, modulePath, readiness, readinessPath, registryPath, test, setAppearance } from './fixtures'
+import { apiOrigin, devOrigin } from './servers'
+import { mockBrowserSession } from './profileFixtures'
 
 test('System follows the browser, and both explicit settings persist and override it', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' })
+  await mockBrowserSession(page, true)
+  await page.route(apiOrigin + '/api/v1/auth/me', (route) => route.fulfill({
+    headers: { 'access-control-allow-origin': devOrigin },
+    json: { uid: 'browser-fixture', email: null, email_verified: false },
+  }))
   await page.goto('/')
-  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const theme = page.getByRole('switch', { name: 'Dark mode' })
   const root = page.locator('html')
-  await expect(theme).toHaveValue('system')
+  await expect(root).toHaveAttribute('data-theme-preference', 'system')
+  await expect(theme).toBeChecked()
+  const indicator = theme.locator('.theme-toggle-indicator')
+  await expect(indicator).toHaveCSS('transition-duration', '0.25s')
   await expect(root).toHaveCSS('color-scheme', 'dark')
   await page.emulateMedia({ colorScheme: 'light' })
   await expect(root).toHaveAttribute('data-theme', 'light')
-  await theme.selectOption('dark')
+  await expect(theme).not.toBeChecked()
+  await expect.poll(async () => (await indicator.boundingBox())!.x - (await theme.boundingBox())!.x).toBeLessThan(10)
+  const lightX = (await indicator.boundingBox())!.x
+  await theme.click()
+  await expect.poll(async () => (await indicator.boundingBox())!.x - lightX).toBeGreaterThan(30)
   await page.reload()
-  await expect(theme).toHaveValue('dark')
+  await expect(root).toHaveAttribute('data-theme-preference', 'dark')
+  await expect(theme).toBeChecked()
   await expect(root).toHaveCSS('color-scheme', 'dark')
   await page.emulateMedia({ colorScheme: 'dark' })
   await theme.focus()
   await expect(theme).toBeFocused()
-  await theme.press('l')
-  await expect(theme).toHaveValue('light')
+  await theme.press('Space')
+  await expect(theme).not.toBeChecked()
+  await expect(theme).toHaveCSS('outline-style', 'solid')
   await expect(root).toHaveAttribute('data-theme', 'light')
   await page.reload()
-  await expect(theme).toHaveValue('light')
+  await expect(root).toHaveAttribute('data-theme-preference', 'light')
   await expect(root).toHaveCSS('color-scheme', 'light')
-  await theme.selectOption('system')
+  await page.getByRole('link', { name: 'Account' }).click()
+  const system = page.getByRole('button', { name: 'Use system appearance' })
+  await expect(system).toHaveAttribute('aria-pressed', 'false')
+  await system.click()
+  await expect(system).toHaveAttribute('aria-pressed', 'true')
   await page.reload()
-  await expect(theme).toHaveValue('system')
+  await expect(root).toHaveAttribute('data-theme-preference', 'system')
   await expect(root).toHaveCSS('color-scheme', 'dark')
 })
 
@@ -40,19 +59,20 @@ test('invalid and unavailable preference storage keep direct routes usable', asy
     }
   })
   const root = page.locator('html')
-  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const theme = page.getByRole('switch', { name: 'Dark mode' })
   for (const mode of ['invalid', 'blocked']) {
     await page.goto(`/weather?storage=${mode}`)
-    await expect(theme).toHaveValue('system')
+    await expect(root).toHaveAttribute('data-theme-preference', 'system')
     await expect(root).toHaveAttribute('data-theme', 'dark')
     await expect(page.getByRole('main', { name: 'AgriWeather Intelligence' })).toContainText('23 planned features')
-    await theme.selectOption('light')
+    await setAppearance(theme, 'light')
     await expect(root).toHaveAttribute('data-theme', 'light')
     await expect(page).toHaveURL(new RegExp(`/weather\\?storage=${mode}$`))
   }
   await page.reload()
   await expect(root).toHaveAttribute('data-theme', 'dark')
-  await expect(theme).toHaveValue('system')
+  await expect(root).toHaveAttribute('data-theme-preference', 'system')
+  await expect(theme).toBeChecked()
 })
 
 test('Light and Dark preserve Dashboard geometry, scroll, module status and API requests', async ({ page }) => {
@@ -65,7 +85,7 @@ test('Light and Dark preserve Dashboard geometry, scroll, module status and API 
   await page.goto('/')
   await expect(readiness(page)).toHaveText('Backend foundation ready')
   await expectRegistry(page)
-  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const theme = page.getByRole('switch', { name: 'Dark mode' })
   const measure = () => dashboard(page).evaluate(async (main) => {
     await document.fonts.ready
     const surfaces = [main, ...document.querySelectorAll('header, aside'), ...main.querySelectorAll('section, a[href]')]
@@ -73,13 +93,13 @@ test('Light and Dark preserve Dashboard geometry, scroll, module status and API 
   })
   for (const width of [768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 450 })
-    await theme.selectOption('light')
+    await setAppearance(theme, 'light')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
     await page.evaluate(() => window.scrollTo(0, 125))
     const scroll = await page.evaluate(() => window.scrollY)
     expect(scroll).toBeGreaterThan(0)
     const before = await measure()
-    await theme.selectOption('dark')
+    await setAppearance(theme, 'dark')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     const after = await measure()
     expect(after).toHaveLength(before.length)
@@ -95,7 +115,7 @@ test('Light and Dark preserve Dashboard geometry, scroll, module status and API 
   expect((await weatherMetadata).ok()).toBe(true)
   const weather = page.getByRole('main', { name: 'AgriWeather Intelligence' })
   await expect(weather).toContainText('23 planned features')
-  await theme.selectOption('light')
+  await setAppearance(theme, 'light')
   await expect(page).toHaveURL(/\/weather$/)
   await expect(weather).toContainText('23 planned features')
   expect(requests.sort()).toEqual([readinessPath, registryPath, modulePath('weather')].sort())
@@ -110,11 +130,12 @@ test('the showcase retains the draft and density, loads local type, and honors r
   const density = page.getByRole('combobox', { name: 'Display density' })
   await draft.fill('A retained preview')
   await density.selectOption('compact')
-  const theme = page.getByRole('combobox', { name: 'Theme' })
-  await theme.selectOption('dark')
+  const theme = page.getByRole('switch', { name: 'Dark mode' })
+  await setAppearance(theme, 'dark')
   await expect(draft).toHaveValue('A retained preview')
   await expect(density).toHaveValue('compact')
   await expect(page.locator('.brand-mark')).toHaveCSS('transition-duration', '0s')
+  await expect(theme.locator('.theme-toggle-indicator')).toHaveCSS('transition-duration', '0s')
   await page.getByRole('button', { name: 'Apply preview' }).click()
   await expect(page.getByRole('heading', { name: 'A retained preview' })).toBeVisible()
   const fontSamples = [['700 18px Manrope', 'FutureCrop'], ['400 16px Inter', 'Body'], ['400 16px "Noto Sans Devanagari"', 'खेती ₹']]
@@ -175,7 +196,7 @@ test('normal text, control boundaries and focus meet measured contrast in both t
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' })
   await page.goto('/')
   await expectRegistry(page)
-  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const theme = page.getByRole('switch', { name: 'Dark mode' })
   const measurements: Record<string, number> = {}
   async function measure(key: string, locator: Locator, target: number, part?: 'placeholder' | 'border' | 'focus') {
     const value = await renderedContrast(locator, part)
@@ -184,7 +205,7 @@ test('normal text, control boundaries and focus meet measured contrast in both t
   }
 
   for (const appearance of ['light', 'dark']) {
-    await theme.selectOption(appearance)
+    await setAppearance(theme, appearance)
     await expect(page.locator('html')).toHaveAttribute('data-theme', appearance)
     await measure(`${appearance} module text`, dashboard(page).getByRole('heading', { name: 'Planned modules' }), 4.5)
     await measure(`${appearance} muted text on panel`, dashboard(page).getByText('Registered modules', { exact: true }), 4.5)
@@ -209,7 +230,7 @@ test('normal text, control boundaries and focus meet measured contrast in both t
   const error = page.getByText('Enter a preview label.', { exact: true })
   await expect(error).toBeVisible()
   for (const appearance of ['light', 'dark']) {
-    await theme.selectOption(appearance)
+    await setAppearance(theme, appearance)
     await expect(page.locator('html')).toHaveAttribute('data-theme', appearance)
     const primary = page.getByRole('button', { name: 'Primary', exact: true })
     await measure(`${appearance} primary button`, primary, 4.5)
@@ -242,7 +263,7 @@ test('normal text, control boundaries and focus meet measured contrast in both t
   await page.goto('/')
   const unavailable = page.getByRole('status').filter({ hasText: 'Live module metadata unavailable' })
   for (const appearance of ['light', 'dark']) {
-    await theme.selectOption(appearance)
+    await setAppearance(theme, appearance)
     await expect(unavailable).toContainText('The backend could not be reached.')
     await measure(`${appearance} API error`, unavailable.getByText('The backend could not be reached. Check the connection and try again.'), 4.5)
     await measure(`${appearance} retry label`, page.getByRole('button', { name: 'Retry module discovery' }), 4.5)

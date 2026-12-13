@@ -7,11 +7,12 @@ import type { FarmInput, FarmProfile, FarmerInput } from '../src/api/profiles'
 import { RequireAuth } from '../src/auth/RequireAuth'
 import { AuthContext } from '../src/auth/useAuth'
 import type { AuthState, AuthUser } from '../src/auth/useAuth'
-import { ThemeSelector } from '../src/components/ui/ThemeSelector'
+import { ThemeToggle } from '../src/components/ui/ThemeToggle'
 import { FarmProfilePage } from '../src/pages/profiles/FarmProfilePage'
 import { FarmerProfilePage } from '../src/pages/profiles/FarmerProfilePage'
 import { ThemeProvider } from '../src/theme/ThemeProvider'
 import { deferred, errorEnvelope, jsonResponse, mockFetch, sentinel } from './fixtures/api'
+import { deviceCoordinates, mockDeviceCoordinates, reverseLocationFixture } from './fixtures/deviceLocation'
 import { exampleLocations } from './fixtures/weather'
 
 const owner = { uid: 'owner-fixture', getIdToken: async () => 'fixture.owner.token' }
@@ -32,7 +33,7 @@ function mount(path: string, user: AuthUser | null = owner) {
   function element(current: AuthUser | null) {
     const auth: AuthState = { status: 'ready', user: current, session }
     return <ThemeProvider><AuthContext value={auth}>
-      <ThemeSelector />
+      <ThemeToggle />
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route element={<RequireAuth />}>
@@ -123,7 +124,7 @@ test('farm location search, native validation, measurements, and theme preserve 
   await user.selectOptions(screen.getByRole('combobox', { name: 'Area unit' }), 'acre')
   await user.type(screen.getByRole('spinbutton', { name: 'Nitrogen (mg/kg)' }), '0')
   await user.type(screen.getByRole('textbox', { name: /current crops/i }), 'Rice, Pulses')
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Theme' }), 'dark')
+  await user.click(screen.getByRole('switch', { name: 'Dark mode' }))
   expect(farmName).toHaveValue('Fixture field')
   expect(area).toHaveValue(2)
   await user.click(screen.getByRole('button', { name: 'Save profile' }))
@@ -154,6 +155,64 @@ test('failed loading and saving use safe errors and preserve editable data', asy
   expect(await screen.findByText('Profile change could not be confirmed')).toBeVisible()
   expect(name).toHaveValue('Retain this draft')
   expect(screen.queryByText(sentinel)).not.toBeInTheDocument()
+})
+
+test.each([
+  { city: 'Fixture city', district: 'Fixture district', source: 'coordinates' },
+  { city: 'Fixture city', district: '', source: undefined },
+  { city: '', district: '', source: 'reverseGeocoding' },
+])('farm GPS populates available fields and keeps edits and the original coordinates', async ({ city, district, source }) => {
+  const user = userEvent.setup()
+  mockDeviceCoordinates()
+  let saved: FarmInput | undefined
+  mockFetch(async (request) => {
+    if (request.url.startsWith('https://api.bigdatacloud.net/')) {
+      expect(request.credentials).toBe('omit')
+      expect(request.headers.has('Authorization')).toBe(false)
+      return jsonResponse({ lookupSource: source, city, countryCode: 'IN', principalSubdivisionCode: 'IN-BR', localityInfo: {
+        administrative: [
+          { name: 'Bihar', isoCode: 'IN-BR', adminLevel: 4 },
+          { name: 'Fixture sub-district', adminLevel: 6 },
+          ...(district ? reverseLocationFixture.localityInfo.administrative : []),
+        ],
+      } })
+    }
+    expect(request.headers.get('Authorization')).toBe('Bearer fixture.owner.token')
+    if (request.method === 'GET') return jsonResponse({ ...sampleFarm, district: 'Previous district' })
+    saved = await request.json() as FarmInput
+    return jsonResponse({ ...saved, ...timestamps, area_hectares: 0.80937128448 })
+  })
+  mount('/farm-profile')
+  await user.click(await screen.findByRole('button', { name: 'Edit farm profile' }))
+  await user.click(screen.getByRole('button', { name: 'Use my location' }))
+  await user.click(screen.getByRole('button', { name: /share device location/i }))
+  const localityInput = screen.getByRole('textbox', { name: /locality/i })
+  expect(localityInput).toHaveValue(city)
+  expect(screen.getByRole('textbox', { name: /state/i })).toHaveValue('Bihar')
+  expect(screen.getByRole('textbox', { name: /district/i })).toHaveValue(district)
+  await user.clear(localityInput)
+  await user.type(localityInput, 'Edited locality')
+  await user.click(screen.getByRole('button', { name: 'Save profile' }))
+  expect(await screen.findByText('Farm profile saved.')).toBeVisible()
+  expect(saved).toMatchObject({ coordinates: deviceCoordinates, locality: 'Edited locality', state: 'Bihar', district: district || null })
+})
+
+test('switching accounts aborts a farm GPS lookup and rejects its late result', async () => {
+  const user = userEvent.setup()
+  const lookup = deferred<Response>()
+  mockDeviceCoordinates()
+  const fetch = mockFetch(async (request) => request.url.startsWith('https://api.bigdatacloud.net/') ? lookup.promise : jsonResponse(null))
+  const app = mount('/farm-profile')
+  await user.click(await screen.findByRole('button', { name: 'Create farm profile' }))
+  await user.click(screen.getByRole('button', { name: 'Use my location' }))
+  await user.click(screen.getByRole('button', { name: /share device location/i }))
+  const pending = fetch.mock.calls.find(([request]) => request.url.startsWith('https://api.bigdatacloud.net/'))?.[0]
+  app.switchUser(other)
+  expect(pending?.signal.aborted).toBe(true)
+  await act(async () => lookup.resolve(jsonResponse(reverseLocationFixture)))
+  await user.click(await screen.findByRole('button', { name: 'Create farm profile' }))
+  expect(screen.getByRole('textbox', { name: /locality/i })).toHaveValue('')
+  expect(screen.queryByText('Fixture village')).not.toBeInTheDocument()
 })
 
 test('delete requires confirmation and removes only the displayed farm', async () => {

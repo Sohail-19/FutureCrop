@@ -105,6 +105,18 @@
       background-color: CanvasText;
       forced-color-adjust: none;
     }
+
+    .theme-toggle-indicator {
+      background-color: Highlight;
+      border-color: Highlight;
+      forced-color-adjust: none;
+    }
+
+    .theme-toggle[aria-checked="false"] svg:first-of-type,
+    .theme-toggle[aria-checked="true"] svg:last-of-type {
+      color: HighlightText;
+      forced-color-adjust: none;
+    }
   }
 
   .field-control {

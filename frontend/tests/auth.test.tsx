@@ -186,7 +186,7 @@ test('restores persisted Firebase session after remount and retains identity dur
   expect(sdk.initializeAuth).toHaveBeenCalledTimes(2)
   const tokensBeforeTheme = fakeUser.getIdToken.mock.calls.length
   const observersBeforeTheme = sdk.observe.mock.calls.length
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Theme' }), 'dark')
+  await userEvent.click(screen.getByRole('switch', { name: 'Dark mode' }))
   expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
   expect(screen.getByText(verifiedIdentity.email)).toBeVisible()
   expect(fakeUser.getIdToken).toHaveBeenCalledTimes(tokensBeforeTheme)

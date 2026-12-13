@@ -2,6 +2,8 @@ import { useCallback, useState } from 'react'
 import type { ReadOptions } from '../../api/client'
 import { getWeatherForecast } from '../../api/weather'
 import type { WeatherForecast } from '../../api/weather'
+import { useAuth } from '../../auth/useAuth'
+import type { AuthUser } from '../../auth/useAuth'
 import { Icon } from '../../components/Icon'
 import { ApiErrorState } from '../../components/shared/ApiErrorState'
 import { Card } from '../../components/ui/Card'
@@ -13,6 +15,7 @@ import { BackToDashboard } from '../BackToDashboard'
 import { ModulePageIntro } from '../ModulePageIntro'
 import { LocationSelector } from './LocationSelector'
 import type { SelectedLocation } from './LocationSelector'
+import { SavedFarmLocation } from './SavedFarmLocation'
 import { describeWeather, forecastTimes, formatMetric, formatProbability, formatWindFrom } from './weatherFormatting'
 
 import { WeatherAnalysis, WeatherSectionHeading } from './WeatherAnalysis'
@@ -155,20 +158,35 @@ function SelectedForecast({ location }: { location: SelectedLocation }) {
   return <ForecastDetails data={state.data} location={location} />
 }
 
+function WeatherLocations({ user, publicLocation, onSelectPublic }: {
+  user: AuthUser | null
+  publicLocation: SelectedLocation | null
+  onSelectPublic: (location: SelectedLocation) => void
+}) {
+  const [saved, setSaved] = useState<{ location: SelectedLocation; selection: number } | null>(null)
+  const location = saved?.location ?? publicLocation
+  return <div className="grid gap-5">
+    {user && <SavedFarmLocation user={user} onSelect={(next) => setSaved((previous) => ({ location: next, selection: (previous?.selection ?? 0) + 1 }))} />}
+    <LocationSelector key={saved?.selection ?? 0} location={location}
+      onSelect={(next) => { setSaved(null); onSelectPublic(next) }} />
+    {location ? <SelectedForecast location={location} /> : (
+      <section aria-label="Weather forecast"><EmptyState heading="Select a location to see the forecast"
+        description="Search Indian places, use your device location, or enter coordinates." /></section>
+    )}
+  </div>
+}
+
 export function WeatherPage({ module }: { module: ModuleNavigationItem }) {
-  const [location, setLocation] = useState<SelectedLocation | null>(null)
+  const auth = useAuth()
+  const user = auth.status === 'ready' ? auth.user : null
+  const [publicLocation, setPublicLocation] = useState<SelectedLocation | null>(null)
   return (
     <div className="weather-dashboard min-w-0">
       <BackToDashboard />
       <ModulePageIntro module={module} description="Local forecasts, field conditions, and weather trends for your selected location."
         summary="Forecasts are available. Agricultural advisories are planned." />
-      <div className="grid gap-5">
-        <LocationSelector location={location} onSelect={setLocation} />
-        {location ? <SelectedForecast location={location} /> : (
-          <section aria-label="Weather forecast"><EmptyState heading="Select a location to see the forecast"
-            description="Search Indian places, use your device location, or enter coordinates." /></section>
-        )}
-      </div>
+      <WeatherLocations key={user ? 'account:' + user.uid : 'public'} user={user}
+        publicLocation={publicLocation} onSelectPublic={setPublicLocation} />
     </div>
   )
 }

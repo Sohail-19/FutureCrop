@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef } from 'react'
+import type { ComponentPropsWithRef } from 'react'
 import { Spinner } from './Spinner'
 
 const variants = {
@@ -15,7 +15,7 @@ const sizes = {
   lg: 'min-h-13 px-5 py-3 text-base',
 }
 
-type ButtonProps = ComponentPropsWithoutRef<'button'> & {
+type ButtonProps = ComponentPropsWithRef<'button'> & {
   variant?: keyof typeof variants
   size?: keyof typeof sizes
   loading?: boolean

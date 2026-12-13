@@ -2,17 +2,19 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import fieldOrbit from '../assets/illustrations/field-orbit.svg'
+import { Icon } from '../components/Icon'
 import { Brand } from '../components/layout/Brand'
 import { Alert } from '../components/ui/Alert'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { Input } from '../components/ui/Input'
 import { Spinner } from '../components/ui/Spinner'
-import { ThemeSelector } from '../components/ui/ThemeSelector'
+import { ThemeToggle } from '../components/ui/ThemeToggle'
 import { authMessage, resetConfirmation, resetWasAccepted } from './authMessages'
 import type { AuthAction } from './authMessages'
 import { authSetupMessage, readReturnPath } from './navigation'
 import { useAuth } from './useAuth'
+import './auth.css'
 
 const copy = {
   login: { title: 'Welcome back', description: 'Sign in to your FutureCrop account.', button: 'Sign in', loading: 'Signing in…' },
@@ -28,15 +30,13 @@ function PasswordInput({ name, label, newPassword, error, onEdit }: {
   name: 'password' | 'confirm'; label: string; newPassword: boolean; error?: string; onEdit: () => void
 }) {
   const [visible, setVisible] = useState(false)
-  return <div className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
-    <Input name={name} label={label} type={visible ? 'text' : 'password'} required maxLength={4096}
+  return <Input name={name} label={label} type={visible ? 'text' : 'password'} required maxLength={4096}
       autoComplete={newPassword ? 'new-password' : 'current-password'} error={error}
-      helperText={newPassword && name === 'password' && !error ? 'Use at least 8 characters.' : undefined} onChange={onEdit} />
-    <Button size="sm" variant="ghost" className="justify-self-start sm:mt-6"
-      aria-label={(visible ? 'Hide ' : 'Show ') + label.toLowerCase()} onClick={() => setVisible(!visible)}>
-      {visible ? 'Hide' : 'Show'}
-    </Button>
-  </div>
+      helperText={newPassword && name === 'password' && !error ? 'Use at least 8 characters.' : undefined} onChange={onEdit}
+      endControl={<Button size="sm" variant="ghost" className="min-w-11 px-2"
+        aria-label={(visible ? 'Hide ' : 'Show ') + label.toLowerCase()} onClick={() => setVisible(!visible)}>
+        <Icon name={visible ? 'eyeOff' : 'eye'} className="size-4.5" />
+      </Button>} />
 }
 
 function AuthForm({ action, returnTo }: { action: AuthAction; returnTo: string }) {
@@ -106,12 +106,14 @@ function AuthForm({ action, returnTo }: { action: AuthAction; returnTo: string }
           autoComplete="email" autoCapitalize="none" error={errors.email} onChange={() => edit('email')} />
         {!resetting && <PasswordInput name="password" label="Password" newPassword={registering} error={errors.password} onEdit={() => edit('password')} />}
         {registering && <PasswordInput name="confirm" label="Confirm password" newPassword error={errors.confirm} onEdit={() => edit('confirm')} />}
-        <Button type="submit" loading={pending} loadingText={copy[action].loading} className="w-full">{copy[action].button}</Button>
+        {action === 'login' && <Link className={linkStyle + ' justify-self-end text-sm'} to="/forgot-password" state={loginState}>Forgot your password?</Link>}
+        <Button type="submit" loading={pending} loadingText={copy[action].loading} className="w-full">
+          {copy[action].button}<Icon name="forward" className="size-4" />
+        </Button>
       </fieldset>
     </form>
-    <div className="grid gap-2 text-sm">
+    <div className="border-t border-line pt-4 text-sm text-muted">
       {action === 'login' ? <>
-        <Link className={linkStyle} to="/forgot-password" state={loginState}>Forgot your password?</Link>
         <p>New to FutureCrop? <Link className={linkStyle} to="/register" state={loginState}>Create an account</Link></p>
       </> : <Link className={linkStyle} to="/login" state={loginState}>Back to sign in</Link>}
     </div>
@@ -136,25 +138,33 @@ export function AuthPage({ action }: { action: AuthAction }) {
   }
 
   return (
-    <div className="workspace-shell min-h-dvh">
-      <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-6">
-        <Link to="/" className="rounded-control"><Brand /></Link>
-        <ThemeSelector />
+    <div className="workspace-shell auth-workspace min-h-dvh">
+      <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-7 sm:py-5">
+        <Link to="/" className="inline-flex min-h-11 items-center rounded-control"><Brand /></Link>
+        <ThemeToggle />
       </header>
-      <main className="mx-auto grid max-w-6xl gap-4 px-4 pb-8 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div aria-hidden="true" className="relative isolate hidden min-h-[30rem] overflow-hidden rounded-panel border border-line bg-hero p-7 text-hero-ink md:block">
-          <img src={fieldOrbit} alt="" className="absolute inset-x-0 bottom-0 -z-10 h-[68%] w-full object-cover object-center" />
-          <div className="absolute inset-0 -z-10 bg-linear-to-b from-hero from-24% to-transparent to-75%" />
-          <p className="max-w-xs font-heading text-3xl font-bold lg:text-4xl">Intelligence for smarter farming</p>
+      <main className="auth-layout mx-auto grid max-w-6xl gap-4 px-4 pt-3 pb-8 sm:px-7 md:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] md:gap-5 md:pt-8">
+        <div className="auth-landscape relative isolate hidden min-h-[34rem] overflow-hidden rounded-panel border border-line p-7 md:block lg:p-10">
+          <img src={fieldOrbit} alt="" width="880" height="480" className="auth-landscape-art absolute inset-x-0 bottom-0 -z-10 h-[72%] w-full object-cover object-center" />
+          <div className="auth-landscape-wash absolute inset-0 -z-10" />
+          <div>
+            <p className="font-heading text-[clamp(1.75rem,3.35vw,3.25rem)] leading-[1.08] font-bold tracking-tight">Intelligence for <span className="auth-landscape-accent">smarter farming</span></p>
+            <p className="mt-4 max-w-[22rem] text-sm leading-relaxed lg:text-base">Local forecasts and a private place to keep your farm details.</p>
+          </div>
         </div>
-        <Card surface="elevated" className="self-start">
-          <div className="grid gap-5 p-1 sm:p-3">
+        <Card surface="glass" className="auth-panel grid content-center">
+          <div className="mx-auto grid w-full max-w-md gap-5 p-1 sm:p-3 lg:p-5">
             <div>
-              <h1 ref={title} tabIndex={-1} className="text-3xl font-bold tracking-tight">{heading}</h1>
-              <p className="mt-2 text-sm text-muted">{description}</p>
+              <span className="auth-panel-mark mb-4 inline-grid size-11 place-items-center rounded-control" data-domain="crop">
+                <Icon name={action === 'register' ? 'account' : 'lock'} />
+              </span>
+              <h1 ref={title} tabIndex={-1} className="w-fit rounded-control text-[clamp(1.75rem,3vw,2.55rem)] leading-tight font-bold tracking-tight wrap-anywhere">{heading}</h1>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{description}</p>
             </div>
             <AuthForm key={action} action={action} returnTo={returnTo} />
-            <Link className={linkStyle + ' w-fit text-sm'} to="/">Back to Dashboard</Link>
+            <Link className="inline-flex min-h-11 w-fit items-center gap-2 rounded-control text-sm font-semibold text-action-ink hover:underline" to="/">
+              <Icon name="back" className="size-4" />Back to Dashboard
+            </Link>
           </div>
         </Card>
       </main>

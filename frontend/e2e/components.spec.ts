@@ -1,5 +1,5 @@
 import { expectShowcaseGeometry, glassTextContrast } from './componentChecks'
-import { expect, test } from './fixtures'
+import { expect, test, setAppearance } from './fixtures'
 import { apiOrigin } from './servers'
 
 test('showcase preserves Light and Dark geometry, state and requests at the approved widths', async ({ page }) => {
@@ -50,13 +50,13 @@ test('component motion is bounded and reduced motion keeps loading content visib
 test('glass has readable composited text and the unsupported-filter branch stays usable', async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/dev/design-system')
-  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const theme = page.getByRole('switch', { name: 'Dark mode' })
   const card = page.locator('.glass-surface')
   const measurements: Record<string, unknown> = {}
   const sizes: Record<string, { width: number; height: number }> = {}
   await expect(card).toHaveCSS('backdrop-filter', 'blur(16px)')
   for (const appearance of ['light', 'dark']) {
-    await theme.selectOption(appearance)
+    await setAppearance(theme, appearance)
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
     await expect(card).toHaveCSS('background-color', /rgba\(/)
     const box = (await card.boundingBox())!
@@ -83,7 +83,7 @@ test('glass has readable composited text and the unsupported-filter branch stays
   await expect(card).toHaveCSS('backdrop-filter', 'none')
   expect(disabledQueries).toBe(1)
   for (const [appearance, solid] of Object.entries({ light: 'rgb(255, 255, 255)', dark: 'rgb(22, 56, 46)' })) {
-    await theme.selectOption(appearance)
+    await setAppearance(theme, appearance)
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
     await expect(card).toHaveCSS('background-color', solid)
     await expect(card).toHaveCSS('border-top-style', 'solid')

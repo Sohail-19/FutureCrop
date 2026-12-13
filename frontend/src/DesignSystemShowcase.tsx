@@ -12,7 +12,7 @@ import { PageHeader } from './components/ui/PageHeader'
 import { Select } from './components/ui/Select'
 import { Skeleton } from './components/ui/Skeleton'
 import { Spinner } from './components/ui/Spinner'
-import { ThemeSelector } from './components/ui/ThemeSelector'
+import { ThemeToggle } from './components/ui/ThemeToggle'
 import { moduleNavigation } from './navigation/modules'
 
 const buttonVariants = [
@@ -104,7 +104,7 @@ export function DesignSystemShowcase() {
 
       <div className="sticky top-0 z-10 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-line bg-elevated px-4 py-2">
         <Brand />
-        <ThemeSelector />
+        <ThemeToggle />
       </div>
 
       <section aria-labelledby="surfaces" className="mt-9">

@@ -1,5 +1,5 @@
 import { glassTextContrast } from './componentChecks'
-import { dashboard, expect, expectRegistry, readiness, readinessPath, registryPath, test } from './fixtures'
+import { dashboard, expect, expectRegistry, readiness, readinessPath, registryPath, test, setAppearance } from './fixtures'
 import { apiOrigin } from './servers'
 
 const cardPaths = ['/weather', '/crop', '/market', '/schemes', '/assistant']
@@ -17,11 +17,11 @@ test('the Dashboard uses Weather-first order and balanced theme-invariant bento 
   const cards = dashboard(page).getByRole('link')
   await expect(cards).toHaveCount(5)
   expect(await cards.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).toEqual(cardPaths)
-  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const theme = page.getByRole('switch', { name: 'Dark mode' })
   const heroArt = page.locator('.dashboard-hero-art img')
   await heroArt.evaluate((node: HTMLImageElement) => node.decode())
   const lightArt = await heroArt.screenshot()
-  await theme.selectOption('dark')
+  await setAppearance(theme, 'dark')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   expect((await heroArt.screenshot()).equals(lightArt)).toBe(false)
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
@@ -34,10 +34,10 @@ test('the Dashboard uses Weather-first order and balanced theme-invariant bento 
   for (const width of [320, 393, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     await page.evaluate(() => window.scrollTo(0, 0))
-    await theme.selectOption('light')
+    await setAppearance(theme, 'light')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
     const light = await bounds()
-    await theme.selectOption('dark')
+    await setAppearance(theme, 'dark')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     const dark = await bounds()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
@@ -96,10 +96,10 @@ test('workspace text meets composited contrast in both themes', async ({ page },
   await page.goto('/')
   await expectRegistry(page)
   await expect(readiness(page)).toHaveText('Backend foundation ready')
-  const theme = page.getByRole('combobox', { name: 'Theme' })
+  const theme = page.getByRole('switch', { name: 'Dark mode' })
   const measurements: Record<string, unknown> = {}
   for (const appearance of ['light', 'dark']) {
-    await theme.selectOption(appearance)
+    await setAppearance(theme, appearance)
     await expect(page.locator('html')).toHaveAttribute('data-theme', appearance)
     const hero = await glassTextContrast(page.locator('.dashboard-hero-copy'), 'h1, .dashboard-hero-emphasis, .dashboard-hero-description, .dashboard-hero-action > span', true)
     const registry = await glassTextContrast(page.locator('.registry-glass'), 'p, dt, dd')

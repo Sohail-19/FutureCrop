@@ -1,22 +1,11 @@
-import { expect, test } from './fixtures'
+import { sampleFarm, sampleFarmer } from '../tests/fixtures/profiles'
+import { forecastFixture } from '../tests/fixtures/weather'
+import { mockBrowserSession } from './profileFixtures'
+import { expect, test, setAppearance } from './fixtures'
 import { apiOrigin, devOrigin } from './servers'
 
 test('protected profile editor validates, saves and preserves input while changing themes', async ({ page }) => {
-  // Isolated fixture modules. The test never initializes the real Firebase SDK or reads persisted user data.
-  const javascript = 'application/javascript'
-  await page.route('**/src/auth/config.ts*', (route) => route.fulfill({
-    contentType: javascript,
-    body: 'export const getFirebaseWebConfig = () => ({ fixture: true })',
-  }))
-  await page.route('**/src/auth/firebase.ts*', (route) => route.fulfill({
-    contentType: javascript,
-    body: `export function createAuthSession() {
-      return { observe(onUser) {
-        onUser({ uid: 'browser-fixture', getIdToken: async () => 'browser.fixture.token' })
-        return () => {}
-      } }
-    }`,
-  }))
+  await mockBrowserSession(page, true)
   const writes: unknown[] = []
   await page.route(apiOrigin + '/api/v1/profile', async (route) => {
     const request = route.request()
@@ -47,7 +36,7 @@ test('protected profile editor validates, saves and preserves input while changi
   const name = form.getByRole('textbox', { name: 'Full name' })
   await name.fill('Browser fixture farmer')
   await form.getByRole('textbox', { name: /phone/i }).fill('+91 99999 00000')
-  await page.getByRole('combobox', { name: 'Theme' }).selectOption('dark')
+  await setAppearance(page.getByRole('switch', { name: 'Dark mode' }), 'dark')
   await expect(name).toHaveValue('Browser fixture farmer')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(393)
   await form.getByRole('button', { name: 'Save profile' }).click()
@@ -61,4 +50,88 @@ test('protected profile editor validates, saves and preserves input while changi
   await form.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.getByText('Browser fixture farmer')).toBeVisible()
   expect(writes).toHaveLength(1)
+})
+
+test('account links and profile layout stay usable across themes and viewport widths', async ({ page }) => {
+  await mockBrowserSession(page, true)
+  const requests: string[] = []
+  const identity = { uid: 'browser-fixture', email: 'demo@example.test', email_verified: true }
+  const data = { '/api/v1/auth/me': identity, '/api/v1/profile': sampleFarmer, '/api/v1/farm': sampleFarm }
+  for (const [path, value] of Object.entries(data)) {
+    await page.route(apiOrigin + path, (route) => {
+      expect(route.request().headers().authorization).toBe('Bearer browser.fixture.token')
+      requests.push(path)
+      return route.fulfill({ headers: { 'access-control-allow-origin': devOrigin }, json: value })
+    })
+  }
+
+  await page.goto('/account')
+  await expect(page.getByText('demo@example.test')).toBeVisible()
+  await expect(page.getByText('Verified', { exact: true })).toBeVisible()
+  const account = page.getByRole('main', { name: 'Account' })
+  await account.getByRole('link', { name: 'Farmer profile' }).click()
+  await expect(page.getByText(sampleFarmer.full_name)).toBeVisible()
+  await page.getByRole('link', { name: 'Farm profile', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit farm profile' }).click()
+  const name = page.getByRole('textbox', { name: 'Farm name' })
+  await name.fill('Fixture draft survives theme changes')
+  const theme = page.getByRole('switch', { name: 'Dark mode' })
+  const layout = () => page.locator('main .profile-workspace section, main form, main h1').evaluateAll((nodes) => nodes.flatMap((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect()
+    return [x, y + scrollY, width, height]
+  }))
+
+  for (const width of [320, 393, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await setAppearance(theme, 'light')
+    const light = await layout()
+    await setAppearance(theme, 'dark')
+    const dark = await layout()
+    expect(Math.max(...light.map((value, index) => Math.abs(value - dark[index])))).toBeLessThanOrEqual(0.6)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    await expect(name).toHaveValue('Fixture draft survives theme changes')
+  }
+
+  expect(requests).toEqual(['/api/v1/auth/me', '/api/v1/profile', '/api/v1/farm'])
+  await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click()
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  await expect(page.getByText('Fixture draft survives theme changes')).toHaveCount(0)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+})
+
+test('saved farm weather requires selection and clears on sign-out', async ({ page }) => {
+  await mockBrowserSession(page, true)
+  const headers = { 'access-control-allow-origin': devOrigin }
+  const requests: string[] = []
+  await page.route(apiOrigin + '/api/v1/farm', (route) => {
+    expect(route.request().headers().authorization).toBe('Bearer browser.fixture.token')
+    requests.push('farm')
+    return route.fulfill({ headers, json: sampleFarm })
+  })
+  await page.route(apiOrigin + '/api/v1/weather/forecast?*', (route) => {
+    expect(route.request().headers()).not.toHaveProperty('authorization')
+    const query = new URL(route.request().url()).searchParams
+    const coordinates = { latitude: Number(query.get('latitude')), longitude: Number(query.get('longitude')) }
+    expect(coordinates).toEqual(sampleFarm.coordinates)
+    requests.push('forecast')
+    return route.fulfill({ headers, json: forecastFixture(coordinates) })
+  })
+
+  await page.goto('/weather')
+  const saved = page.getByRole('button', { name: 'Use saved farm location' })
+  await expect(saved).toBeVisible()
+  expect(requests).toEqual(['farm'])
+  await saved.click()
+  const current = page.getByRole('region', { name: 'Current conditions' })
+  await expect(current).toContainText('Demo Village')
+  await setAppearance(page.getByRole('switch', { name: 'Dark mode' }), 'dark')
+  await expect(current).toContainText('Demo Village')
+  expect(requests).toEqual(['farm', 'forecast'])
+  await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click()
+  await expect(page).toHaveURL(/\/weather$/)
+  await expect(saved).toHaveCount(0)
+  await expect(current).toHaveCount(0)
+  await expect(page.getByText(/Demo Village|Demo Greenfield Farm/)).toHaveCount(0)
+  await expect(page.getByRole('searchbox', { name: /Search Indian places/ })).toBeVisible()
 })

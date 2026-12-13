@@ -3,8 +3,9 @@ import { accountPath } from '../../auth/navigation'
 import { SignOutButton } from '../../auth/SignOutButton'
 import { useAuth } from '../../auth/useAuth'
 import { dashboard } from '../../navigation/modules'
+import { Icon } from '../Icon'
 import { BackendStatus } from '../shared/BackendStatus'
-import { ThemeSelector } from '../ui/ThemeSelector'
+import { ThemeToggle } from '../ui/ThemeToggle'
 import { Brand } from './Brand'
 import { MobileDrawer } from './MobileDrawer'
 
@@ -12,7 +13,7 @@ export function Header({ pageName, onDesktopClose }: { pageName: string; onDeskt
   const { pathname } = useLocation()
   const auth = useAuth()
   const signedIn = auth.status === 'ready' && auth.user !== null
-  const accountLink = 'inline-flex min-h-11 items-center rounded-control px-2.5 text-sm font-semibold text-action-ink hover:bg-neutral-soft'
+  const accountLink = 'inline-flex min-h-11 items-center gap-1.5 rounded-control border border-line bg-elevated px-2.5 text-sm font-semibold text-action-ink hover:bg-neutral-soft motion-safe:transition-colors'
 
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-surface shadow-panel">
@@ -21,7 +22,7 @@ export function Header({ pageName, onDesktopClose }: { pageName: string; onDeskt
           <Brand />
         </Link>
         <div className="col-start-2 row-start-1 lg:ms-3">
-          <ThemeSelector />
+          <ThemeToggle />
         </div>
         <div className="col-start-3 row-start-1 justify-self-end lg:hidden">
           <MobileDrawer key={pathname} onDesktopClose={onDesktopClose} />
@@ -34,9 +35,11 @@ export function Header({ pageName, onDesktopClose }: { pageName: string; onDeskt
           <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2">
             <BackendStatus className="shrink-0" />
             {signedIn ? <>
-              <Link className={accountLink} to={accountPath}>Account</Link>
+              <Link className={accountLink} to={accountPath} aria-current={pathname === accountPath ? 'page' : undefined}>
+                <Icon name="account" className="size-4" />Account
+              </Link>
               <SignOutButton />
-            </> : auth.status !== 'loading' && <Link className={accountLink} to="/login">Sign in</Link>}
+            </> : auth.status !== 'loading' && <Link className={accountLink} to="/login"><Icon name="account" className="size-4" />Sign in</Link>}
           </div>
         </div>
       </div>

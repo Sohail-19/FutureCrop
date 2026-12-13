@@ -4,7 +4,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../src/App'
-import { ThemeSelector } from '../src/components/ui/ThemeSelector'
+import { ThemeToggle, UseSystemAppearance } from '../src/components/ui/ThemeToggle'
 import { ThemeProvider } from '../src/theme/ThemeProvider'
 import { darkScheme, themeKey } from '../src/theme/preference'
 import { jsonResponse, mockFetch, registryModules } from './fixtures/api'
@@ -33,12 +33,12 @@ function mockSystem(matches: boolean) {
   }
 }
 
-function renderSelector() {
-  return render(<ThemeProvider><ThemeSelector /></ThemeProvider>)
+function renderToggle() {
+  return render(<ThemeProvider><ThemeToggle /></ThemeProvider>)
 }
 
-function selector() {
-  return screen.getByRole('combobox', { name: 'Theme' })
+function toggle() {
+  return screen.getByRole('switch', { name: 'Dark mode' })
 }
 
 function clearPreference() {
@@ -63,8 +63,9 @@ test.each([
 ])('initial preference %s resolves through the validated theme policy', (stored, preference, resolved) => {
   mockSystem(true)
   if (stored !== null) localStorage.setItem(themeKey, stored)
-  renderSelector()
-  expect(selector()).toHaveValue(preference)
+  renderToggle()
+  expect(toggle()).toHaveAttribute('aria-checked', String(resolved === 'dark'))
+  expect(root).toHaveAttribute('data-theme-preference', preference)
   expect(root).toHaveAttribute('data-theme', resolved)
   expect(localStorage.getItem(themeKey)).toBe(stored)
 })
@@ -73,8 +74,8 @@ test('the provider adopts the validated bootstrap preference without a second st
   mockSystem(true)
   root.dataset.themePreference = 'light'
   const getItem = vi.spyOn(Storage.prototype, 'getItem')
-  renderSelector()
-  expect(selector()).toHaveValue('light')
+  renderToggle()
+  expect(toggle()).not.toBeChecked()
   expect(root).toHaveAttribute('data-theme', 'light')
   expect(getItem).not.toHaveBeenCalled()
 })
@@ -83,20 +84,21 @@ test('when storage access fails the theme still follows the system and accepts a
   const user = userEvent.setup()
   mockSystem(true)
   vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => { throw new DOMException('Unavailable', 'SecurityError') })
-  renderSelector()
-  expect(selector()).toHaveValue('system')
+  renderToggle()
+  expect(toggle()).toBeChecked()
+  expect(root).toHaveAttribute('data-theme-preference', 'system')
   expect(root).toHaveAttribute('data-theme', 'dark')
-  await user.selectOptions(selector(), 'light')
+  await user.click(toggle())
   expect(root).toHaveAttribute('data-theme', 'light')
-  expect(selector()).toHaveValue('light')
+  expect(toggle()).not.toBeChecked()
 })
 
 test('a storage write error preserves the working in-memory selection', async () => {
   const user = userEvent.setup()
   mockSystem(false)
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('Full', 'QuotaExceededError') })
-  renderSelector()
-  await user.selectOptions(selector(), 'dark')
+  renderToggle()
+  await user.click(toggle())
   expect(root).toHaveAttribute('data-theme', 'dark')
   expect(localStorage.getItem(themeKey)).toBeNull()
 })
@@ -104,18 +106,25 @@ test('a storage write error preserves the working in-memory selection', async ()
 test('only System subscribes, explicit changes persist, and StrictMode cleans up listeners', async () => {
   const user = userEvent.setup()
   const system = mockSystem(false)
-  const { unmount } = render(<StrictMode><ThemeProvider><ThemeSelector /></ThemeProvider></StrictMode>)
+  const { unmount } = render(<StrictMode><ThemeProvider><ThemeToggle /><UseSystemAppearance /></ThemeProvider></StrictMode>)
+  const followSystem = screen.getByRole('button', { name: 'Use system appearance' })
+  expect(followSystem).toHaveAttribute('aria-pressed', 'true')
   expect(root).toHaveAttribute('data-theme', 'light')
   system.setDark(true)
   expect(root).toHaveAttribute('data-theme', 'dark')
-  await user.selectOptions(selector(), 'light')
+  expect(toggle()).toBeChecked()
+  toggle().focus()
+  await user.keyboard(' ')
+  expect(toggle()).toHaveFocus()
+  expect(followSystem).toHaveAttribute('aria-pressed', 'false')
   expect(localStorage.getItem(themeKey)).toBe('light')
   system.setDark(false)
   system.setDark(true)
   expect(root).toHaveAttribute('data-theme', 'light')
-  await user.selectOptions(selector(), 'dark')
+  await user.keyboard('{Enter}')
   expect(localStorage.getItem(themeKey)).toBe('dark')
-  await user.selectOptions(selector(), 'system')
+  await user.click(followSystem)
+  expect(followSystem).toHaveAttribute('aria-pressed', 'true')
   expect(localStorage.getItem(themeKey)).toBe('system')
   system.setDark(false)
   expect(root).toHaveAttribute('data-theme', 'light')
@@ -132,10 +141,10 @@ test('a change preserves child state and element identity', async () => {
     const [value, setValue] = useState('')
     return <input aria-label="Draft" value={value} onChange={(event) => setValue(event.currentTarget.value)} />
   }
-  render(<ThemeProvider><ThemeSelector /><Draft /></ThemeProvider>)
+  render(<ThemeProvider><ThemeToggle /><Draft /></ThemeProvider>)
   const draft = screen.getByRole('textbox', { name: 'Draft' })
   await user.type(draft, 'A working draft')
-  await user.selectOptions(selector(), 'dark')
+  await user.click(toggle())
   expect(screen.getByRole('textbox', { name: 'Draft' })).toBe(draft)
   expect(draft).toHaveValue('A working draft')
 })
@@ -151,7 +160,7 @@ test('Dashboard theme changes preserve the rendered registry and make no readine
   const dashboard = screen.getByRole('main', { name: 'Dashboard' })
   await screen.findByText('Backend foundation ready')
   await screen.findByText('64')
-  await user.selectOptions(selector(), 'dark')
+  await user.click(toggle())
   await waitFor(() => expect(root).toHaveAttribute('data-theme', 'dark'))
   expect(screen.getByRole('main', { name: 'Dashboard' })).toBe(dashboard)
   expect(screen.getByText('64')).toBeInTheDocument()

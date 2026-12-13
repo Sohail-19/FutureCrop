@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
-import { Link, useOutletContext } from 'react-router'
+import { NavLink, useOutletContext } from 'react-router'
 import type { ReadOptions } from '../../api/client'
 import { ApiError, clientError } from '../../api/errors'
 import { privateNavigation } from '../../auth/navigation'
 import type { AuthUser } from '../../auth/useAuth'
 import { ApiErrorReference, ApiErrorState } from '../../components/shared/ApiErrorState'
+import { Icon } from '../../components/Icon'
+import type { IconName } from '../../components/Icon'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Spinner } from '../../components/ui/Spinner'
 import { useApiRequest } from '../../hooks/useApiRequest'
+import './profiles.css'
 
 type Read<T> = (getIdToken: () => Promise<string>, options: ReadOptions) => Promise<T>
 type Write<T, Draft> = (data: Draft, getIdToken: () => Promise<string>, options: ReadOptions) => Promise<T>
@@ -22,8 +25,9 @@ export type ProfileFormProps<T, Draft> = {
   onCancel: () => void
 }
 
-export function ProfileWorkspace<T, Draft>({ title, load, save, remove, details, editor: Editor }: {
+export function ProfileWorkspace<T, Draft>({ title, icon, load, save, remove, details, editor: Editor }: {
   title: string
+  icon: IconName
   load: Read<T | null>
   save: Write<T, Draft>
   remove?: Read<void>
@@ -72,16 +76,25 @@ export function ProfileWorkspace<T, Draft>({ title, load, save, remove, details,
   }
 
   return (
-    <div className="grid max-w-3xl gap-4">
-      <Card surface="elevated">
-        <nav aria-label="Private profiles" className="mb-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold">
-          {privateNavigation.filter(({ name }) => name !== title).map(({ path, name }) => (
-            <Link key={path} to={path} className="rounded-control text-action-ink underline">{name}</Link>
-          ))}
-        </nav>
-        <h1 className="text-3xl font-bold">{title}</h1>
-        <p className="mt-2 text-sm text-muted">Only your account can view or change this profile.</p>
+    <div className="profile-workspace grid max-w-6xl gap-4">
+      <Card surface="glass" className="profile-intro">
+        <div className="relative flex min-w-0 items-center gap-3 sm:gap-4">
+          <span className="domain-mark grid size-12 shrink-0 place-items-center rounded-control sm:size-14" data-domain="crop"><Icon name={icon} className="size-6" /></span>
+          <div className="min-w-0">
+            <h1 className="font-heading text-[clamp(1.75rem,3.8vw,2.6rem)] leading-tight font-bold tracking-tight wrap-anywhere">{title}</h1>
+            <p className="mt-1 text-sm text-muted">Only your account can view or change this profile.</p>
+          </div>
+        </div>
       </Card>
+      <nav aria-label="Private profiles" className="flex min-w-0 flex-wrap gap-1.5 text-sm font-semibold">
+          {privateNavigation.map(({ path, name }) => (
+            <NavLink key={path} to={path} end
+              className={({ isActive }) => 'inline-flex min-h-11 items-center rounded-control border px-3 py-2 motion-safe:transition-colors ' +
+                (isActive ? 'border-control bg-nav-active text-nav-active-ink' : 'border-line bg-surface text-action-ink hover:bg-neutral-soft')}>
+              {name}
+            </NavLink>
+          ))}
+      </nav>
       {state.status === 'loading' && <Card><Spinner label={'Loading ' + title.toLowerCase() + '…'} /></Card>}
       {state.status === 'error' && <Card><ApiErrorState heading={title + ' unavailable'} error={state.error} onRetry={retry} retryLabel="Retry profile" /></Card>}
       {state.status === 'success' && <>
@@ -94,27 +107,29 @@ export function ProfileWorkspace<T, Draft>({ title, load, save, remove, details,
         {editing ? <Editor existing={existing} pending={pending}
           onSave={(draft) => void commit((options) => save(draft, token, options), title + ' saved.')}
           onCancel={() => { setError(undefined); setEditing(false) }} /> : existing ? (
-          <Card>
-            {details(existing)}
+          <>
+            <div className="profile-sections">{details(existing)}</div>
             {confirming && remove ? (
-              <div className="mt-5 grid gap-2 border-t border-line pt-4">
+              <Card className="border-warning-ink">
                 <h2 ref={confirmation} tabIndex={-1} className="text-lg font-bold">Delete farm profile?</h2>
-                <p className="text-sm text-muted">This removes your saved farm details, including any coordinates and soil readings.</p>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <p className="mt-1 text-sm text-muted">This removes your saved farm details, including any coordinates and soil readings.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
                   <Button variant="danger" loading={pending} loadingText="Deleting…" onClick={() => void commit(async (options) => {
                     await remove(token, options)
                     return null
                   }, 'Farm profile deleted.')}>Confirm deletion</Button>
                   <Button variant="outline" disabled={pending} onClick={() => { setError(undefined); setConfirming(false) }}>Keep farm profile</Button>
                 </div>
-              </div>
+              </Card>
             ) : (
-              <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
-                <Button onClick={edit}>Edit {title.toLowerCase()}</Button>
-                {remove && <Button variant="outline" onClick={() => setConfirming(true)}>Delete farm profile</Button>}
-              </div>
+              <Card>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button onClick={edit}>Edit {title.toLowerCase()}</Button>
+                  {remove && <Button variant="outline" onClick={() => setConfirming(true)}>Delete farm profile</Button>}
+                </div>
+              </Card>
             )}
-          </Card>
+          </>
         ) : (
           <EmptyState heading={'No ' + title.toLowerCase() + ' saved'} description="You can create one when you’re ready."
             action={<Button onClick={edit}>Create {title.toLowerCase()}</Button>} />
@@ -122,6 +137,22 @@ export function ProfileWorkspace<T, Draft>({ title, load, save, remove, details,
       </>}
     </div>
   )
+}
+
+export function ProfileSection({ title, icon, className = '', children }: {
+  title: string; icon: IconName; className?: string; children: ReactNode
+}) {
+  const id = useId()
+  return <section className={className} aria-labelledby={id}>
+    <Card className="h-full" header={
+      <h2 id={id} className="flex min-w-0 items-center gap-2.5 text-lg font-bold wrap-anywhere">
+        <span className="domain-mark grid size-8 shrink-0 place-items-center rounded-control" data-domain="crop">
+          <Icon name={icon} className="size-4.5" />
+        </span>
+        {title}
+      </h2>
+    }>{children}</Card>
+  </section>
 }
 
 export function ProfileDetails({ fields }: { fields: readonly (readonly [string, string | number | null])[] }) {
@@ -138,8 +169,10 @@ export function ProfileDetails({ fields }: { fields: readonly (readonly [string,
 }
 
 export function SaveActions({ pending, onCancel }: { pending: boolean; onCancel: () => void }) {
-  return <div className="flex flex-wrap gap-2">
-    <Button loading={pending} loadingText="Saving…" type="submit">Save profile</Button>
-    <Button variant="outline" onClick={onCancel} disabled={pending}>Cancel</Button>
-  </div>
+  return <Card surface="elevated">
+    <div className="flex flex-wrap gap-2">
+      <Button loading={pending} loadingText="Saving…" type="submit"><Icon name="success" className="size-4" />Save profile</Button>
+      <Button variant="outline" onClick={onCancel} disabled={pending}>Cancel</Button>
+    </div>
+  </Card>
 }

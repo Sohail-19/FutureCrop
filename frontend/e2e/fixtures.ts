@@ -1,5 +1,5 @@
 import { expect, test as base } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { apiOrigin, devOrigin, previewOrigin, recoveryApi, recoveryOrigin } from './servers'
 
 const localOrigins = new Set([apiOrigin, devOrigin, previewOrigin, recoveryApi, recoveryOrigin])
@@ -25,6 +25,12 @@ export const test = base.extend<{ verifyBrowser: void }>({
 })
 
 export { expect }
+
+export async function setAppearance(toggle: Locator, appearance: string) {
+  const checked = String(appearance === 'dark')
+  if (await toggle.getAttribute('aria-checked') !== checked) await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-checked', checked)
+}
 
 // These are expected results for the current registry, not substitutes for live responses.
 export const modules = [
