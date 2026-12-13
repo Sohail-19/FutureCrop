@@ -8,7 +8,7 @@ export const cropIds = ['rice', 'wheat', 'maize', 'mustard', 'potato', 'cotton',
 export const extraTextures = ['sandy_loam', 'clay_loam', 'silt_loam', 'silty_clay_loam'] as const
 export const factorNames = ['location', 'season', 'planting_month', 'soil_ph', 'soil_type', 'well_drained', 'air_temperature_c', 'rainfall_mm'] as const
 export const blockerIds = ['data_provenance_and_rights', 'feature_measurement_definitions', 'representative_crop_coverage', 'independent_field_validation'] as const
-const sources = ['manual', 'farm_profile', 'laboratory_test', 'field_observation', 'weather_forecast', 'weather_grid', 'historical_climate'] as const
+export const sources = ['manual', 'farm_profile', 'laboratory_test', 'field_observation', 'weather_forecast', 'weather_grid', 'historical_climate'] as const
 const factorStatuses = ['within_reference', 'outside_reference', 'missing_input', 'incompatible_input', 'not_assessed', 'reference_only'] as const
 
 export type CropId = typeof cropIds[number]
@@ -31,7 +31,7 @@ export type CropSite = {
   rainfall_mm?: Reading<number> & { period: 'hour' | 'day' | 'seven_day_forecast' | 'growing_season' | 'year' }
 }
 export type SuitabilityRequest = { site: CropSite; crops?: CropId[] }
-type Reference = { title: string; url: string }
+export type Reference = { title: string; url: string }
 export type CropReference = Translated & {
   crop: CropId; region: string; season: string; planting_months: number[] | null; growing_season: keyof typeof seasons | null
   temperature: string; vegetative_daily_mean_c: [number, number] | null; soils: string; soil_types: CropSoil[]
@@ -61,9 +61,9 @@ export type CropModelStatus = {
   blockers: typeof blockerIds[number][]
 }
 
-const member = <T extends string>(options: readonly T[], value: unknown): value is T => options.some((option) => option === value)
-const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= 1000
-const number = (value: unknown, min: number, max: number): value is number =>
+export const member = <T extends string>(options: readonly T[], value: unknown): value is T => options.some((option) => option === value)
+export const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= 1000
+export const number = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
 const integer = (value: unknown, min: number, max: number): value is number => number(value, min, max) && Number.isInteger(value)
 const score = (value: unknown) => number(value, 0, 100)
@@ -71,13 +71,13 @@ const unique = (items: unknown[]) => new Set(items).size === items.length
 const isCrop = (value: unknown): value is CropId => member(cropIds, value)
 const isSoil = (value: unknown): value is CropSoil => member(extraTextures, value) || (typeof value === 'string' && Object.hasOwn(soilTypes, value))
 
-function validTranslations(value: unknown) {
+export function validTranslations(value: unknown) {
   return value === undefined || (isRecord(value) && Object.values(value).every((parts) => Array.isArray(parts) &&
     parts.length > 0 && parts.length <= 5 && parts.every((part) => isRecord(part) &&
       typeof part.key === 'string' && /^[a-z][a-z0-9_]{0,100}$/.test(part.key) && isRecord(part.params) &&
       Object.values(part.params).every((param) => text(param) || (typeof param === 'number' && Number.isFinite(param))))))
 }
-function validReferences(value: unknown) {
+export function validReferences(value: unknown) {
   return Array.isArray(value) && value.length > 0 && value.length <= 12 && value.every((item) => {
     if (!isRecord(item) || !text(item.title) || !text(item.url)) return false
     try {

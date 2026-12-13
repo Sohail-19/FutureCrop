@@ -8,6 +8,9 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from .errors import REQUEST_ID_HEADER, log_unexpected_error, unexpected_error_response
 
 
+CROP_POST_PATHS = frozenset({"/api/v1/crop/suitability", "/api/v1/crop/soil-health", "/api/v1/crop/fertilizer-advice"})
+
+
 class ApiCorsMiddleware:
     def __init__(self, app: ASGIApp, *, allow_origins: tuple[str, ...]) -> None:
         policy = {
@@ -17,12 +20,14 @@ class ApiCorsMiddleware:
         }
         self.default = CORSMiddleware(app, allow_methods=["GET", "PUT", "DELETE"],
                                       allow_headers=["Content-Type", "Authorization"], **policy)
-        self.suitability = CORSMiddleware(app, allow_methods=["POST"], allow_headers=["Content-Type"], **policy)
+        self.crop_assessments = CORSMiddleware(app, allow_methods=["POST"], allow_headers=["Content-Type"], **policy)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        endpoint = "/api/v1/crop/suitability"
         root = scope.get("root_path", "").rstrip("/")
-        middleware = self.suitability if scope.get("path") in (endpoint, root + endpoint) else self.default
+        path = scope.get("path", "")
+        if root and path.startswith(root + "/"):
+            path = path.removeprefix(root)
+        middleware = self.crop_assessments if path in CROP_POST_PATHS else self.default
         await middleware(scope, receive, send)
 
 

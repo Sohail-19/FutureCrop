@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
+import type { AuthState } from '../src/auth/useAuth'
+import { AuthContext } from '../src/auth/useAuth'
+import { isFertilizerAdvice, isSoilHealth } from '../src/api/cropSoil'
 import { isCropCatalog, isCropModelStatus, isSuitability } from '../src/api/crop'
 import { LanguageToggle } from '../src/components/ui/LanguageToggle'
 import { ThemeToggle } from '../src/components/ui/ThemeToggle'
@@ -11,21 +14,27 @@ import { moduleNavigation } from '../src/navigation/modules'
 import { CropPage } from '../src/pages/crop/CropPage'
 import { ThemeProvider } from '../src/theme/ThemeProvider'
 import { deferred, errorEnvelope, jsonResponse, mockFetch, registryModules, sentinel } from './fixtures/api'
+import { forecastFixture } from './fixtures/weather'
+import { sampleFarm } from './fixtures/profiles'
 import { cropCatalogFixture, cropModelFixture, suitabilityFixture } from './fixtures/crop'
 
 const crop = moduleNavigation.find((module) => module.id === 'crop')!
 
-function renderPage() {
-  return render(<ThemeProvider><LanguageToggle /><ThemeToggle /><MemoryRouter><CropPage module={crop} /></MemoryRouter></ThemeProvider>)
+function page(auth: AuthState = { status: 'unconfigured' }) {
+  return (<ThemeProvider><LanguageToggle /><ThemeToggle /><MemoryRouter><AuthContext.Provider value={auth}><CropPage module={crop} /></AuthContext.Provider></MemoryRouter></ThemeProvider>)
 }
 
-function services(assess: (request: Request) => Promise<Response> = async () => jsonResponse(suitabilityFixture())) {
+function renderPage(auth?: AuthState) { return render(page(auth)) }
+
+function services(assess: (request: Request) => Promise<Response> = async () => jsonResponse(suitabilityFixture()),
+  extra?: (request: Request, path: string) => Promise<Response>) {
   return mockFetch(async (request) => {
     const path = new URL(request.url).pathname
     if (path.endsWith('/crop/catalog')) return jsonResponse(cropCatalogFixture)
     if (path.endsWith('/crop/model/status')) return jsonResponse(cropModelFixture)
     if (path.endsWith('/crop/status')) return jsonResponse(registryModules[0])
     if (path.endsWith('/crop/suitability')) return assess(request)
+    if (extra) return extra(request, path)
     throw new Error('Unexpected test request: ' + path)
   })
 }
@@ -142,4 +151,192 @@ test('shows a safe API error, retries, and ignores a late result after the draft
   await act(async () => slow.resolve(jsonResponse(suitabilityFixture())))
   expect(screen.getByText('No comparable ranking')).toBeVisible()
   expect(screen.queryByRole('meter')).not.toBeInTheDocument()
+})
+
+const source = [{ title: 'Synthetic soil test fixture', url: 'https://agriculture.example.test/soil' }]
+const missing = {
+  status: 'missing', reason: 'No value supplied.', value: null, source: null,
+  unit: null, basis: null, method: null, reference_range: null,
+}
+const exampleSoil = {
+  findings: ['ph', 'nitrogen', 'phosphorus', 'potassium', 'texture', 'drainage'].map((property) => ({
+    property, ...(property === 'nitrogen' ? {
+      status: 'unclassified', reason: 'Harmless untranslated fixture',
+      translations: { reason: [{ key: 'soil_nutrient_unclassified', params: {} }] },
+      value: 210, source: 'laboratory_test', unit: 'mg_kg', method: 'unknown', basis: 'unknown', reference_range: null,
+    } : missing),
+  })),
+  next_steps: ['Local field review fixture'], sources: source,
+}
+const exampleFertilizer = {
+  crop: 'maize', scope: 'Tamil Nadu', status: 'insufficient_information',
+  guidance: ['Review plan fixture'], missing: ['Lab requirement fixture'], soil_evidence: [exampleSoil.findings[1]], sources: source,
+}
+
+test('checks soil and fertilizer contracts and preserves unknown measurements for review in Hindi', async () => {
+  const user = userEvent.setup()
+  expect(isSoilHealth(exampleSoil)).toBe(true)
+  expect(isSoilHealth({ ...exampleSoil, findings: [...exampleSoil.findings.slice(0, 5), exampleSoil.findings[0]] })).toBe(false)
+  expect(isFertilizerAdvice(exampleFertilizer)).toBe(true)
+  expect(isFertilizerAdvice({ ...exampleFertilizer, sources: [{ title: 'unsafe', url: 'javascript:fixture' }] })).toBe(false)
+  const submitted: unknown[] = []
+  const fetch = services(undefined, async (request, path) => {
+    expect(request.headers.get('Authorization')).toBeNull()
+    submitted.push(await request.json())
+    return jsonResponse(path.endsWith('/soil-health') ? exampleSoil : exampleFertilizer)
+  })
+  renderPage()
+  await user.click(screen.getByText('Available N, P and K from a lab report (optional)'))
+  const nitrogen = screen.getByRole('group', { name: 'Available nitrogen' })
+  await user.type(within(nitrogen).getByRole('textbox'), '२१०')
+  await user.selectOptions(within(nitrogen).getByRole('combobox', { name: 'Reported unit' }), 'mg_kg')
+  await user.click(screen.getByRole('button', { name: 'Analyze soil properties' }))
+  expect(await screen.findByText('210 mg/kg')).toBeVisible()
+  expect(submitted[0]).toMatchObject({ nutrients: { nitrogen: {
+    value: 210, method: 'unknown', basis: 'unknown', unit: 'mg_kg', source: 'laboratory_test',
+  } } })
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Crop for fertilizer guidance' }), 'maize')
+  await user.click(screen.getByRole('button', { name: 'Check fertilizer guidance' }))
+  expect(await screen.findByText('Lab requirement fixture')).toBeVisible()
+  const requests = fetch.mock.calls.length
+  await user.click(screen.getByRole('button', { name: 'हिंदी' }))
+  expect(screen.getAllByText(/मेल खाने वाली प्रयोगशाला विधि/).length).toBeGreaterThan(0)
+  expect(within(nitrogen).getByRole('textbox')).toHaveValue('२१०')
+  expect(fetch).toHaveBeenCalledTimes(requests)
+})
+
+test('loads weather on selection and shows attribution and expiry without sending forecast readings to suitability', async () => {
+  const user = userEvent.setup()
+  const bodies: unknown[] = []
+  let attempt = 0
+  const fetch = services(async (request) => {
+    bodies.push(await request.json())
+    return jsonResponse(suitabilityFixture())
+  }, async (request, path) => {
+    expect(path).toBe('/preview/api/v1/weather/forecast')
+    const query = new URL(request.url).searchParams
+    expect([query.get('latitude'), query.get('longitude')]).toEqual(['25.59', '85.13'])
+    const forecast = forecastFixture({ latitude: 25.59, longitude: 85.13 }, null)
+    if (++attempt === 1) forecast.cache.expires_at = new Date(Date.now() + 300_000).toISOString()
+    return jsonResponse(forecast)
+  })
+  renderPage()
+  await user.click(screen.getByRole('button', { name: 'Use current weather' }))
+  expect(attempt).toBe(0)
+  await user.click(screen.getByText('Enter coordinates manually'))
+  await user.type(screen.getByRole('textbox', { name: 'Latitude' }), '25.59')
+  await user.type(screen.getByRole('textbox', { name: 'Longitude' }), '85.13')
+  await user.click(screen.getByRole('button', { name: 'Use coordinates' }))
+  const weather = screen.getByRole('region', { name: 'Weather context' })
+  expect(await within(weather).findByRole('link', { name: 'Open-Meteo' })).toHaveAttribute('href', 'https://open-meteo.com/')
+  expect(within(weather).getByText(/cannot establish seasonal rainfall/)).toBeVisible()
+  expect(within(weather).getByText('64%')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Assess suitability' }))
+  await screen.findByRole('region', { name: 'Ranked crop matches' })
+  expect(bodies).toEqual([{ site: {} }])
+  await user.click(within(weather).getByRole('button', { name: 'Refresh forecast' }))
+  expect(await within(weather).findByText('Forecast expired')).toBeVisible()
+  expect(within(weather).queryByRole('button', { name: 'Check fertilizer weather timing' })).not.toBeInTheDocument()
+  const requests = fetch.mock.calls.length
+  await user.click(screen.getByRole('switch', { name: 'Dark mode' }))
+  await user.click(screen.getByRole('button', { name: 'हिंदी' }))
+  expect(within(weather).getByText('पूर्वानुमान की अवधि समाप्त')).toBeVisible()
+  expect(fetch).toHaveBeenCalledTimes(requests)
+})
+
+const session = {
+  observe: () => () => undefined, register: vi.fn(), login: vi.fn(), resetPassword: vi.fn(), logout: vi.fn(),
+}
+const owner = (uid: string): AuthState => ({ status: 'ready', session, user: { uid, getIdToken: async () => uid + '.fixture.token' } })
+
+test('reviews saved farm values, preserves manual overrides, and clears the private workspace on sign-out', async () => {
+  const user = userEvent.setup()
+  const bodies: unknown[] = []
+  const farm = { ...sampleFarm, state: 'Tamil Nadu',
+    soil_measurements: { ...sampleFarm.soil_measurements, ph: 6.9, nitrogen_mg_kg: 22 } }
+  let calls = 0
+  services(async (request) => {
+    bodies.push(await request.json())
+    return jsonResponse(suitabilityFixture())
+  }, async (request, path) => {
+    if (path.endsWith('/weather/forecast')) {
+      expect(request.headers.get('Authorization')).toBeNull()
+      expect(new URL(request.url).searchParams.get('latitude')).toBe(String(farm.coordinates?.latitude))
+      const forecast = forecastFixture(farm.coordinates!)
+      forecast.cache.expires_at = new Date(Date.now() + 300_000).toISOString()
+      return jsonResponse(forecast)
+    }
+    expect(path).toBe('/preview/api/v1/farm')
+    expect(request.method).toBe('GET')
+    expect(request.headers.get('Authorization')).toBe('Bearer fixture-one.fixture.token')
+    calls += 1
+    return jsonResponse(farm)
+  })
+  const rendered = renderPage(owner('fixture-one'))
+  const state = screen.getByRole('combobox', { name: /^State$/ })
+  await screen.findByRole('option', { name: 'Punjab' })
+  await user.selectOptions(state, 'Punjab')
+  expect(calls).toBe(0)
+  await user.click(screen.getByRole('button', { name: 'Use saved farm details' }))
+  expect(await screen.findByText(/Demo Village/)).toBeVisible()
+  expect(screen.getByText(/22 mg\/kg/)).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Apply to blank fields' }))
+  expect(state).toHaveValue('Punjab')
+  await user.click(screen.getByRole('button', { name: 'Use current weather' }))
+  await user.click(screen.getByRole('button', { name: 'Use saved farm location' }))
+  expect(await screen.findByRole('link', { name: 'Open-Meteo' })).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Assess suitability' }))
+  await screen.findByRole('region', { name: 'Ranked crop matches' })
+  expect(bodies[0]).toMatchObject({ site: {
+    location: { state: 'Punjab', source: 'manual' },
+    soil_type: { value: 'alluvial', source: 'farm_profile' },
+  } })
+  expect(bodies[0]).not.toHaveProperty('site.soil_ph')
+  await user.click(screen.getByRole('checkbox', { name: /saved pH came from a laboratory/ }))
+  await user.click(screen.getByRole('button', { name: 'Assess suitability' }))
+  await waitFor(() => expect(bodies).toHaveLength(2))
+  expect(bodies[1]).toMatchObject({ site: { soil_ph: { laboratory_confirmed: true } } })
+  rendered.rerender(page({ status: 'ready', session, user: null }))
+  expect(screen.queryByText(/Demo Village/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Ranked crop matches' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Open-Meteo' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Assess suitability' })).toBeEnabled()
+})
+
+test('aborts a stale farm lookup on account change', async () => {
+  const user = userEvent.setup()
+  const pending = deferred<Response>()
+  let initialRequest: Request | undefined
+  services(undefined, async (request) => {
+    if (request.headers.get('Authorization') === 'Bearer fixture-one.fixture.token') {
+      initialRequest = request
+      return pending.promise
+    }
+    return jsonResponse({ ...sampleFarm, locality: 'Second fixture farm' })
+  })
+  const rendered = renderPage(owner('fixture-one'))
+  await user.click(screen.getByRole('button', { name: 'Use saved farm details' }))
+  await waitFor(() => expect(initialRequest).toBeDefined())
+  rendered.rerender(page(owner('fixture-two')))
+  expect(initialRequest?.signal.aborted).toBe(true)
+  await user.click(screen.getByRole('button', { name: 'Use saved farm details' }))
+  expect(await screen.findByText(/Second fixture farm/)).toBeVisible()
+  await act(async () => pending.resolve(jsonResponse(sampleFarm)))
+  expect(screen.queryByText(/Demo Village/)).not.toBeInTheDocument()
+})
+
+test('compares selected results and identifies an unsupported area with a maximum of three selections', async () => {
+  const user = userEvent.setup()
+  services()
+  renderPage()
+  await user.click(screen.getByRole('button', { name: 'Assess suitability' }))
+  const region = screen.getByRole('region', { name: 'Compare crops' })
+  const wheat = await within(region).findByRole('checkbox', { name: 'Wheat' })
+  await user.click(wheat)
+  await user.click(within(region).getByRole('checkbox', { name: 'Maize' }))
+  expect(await within(region).findByRole('status')).toHaveTextContent(/outside the area covered/)
+  await user.click(within(region).getByRole('checkbox', { name: 'Potato' }))
+  expect(within(region).getByRole('checkbox', { name: 'Rice' })).toBeDisabled()
+  await user.click(wheat)
+  expect(within(region).getByRole('checkbox', { name: 'Rice' })).toBeEnabled()
 })

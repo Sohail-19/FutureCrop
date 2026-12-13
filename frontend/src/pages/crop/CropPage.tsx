@@ -2,6 +2,9 @@ import { useCallback, useState } from 'react'
 import type { ReadOptions } from '../../api/client'
 import { assessCropSite, getCropCatalog, getCropModelStatus } from '../../api/crop'
 import type { CropCatalog, SuitabilityRequest } from '../../api/crop'
+import type { FarmProfile } from '../../api/profiles'
+import { useAuth } from '../../auth/useAuth'
+import type { AuthUser } from '../../auth/useAuth'
 import { Icon } from '../../components/Icon'
 import { ApiErrorState } from '../../components/shared/ApiErrorState'
 import { Badge } from '../../components/ui/Badge'
@@ -12,6 +15,9 @@ import { useLocale } from '../../i18n/useLocale'
 import type { ModuleNavigationItem } from '../../navigation/modules'
 import { BackToDashboard } from '../BackToDashboard'
 import { ModulePageIntro } from '../ModulePageIntro'
+import { CropFarm } from './CropFarm'
+import { CropSoil } from './CropSoil'
+import { CropWeather } from './CropWeather'
 import { CropForm } from './CropForm'
 import { CropResults, SourceLinks } from './CropResults'
 import { cropText } from './cropCopy'
@@ -64,24 +70,37 @@ function ModelAvailability() {
   </section>
 }
 
-export function CropPage({ module }: { module: ModuleNavigationItem }) {
-  const { t } = useLocale('crop')
+function CropWorkspace({ user }: { user: AuthUser | null }) {
   const catalog = useApiRequest(getCropCatalog)
-  const [submitted, setSubmitted] = useState<SuitabilityRequest | null>(null)
+  const catalogData = catalog.state.status === 'success' ? catalog.state.data : undefined
+  const [farm, setFarm] = useState<FarmProfile | null>(null)
+  const [conditions, setConditions] = useState<{ submitted?: SuitabilityRequest }>({})
+  const { submitted } = conditions
   const assessment = useApiRequest(useCallback((options: ReadOptions) =>
     submitted ? assessCropSite(submitted, options) : Promise.resolve(null), [submitted]))
+
+  return <div className="grid gap-5">
+    <CropForm catalog={catalogData} farm={farm} busy={!!submitted && assessment.state.status === 'loading'}
+      onAssess={(value) => setConditions({ submitted: value })} onClear={() => setConditions({})}
+      review={user && <CropFarm user={user} farm={farm} onUse={(profile) => { setFarm(profile); setConditions({}) }} />} />
+    <CropWeather farm={farm} />
+    <CropResults request={assessment} submitted={!!submitted} catalog={catalogData}>
+      <CropSoil context={conditions} site={submitted?.site} />
+    </CropResults>
+    <section aria-labelledby="crop-catalog-title"><References request={catalog} /></section>
+    <ModelAvailability />
+  </div>
+}
+
+export function CropPage({ module }: { module: ModuleNavigationItem }) {
+  const { t } = useLocale('crop')
+  const auth = useAuth()
+  const user = auth.status === 'ready' ? auth.user : null
   return (
     <div data-domain="crop" className="min-w-0">
       <BackToDashboard />
       <ModulePageIntro module={module} description={t('overview_description')} summary={t('overview_scope')} />
-      <div className="grid gap-5">
-        <CropForm catalog={catalog.state.status === 'success' ? catalog.state.data : undefined}
-          busy={submitted !== null && assessment.state.status === 'loading'}
-          onAssess={setSubmitted} onClear={() => setSubmitted(null)} />
-        <CropResults request={assessment} submitted={submitted !== null} />
-        <section aria-labelledby="crop-catalog-title"><References request={catalog} /></section>
-        <ModelAvailability />
-      </div>
+      <CropWorkspace key={user ? 'account:' + user.uid : 'guest'} user={user} />
     </div>
   )
 }

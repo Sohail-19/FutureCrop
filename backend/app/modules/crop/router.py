@@ -5,6 +5,8 @@ from fastapi import HTTPException, Response
 from ...core.errors import ErrorResponse
 from ..schemas import ModuleId
 from ..status import create_status_router
+from .fertilizer import FertilizerRequest, FertilizerResponse, advise_fertilizer
+from .soil import SoilHealthRequest, SoilHealthResponse, assess_soil
 from .schemas import CropCatalog, CropModelStatus, CropPredictionRequest, SuitabilityRequest, SuitabilityResponse
 from .suitability import assess_suitability, catalog
 
@@ -21,6 +23,18 @@ async def get_catalog() -> CropCatalog:
 async def suitability(request: SuitabilityRequest, response: Response) -> SuitabilityResponse:
     response.headers["Cache-Control"] = "no-store"
     return assess_suitability(request)
+
+
+@router.post("/soil-health", response_model=SoilHealthResponse, responses=INVALID_BODY)
+async def soil_health(request: SoilHealthRequest, response: Response) -> SoilHealthResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return assess_soil(request)
+
+
+@router.post("/fertilizer-advice", response_model=FertilizerResponse, responses=INVALID_BODY)
+async def fertilizer_advice(request: FertilizerRequest, response: Response) -> FertilizerResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return advise_fertilizer(request)
 
 
 @router.get("/model/status", response_model=CropModelStatus)

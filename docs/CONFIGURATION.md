@@ -129,7 +129,7 @@ Terminate TLS at the hosting edge and restrict trusted proxy addresses in Uvicor
 
 ## CORS and credentials
 
-CORS uses the same configured origin allowlist throughout. The default policy permits GET, PUT and DELETE, with `Content-Type` and `Authorization` in addition to browser-safelisted headers. The exact `/api/v1/crop/suitability` path permits POST with `Content-Type` and browser-safelisted headers. The assessment is read-only with respect to stored application data. A disallowed origin receives no origin permission on a normal request. Preflights with an unapproved origin, method or header return HTTP 400. Credentialed and cookie-based CORS are disabled.
+CORS uses the same configured origin allowlist throughout. The default policy permits GET, PUT and DELETE, with `Content-Type` and `Authorization` in addition to browser-safelisted headers. The exact crop paths `/api/v1/crop/suitability`, `/api/v1/crop/soil-health` and `/api/v1/crop/fertilizer-advice` permit POST with `Content-Type` and browser-safelisted headers. These assessments are read-only with respect to stored application data. A disallowed origin receives no origin permission on a normal request. Preflights with an unapproved origin, method or header return HTTP 400. Credentialed and cookie-based CORS are disabled.
 
 Allowed origins can read the response's `X-Request-ID`, including on handled application errors. Starlette preflight responses retain their plain-text format. See [API contracts](API_CONTRACTS.md) for the request ID and error behavior at middleware and hosting boundaries.
 

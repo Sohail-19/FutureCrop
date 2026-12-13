@@ -1,0 +1,221 @@
+import { useCallback, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import type { ReadOptions } from '../../api/client'
+import { cropIds, member } from '../../api/crop'
+import type { CropId, CropSite } from '../../api/crop'
+import { getFertilizerAdvice, getSoilHealth, growthStages, nutrientBases, nutrientMethods, nutrients, nutrientUnits, phMethods } from '../../api/cropSoil'
+import type { GrowthStage, Nutrient, NutrientReading, SoilFinding, SoilHealthInput } from '../../api/cropSoil'
+import { ApiErrorState } from '../../components/shared/ApiErrorState'
+import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { Card } from '../../components/ui/Card'
+import { Input } from '../../components/ui/Input'
+import { Select } from '../../components/ui/Select'
+import { Spinner } from '../../components/ui/Spinner'
+import { useApiRequest } from '../../hooks/useApiRequest'
+import { useLocale } from '../../i18n/useLocale'
+import type { Translated } from '../../i18n/localizedText'
+import { SourceLinks } from './CropResults'
+import { cropText } from './cropCopy'
+
+type NutrientDraft = Omit<NutrientReading, 'source' | 'value'> & { value: string }
+type Request<T> = { context: object; input: T }
+type FertilizerInput = SoilHealthInput & { crop: CropId; stage?: GrowthStage }
+const empty: NutrientDraft = { value: '', unit: 'unknown', basis: 'unknown', method: 'unknown' }
+const hindiDigits = '०१२३४५६७८९'
+const statusVariant = {
+  low: 'warning', medium: 'info', high: 'warning', acidic: 'info', alkaline: 'info', neutral: 'info',
+  missing: 'neutral', unclassified: 'neutral', reported: 'info', check_drainage: 'warning',
+} as const
+const units = { kg_ha: 'kg/ha', mg_kg: 'mg/kg', ppm: 'ppm', ph: 'pH' } as const
+
+function MessageList({ copy, name, items }: { copy: Translated; name: string; items: string[] }) {
+  return items.length > 0 && <ul className="grid list-disc gap-1 ps-4 text-sm">{items.map((item, index) =>
+    <li key={item}>{cropText(copy, name + '.' + index, item)}</li>)}</ul>
+}
+
+function FindingList({ findings, compact = false }: { findings: SoilFinding[]; compact?: boolean }) {
+  const { t, locale } = useLocale('crop')
+  const { t: common } = useLocale()
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 })
+  return <ul className={compact ? 'grid gap-2' : 'grid gap-2 sm:grid-cols-2 xl:grid-cols-3'}>
+    {findings.map((item) => {
+      const value = typeof item.value === 'number' ? number.format(item.value) :
+        typeof item.value === 'boolean' ? t(item.value ? 'well_drained' : 'poor_drainage') :
+        typeof item.value === 'string' ? t('texture_' + item.value, { defaultValue: common('profile_value_' + item.value) }) : null
+      const unit = item.unit === 'unknown' ? t('soil_unit_unknown') : item.unit && units[item.unit]
+      return <li key={item.property} className="min-w-0 rounded-control border border-line p-3 text-sm">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <p className="font-bold">{t('soil_' + item.property)}</p>
+          <Badge variant={statusVariant[item.status]}>{t('soil_status_' + item.status)}</Badge>
+        </div>
+        {value !== null && <p className="my-1 flex flex-wrap gap-x-2">
+          <span className="font-semibold">{value} {unit}</span>
+          {item.source && <span className="text-muted">{t('source_' + item.source)}</span>}
+        </p>}
+        {item.basis && <p className="text-muted">{t('soil_basis_' + item.basis)}</p>}
+        {item.method && <p className="text-muted">{t('soil_method_' + item.method)}</p>}
+        {item.reference_range && <p className="my-1 font-semibold">{t(item.property === 'ph' ? 'soil_neutral_reference' : 'soil_range', {
+          low: number.format(item.reference_range[0]), high: number.format(item.reference_range[1]), unit,
+        })}</p>}
+        <p className="text-muted">{cropText(item, 'reason', item.reason)}</p>
+      </li>
+    })}
+  </ul>
+}
+
+export function CropSoil({ site, context }: { site: CropSite | undefined; context: object }) {
+  const { t } = useLocale('crop')
+  const [drafts, setDrafts] = useState<Record<Nutrient, NutrientDraft>>({ nitrogen: empty, phosphorus: empty, potassium: empty })
+  const [phMethod, setPhMethod] = useState<SoilHealthInput['ph_method']>('unknown')
+  const [crop, selectCrop] = useState<CropId | ''>('')
+  const [stage, setStage] = useState<GrowthStage | ''>('')
+  const nutrientDetails = useRef<HTMLDetailsElement>(null)
+  const [error, setError] = useState<Nutrient>()
+  const [soilRequest, setSoilRequest] = useState<Request<SoilHealthInput> | null>(null)
+  const [fertRequest, setFertRequest] = useState<Request<FertilizerInput> | null>(null)
+  const activeSoil = soilRequest?.context === context ? soilRequest : null
+  const activeFertilizer = fertRequest?.context === context ? fertRequest : null
+  const soil = useApiRequest(useCallback((options: ReadOptions) =>
+    activeSoil ? getSoilHealth(activeSoil.input, options) : Promise.resolve(null), [activeSoil]))
+  const fertilizer = useApiRequest(useCallback((options: ReadOptions) =>
+    activeFertilizer ? getFertilizerAdvice(activeFertilizer.input, options) : Promise.resolve(null), [activeFertilizer]))
+
+  function clearResults() {
+    setSoilRequest(null)
+    setFertRequest(null)
+  }
+
+  function edit<K extends keyof NutrientDraft>(name: Nutrient, key: K, value: NutrientDraft[K]) {
+    setDrafts((previous) => ({ ...previous, [name]: { ...previous[name], [key]: value } }))
+    setError(undefined)
+    clearResults()
+  }
+
+  function readSoil(): SoilHealthInput | null {
+    const readings: SoilHealthInput['nutrients'] = {}
+    for (const name of nutrients) {
+      const item = drafts[name]
+      const raw = item.value.trim().replace(/[०-९]/g, (digit) => String(hindiDigits.indexOf(digit)))
+      if (!raw) continue
+      const value = Number(raw)
+      if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw) || !Number.isFinite(value)) {
+        setError(name)
+        if (nutrientDetails.current) {
+          nutrientDetails.current.open = true
+          nutrientDetails.current.querySelector<HTMLInputElement>('#crop-lab-' + name)?.focus()
+        }
+        return null
+      }
+      readings[name] = { ...item, value, source: 'laboratory_test' }
+    }
+    setError(undefined)
+    return { site: site ?? {}, nutrients: readings, ph_method: phMethod }
+  }
+
+  function analyze(event: FormEvent) {
+    event.preventDefault()
+    const input = readSoil()
+    if (input) setSoilRequest({ context, input })
+  }
+
+  function advise(event: FormEvent) {
+    event.preventDefault()
+    if (!crop) return
+    const input = readSoil()
+    if (input) setFertRequest({ context, input: { ...input, crop, stage: stage || undefined } })
+  }
+
+  const soilData = soil.state.status === 'success' ? soil.state.data : null
+  const fertilizerData = fertilizer.state.status === 'success' ? fertilizer.state.data : null
+  return <>
+    <section aria-labelledby="crop-soil-title">
+      <Card header={<h2 className="text-xl font-bold" id="crop-soil-title">{t('soil_health_title')}</h2>}>
+        <div className="grid gap-4">
+          <p className="text-sm text-muted">{t('soil_health_help')}</p>
+          <form aria-labelledby="crop-soil-title" onSubmit={analyze} className="grid gap-4">
+            <Select label={t('soil_ph_method_label')} value={phMethod} helperText={t('soil_ph_method_help')}
+              onChange={(event) => {
+                if (member(phMethods, event.target.value)) setPhMethod(event.target.value)
+                clearResults()
+              }}
+              options={phMethods.map((value) => ({ value, label: t('soil_method_' + value) }))} />
+            <details ref={nutrientDetails} className="rounded-control border border-line px-3">
+              <summary className="min-h-11 cursor-pointer rounded-control py-3 font-semibold text-action-ink">{t('soil_nutrients_optional')}</summary>
+              <p className="mb-3 text-sm text-muted">{t('soil_nutrient_help')}</p>
+              <div className="grid gap-3 pb-3 sm:grid-cols-2 xl:grid-cols-3">
+                {nutrients.map((name) => {
+                  const draft = drafts[name]
+                  const bases = nutrientBases.filter((basis) => basis === 'unknown' || basis === 'elemental' ||
+                    (name === 'phosphorus' && basis === 'p2o5') || (name === 'potassium' && basis === 'k2o'))
+                  return <fieldset className="grid min-w-0 gap-2 rounded-control border border-line p-3" key={name}>
+                    <legend className="px-1 font-semibold">{t('soil_' + name)}</legend>
+                    <Input label={t('soil_reading', { property: t('soil_' + name) })} value={draft.value}
+                      id={'crop-lab-' + name}
+                      inputMode="decimal" maxLength={24} onChange={(event) => edit(name, 'value', event.target.value)}
+                      error={error === name ? t('soil_invalid_value') : undefined} />
+                    <Select label={t('soil_nutrient_unit')} value={draft.unit} onChange={(event) => {
+                      if (member(nutrientUnits, event.target.value)) edit(name, 'unit', event.target.value)
+                    }} options={nutrientUnits.map((value) => ({ value, label: value === 'unknown' ? t('unknown') : units[value] }))} />
+                    <Select label={t('soil_nutrient_basis')} value={draft.basis} onChange={(event) => {
+                      if (member(bases, event.target.value)) edit(name, 'basis', event.target.value)
+                    }} options={bases.map((value) => ({ value, label: t('soil_basis_' + value) }))} />
+                    <Select label={t('soil_nutrient_method')} value={draft.method} onChange={(event) => {
+                      if (member(nutrientMethods[name], event.target.value)) edit(name, 'method', event.target.value)
+                    }} options={nutrientMethods[name].map((value) => ({ value, label: t('soil_method_' + value) }))} />
+                  </fieldset>
+                })}
+              </div>
+            </details>
+            <Button type="submit" className="w-fit" loadingText={t('soil_loading')} loading={!!activeSoil && soil.state.status === 'loading'}>{t('soil_analyze')}</Button>
+          </form>
+          {activeSoil && (soil.state.status === 'loading' ? <Spinner label={t('soil_loading')} /> :
+            soil.state.status === 'error' ? <ApiErrorState heading={t('soil_error')} error={soil.state.error} onRetry={soil.retry} retryLabel={t('advanced_retry')} /> :
+            soilData && <div className="grid gap-3">
+              <p role="status" className="sr-only">{t('soil_result_ready')}</p>
+              <FindingList findings={soilData.findings} />
+              <MessageList copy={soilData} name="next_steps" items={soilData.next_steps} />
+              <SourceLinks sources={soilData.sources} />
+            </div>)}
+        </div>
+      </Card>
+    </section>
+    <section aria-labelledby="crop-fertilizer-title">
+      <Card header={<h2 className="text-xl font-bold" id="crop-fertilizer-title">{t('fert_title')}</h2>}>
+        <div className="grid gap-4">
+          <p className="text-sm text-muted">{t('fert_help')}</p>
+          <form aria-labelledby="crop-fertilizer-title" className="grid gap-3 sm:grid-cols-2" onSubmit={advise}>
+            <Select label={t('fert_crop')} required value={crop}
+              onChange={(event) => {
+                selectCrop(member(cropIds, event.target.value) ? event.target.value : '')
+                setFertRequest(null)
+              }}
+              options={[{ value: '', label: t('fert_choose_crop') }, ...cropIds.map((value) => ({ value, label: t('crop_' + value) }))]} />
+            <Select label={t('fert_stage')} value={stage} onChange={(event) => {
+              setStage(member(growthStages, event.target.value) ? event.target.value : '')
+              setFertRequest(null)
+            }} options={[{ value: '', label: t('unknown') }, ...growthStages.map((value) => ({ value, label: t('stage_' + value) }))]} />
+            <Button type="submit" className="w-fit" disabled={!crop}
+              loadingText={t('fert_loading')} loading={!!activeFertilizer && fertilizer.state.status === 'loading'}>{t('fert_assess')}</Button>
+          </form>
+          {activeFertilizer && (fertilizer.state.status === 'loading' ? <Spinner label={t('fert_loading')} /> :
+            fertilizer.state.status === 'error' ? <ApiErrorState heading={t('fert_error')} error={fertilizer.state.error} onRetry={fertilizer.retry} retryLabel={t('advanced_retry')} /> :
+            fertilizerData && <div className="grid gap-3">
+              <div className="flex flex-wrap items-center gap-2" role="status">
+                <Badge variant={fertilizerData.status === 'general_guidance' ? 'info' : 'warning'}>{t('fert_status_' + fertilizerData.status)}</Badge>
+                <p className="text-sm text-muted">{t('fert_scope', { region: t('place_' + fertilizerData.scope, { defaultValue: fertilizerData.scope }) })}</p>
+              </div>
+              <MessageList copy={fertilizerData} name="guidance" items={fertilizerData.guidance} />
+              {fertilizerData.missing.length > 0 && <div><p className="font-bold">{t('missing_evidence')}</p>
+                <MessageList copy={fertilizerData} name="missing" items={fertilizerData.missing} /></div>}
+              {fertilizerData.soil_evidence.length > 0 && <details className="rounded-control border border-line px-3 pb-1">
+                <summary className="min-h-11 cursor-pointer py-3 font-semibold text-action-ink">{t('soil_evidence')}</summary>
+                <FindingList findings={fertilizerData.soil_evidence} compact />
+              </details>}
+              <SourceLinks sources={fertilizerData.sources} />
+            </div>)}
+        </div>
+      </Card>
+    </section>
+  </>
+}

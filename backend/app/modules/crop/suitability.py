@@ -35,7 +35,7 @@ def catalog() -> CropCatalog:
     return CropCatalog(reference_version=REFERENCE_VERSION, crops=entries)
 
 
-def _region(site: AssessmentSite, reference: CropReference) -> Factor:
+def assess_region(site: AssessmentSite, reference: CropReference) -> Factor:
     place = site.location
     expected = reference.region
     details = message("reviewed_scope", "Reviewed geographic scope is {region}.", region=expected)
@@ -81,7 +81,7 @@ def _soil_is_comparable(reading, reference: CropReference) -> bool:
 
 def _assessment(crop: CropId, site: AssessmentSite) -> CropAssessment:
     reference = CATALOG[crop]
-    region = _region(site, reference)
+    region = assess_region(site, reference)
     applies = region.status == "within_reference"
     ph = site.soil_ph
     temperature = site.air_temperature_c
