@@ -61,6 +61,25 @@
   background: color-mix(in srgb, var(--fc-elevated), var(--fc-secondary-soft) 36%);
 }
 
+@media (max-width: 480px) {
+  .weather-day-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .weather-day-grid > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    align-items: start;
+    column-gap: .75rem;
+  }
+
+  .weather-day-grid > li > dl {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    margin-top: 0;
+  }
+}
+
 .weather-analysis-intro select { font-size: .875rem; }
 
 .weather-analysis-grid > section > div {

@@ -19,7 +19,7 @@ function expectRegistry(total: number, modules = registryModules) {
   for (const module of modules) {
     const card = screen.getByRole('link', { name: module.name })
     expect(card).toHaveAttribute('href', `/${module.id}`)
-    expect(within(card).getByText('planned')).toBeInTheDocument()
+    expect(within(card).getByText(module.id === 'weather' ? 'Available' : 'Planned')).toBeInTheDocument()
     expect(card).toHaveTextContent(`${module.planned_features} planned features`)
   }
 }
@@ -75,7 +75,7 @@ test('Explore modules focuses the module heading and retains the first actual de
   renderDashboard()
   await screen.findByText('64')
   await user.click(screen.getByRole('button', { name: 'Explore modules' }))
-  expect(screen.getByRole('heading', { name: 'Planned modules' })).toHaveFocus()
+  expect(screen.getByRole('heading', { name: 'Modules' })).toHaveFocus()
   await user.tab()
   expect(screen.getByRole('link', { name: 'AgriWeather Intelligence' })).toHaveFocus()
   await user.keyboard('{Enter}')

@@ -7,7 +7,7 @@ export const sentinel = 'harmless-private-fixture-value'
 
 export const registryModules = [
   { id: 'crop', name: 'Crop Intelligence', status: 'planned', planned_features: 10 },
-  { id: 'weather', name: 'AgriWeather Intelligence', status: 'planned', planned_features: 23 },
+  { id: 'weather', name: 'AgriWeather Intelligence', status: 'available', planned_features: 23 },
   { id: 'market', name: 'Market Intelligence', status: 'planned', planned_features: 8 },
   { id: 'schemes', name: 'Government Schemes Advisor', status: 'planned', planned_features: 12 },
   { id: 'assistant', name: 'AI Farming Assistant', status: 'planned', planned_features: 11 },

@@ -1,6 +1,8 @@
+import { useLocale } from './i18n/useLocale'
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
+import { AccountLanguage } from './i18n/AccountLanguage'
 import { accountPath, farmProfilePath, profilePath } from './auth/navigation'
 import { RequireAuth } from './auth/RequireAuth'
 import { AppLayout } from './components/layout/AppLayout'
@@ -21,38 +23,41 @@ const Showcase = __FUTURECROP_DEV_SERVER__
   : null
 
 function DevelopmentShowcase() {
+  const { t } = useLocale('common')
   useEffect(() => { document.title = 'Design system | FutureCrop' }, [])
 
   return Showcase && (
-    <Suspense fallback={<main className="p-6"><Spinner label="Loading design system…" /></main>}>
+    <Suspense fallback={<main className="p-6"><Spinner label={t('loading_design_system')} /></main>}>
       <Showcase />
     </Suspense>
   )
 }
 
 export default function App() {
+  const { t } = useLocale('common')
   return (
     <BrowserRouter>
       <AuthProvider>
+        <AccountLanguage />
         <Routes>
           <Route element={<AppLayout />}>
             <Route index element={<DashboardPage />} />
             {moduleNavigation.map((module) => (
               <Route key={module.id} path={module.path}
                 element={module.id === 'weather' ? (
-                  <Suspense fallback={<Spinner label="Loading weather dashboard…" />}><Weather module={module} /></Suspense>
+                  <Suspense fallback={<Spinner label={t('loading_weather_dashboard')} />}><Weather module={module} /></Suspense>
                 ) : <ModulePlaceholderPage module={module} />} />
             ))}
             <Route element={<RequireAuth />}>
-              <Route path={accountPath} element={<Suspense fallback={<Spinner label="Loading account…" />}><Account /></Suspense>} />
-              <Route path={profilePath} element={<Suspense fallback={<Spinner label="Loading profile…" />}><FarmerProfile /></Suspense>} />
-              <Route path={farmProfilePath} element={<Suspense fallback={<Spinner label="Loading profile…" />}><FarmProfile /></Suspense>} />
+              <Route path={accountPath} element={<Suspense fallback={<Spinner label={t('loading_account')} />}><Account /></Suspense>} />
+              <Route path={profilePath} element={<Suspense fallback={<Spinner label={t('loading_profile')} />}><FarmerProfile /></Suspense>} />
+              <Route path={farmProfilePath} element={<Suspense fallback={<Spinner label={t('loading_profile')} />}><FarmProfile /></Suspense>} />
             </Route>
             <Route path="*" element={<NotFoundPage />} />
           </Route>
-          <Route path="/login" element={<Suspense fallback={<Spinner label="Loading sign-in…" />}><AuthPage action="login" /></Suspense>} />
-          <Route path="/register" element={<Suspense fallback={<Spinner label="Loading registration…" />}><AuthPage action="register" /></Suspense>} />
-          <Route path="/forgot-password" element={<Suspense fallback={<Spinner label="Loading password reset…" />}><AuthPage action="reset" /></Suspense>} />
+          <Route path="/login" element={<Suspense fallback={<Spinner label={t('loading_sign_in')} />}><AuthPage action="login" /></Suspense>} />
+          <Route path="/register" element={<Suspense fallback={<Spinner label={t('loading_registration')} />}><AuthPage action="register" /></Suspense>} />
+          <Route path="/forgot-password" element={<Suspense fallback={<Spinner label={t('loading_password_reset')} />}><AuthPage action="reset" /></Suspense>} />
           {__FUTURECROP_DEV_SERVER__ && <Route path="/dev/design-system" element={<DevelopmentShowcase />} />}
         </Routes>
       </AuthProvider>

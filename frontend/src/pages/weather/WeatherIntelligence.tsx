@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { translated } from '../../i18n/translated'
+import { useLocale } from '../../i18n/useLocale'
+import { useCallback, useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { advisoryCategories } from '../../api/advisories'
 import type { ReadOptions } from '../../api/client'
@@ -13,8 +15,9 @@ import { Card } from '../../components/ui/Card'
 import { Select } from '../../components/ui/Select'
 import { Spinner } from '../../components/ui/Spinner'
 import { useApiRequest } from '../../hooks/useApiRequest'
+import { useForecastExpired } from './useForecastExpired'
 import { AdvisoryCard } from './WeatherAdvisories'
-import { advisoryActivities, forecastTimes, formatMetric } from './weatherFormatting'
+import { advisoryActivities, forecastTimes, formatMetric, weatherNumber } from './weatherFormatting'
 
 const initialQuery: IntelligenceQuery = { activity: 'harvesting' }
 const activityOptions = advisoryCategories.map((value) => ({ value, label: advisoryActivities[value][0] }))
@@ -32,31 +35,35 @@ const statuses = {
 type Times = ReturnType<typeof forecastTimes>
 
 function ExplainWeather({ item, status, times }: { item: WeatherExplanation; status: keyof typeof statuses; times: Times }) {
+  const { t } = useLocale('weather')
   const [label, variant] = statuses[status]
   const { period } = item
   return <article className="min-w-0 rounded-panel border border-line bg-elevated p-3 sm:p-4">
     <div className="flex flex-wrap items-center gap-2">
-      <h4 className="font-bold">{item.title}</h4><Badge variant={variant}>{label}</Badge>
+      <h4 className="font-bold">{translated(item, 'title', item.title)}</h4><Badge variant={variant}>{t('status_' + status, { defaultValue: label })}</Badge>
     </div>
     {period && <p className="mt-1 text-sm text-muted">
-      <time dateTime={period.start}>{times.instant(period.start)}</time> to <time dateTime={period.end}>{times.instant(period.end)}</time>
+      <time dateTime={period.start}>{times.instant(period.start)}</time> {t('to')} <time dateTime={period.end}>{times.instant(period.end)}</time>
     </p>}
-    <p className="mt-2">{item.recommendation}</p>
+    <p className="mt-2">{translated(item, 'recommendation', item.recommendation)}</p>
     <details className="mt-2 border-t border-line pt-1 text-sm">
-      <summary className="min-h-11 w-fit cursor-pointer rounded-control py-3 font-semibold text-action-ink">Evidence and sources</summary>
+      <summary className="min-h-11 w-fit cursor-pointer rounded-control py-3 font-semibold text-action-ink">{t('evidence_and_sources')}</summary>
       <div className="grid gap-2">
-        <p>{item.explanation}</p>
+        <p>{translated(item, 'explanation', item.explanation)}</p>
         {item.evidence.length > 0 && <dl className="grid gap-1">
-          {item.evidence.map(({ label, value, unit }) => <div className="flex flex-wrap justify-between gap-x-3" key={label}>
-            <dt className="text-muted">{label}</dt>
-            <dd className="font-semibold tabular-nums">{unit === 'WMO' ? value : unit === 'h' ? `${value} h` : formatMetric(value, unit, 'detailed')}</dd>
-          </div>)}
+          {item.evidence.map((reading) => {
+            const { label, value, unit } = reading
+            return <div className="flex flex-wrap justify-between gap-x-3" key={label}>
+            <dt className="text-muted">{translated(reading, 'label', label)}</dt>
+            <dd className="font-semibold tabular-nums">{unit === 'WMO' ? weatherNumber(value) : unit === 'h' ? t('evidence_hours', { amount: weatherNumber(value) }) : formatMetric(value, unit, 'detailed')}</dd>
+          </div>
+          })}
         </dl>}
-        {item.missing_inputs.length > 0 && <p className="text-muted">Missing inputs · {item.missing_inputs.join(', ')}</p>}
-        <ul className="list-disc space-y-1 ps-4 text-muted">{item.limitations.map((limit) => <li key={limit}>{limit}</li>)}</ul>
-        <ul className="flex flex-wrap gap-x-3 gap-y-2">{item.sources.map(({ title, url }) =>
-          <li key={url}><a className="text-action-ink underline underline-offset-2" href={url}>{title}</a></li>)}</ul>
-        <p className="text-xs text-muted">{item.rule_id} · Rule version {item.rule_version}</p>
+        {item.missing_inputs.length > 0 && <p className="text-muted">{t('missing_inputs')} {item.missing_inputs.map((input, index) => translated(item, 'missing_inputs.' + index, input)).join(', ')}</p>}
+        <ul className="list-disc space-y-1 ps-4 text-muted">{item.limitations.map((limit, index) => <li key={limit}>{translated(item, 'limitations.' + index, limit)}</li>)}</ul>
+        <ul className="flex flex-wrap gap-x-3 gap-y-2">{item.sources.map((source) =>
+          <li key={source.url}><a className="text-action-ink underline underline-offset-2" href={source.url}>{translated(source, 'title', source.title)}</a></li>)}</ul>
+        <p className="text-xs text-muted">{item.rule_id} {t('rule_version')} {item.rule_version}</p>
       </div>
     </details>
   </article>
@@ -69,19 +76,10 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   </details></Card>
 }
 
-function useExpired(expiry: string | undefined) {
-  const [expired, setExpired] = useState<string>()
-  useEffect(() => {
-    if (!expiry) return
-    const timer = window.setTimeout(() => setExpired(expiry), Math.max(0, Date.parse(expiry) - Date.now()))
-    return () => window.clearTimeout(timer)
-  }, [expiry])
-  return expiry !== undefined && expired === expiry
-}
-
 export function WeatherIntelligence({ latitude, longitude, forecastRetrievedAt, farmCrops }: Coordinates & {
   forecastRetrievedAt?: string; farmCrops?: readonly string[]
 }) {
+  const { t } = useLocale('weather')
   const [query, setQuery] = useState(initialQuery)
   const [catalog, setCatalog] = useState<CropOption[]>([])
   const heading = useId()
@@ -93,7 +91,7 @@ export function WeatherIntelligence({ latitude, longitude, forecastRetrievedAt, 
   const { state, retry } = useApiRequest(load)
   const success = state.status === 'success' ? state.data : undefined
   const data = success?.data
-  const timerExpired = useExpired(data?.cache.expires_at)
+  const timerExpired = useForecastExpired(data?.cache.expires_at)
   const expired = success?.alreadyExpired || timerExpired
   const current: IntelligenceData | undefined = expired ? undefined : data
   const times = forecastTimes(current?.timezone ?? 'UTC')
@@ -106,73 +104,75 @@ export function WeatherIntelligence({ latitude, longitude, forecastRetrievedAt, 
   const chooseCrop = (crop: string) => setQuery({ activity: query.activity, crop: crop || undefined })
 
   return <section aria-labelledby={heading} className="grid gap-3">
-    <h2 id={heading} className="text-xl font-bold">Weather planning and risks</h2>
-    {state.status === 'loading' && <Card><Spinner label="Checking weather planning and risks…" /></Card>}
-    {state.status === 'error' && <Card><ApiErrorState heading="Weather intelligence unavailable" error={state.error} onRetry={retry} retryLabel="Retry weather intelligence" /></Card>}
-    {expired && <Alert variant="warning" heading="Weather planning forecast expired" announcement="polite">
-      <Button variant="outline" size="sm" onClick={() => setQuery({ ...query })}>Refresh weather intelligence</Button>
+    <h2 id={heading} className="text-xl font-bold">{t('weather_planning_and_risks')}</h2>
+    {state.status === 'loading' && <Card><Spinner label={t('checking_weather_planning_and_risks')} /></Card>}
+    {state.status === 'error' && <Card><ApiErrorState heading={t('weather_intelligence_unavailable')} error={state.error} onRetry={retry} retryLabel={t('retry_weather_intelligence')} /></Card>}
+    {expired && <Alert variant="warning" heading={t('weather_planning_forecast_expired')} announcement="polite">
+      <Button variant="outline" size="sm" onClick={() => setQuery({ ...query })}>{t('refresh_weather_intelligence')}</Button>
     </Alert>}
     {current && <div className="grid gap-2">
-      {forecastRetrievedAt && forecastRetrievedAt !== current.retrieved_at && <Alert heading="Planning and risks use a different forecast snapshot">
-        Compare retrieval times when reading the forecast and the planning panels together.
+      {forecastRetrievedAt && forecastRetrievedAt !== current.retrieved_at && <Alert heading={t('planning_and_risks_use_a_different_forecast_snapshot')}>
+        {t('compare_retrieval_times_when_reading_the_forecast_and')}
       </Alert>}
       <p className="text-sm text-muted">
-        {current.forecast_hours} full upcoming forecast hours · <a className="underline" href={current.provider.url}>{current.provider.name}</a> ·{' '}
-        <a className="underline" href={current.provider.license_url}>{current.provider.license}</a>. {current.provider.changes}{' '}
-        Retrieved <time dateTime={current.retrieved_at}>{times.instant(current.retrieved_at)}</time>.
+        {t('upcoming_hours', { hours: weatherNumber(current.forecast_hours) })} · <a className="underline" href={current.provider.url}>{current.provider.name}</a> ·{' '}
+        <a className="underline" href={current.provider.license_url}>{current.provider.license}</a>. {t('normalized_provider_data')}{' '}
+        {t('retrieved')} <time dateTime={current.retrieved_at}>{times.instant(current.retrieved_at)}</time>.
       </p>
     </div>}
 
-    <Group title="Farming activity planner">
-      <Select label="Farming activity" options={activityOptions} value={query.activity} onChange={(event) => {
-        const activity = advisoryCategories.find((item) => item === event.target.value)
-        if (activity) setQuery({ ...query, activity })
-      }} />
-      <p className="text-sm text-muted">Windows with fewer weather concerns rank first. Ties go to the earlier start. Check daylight, field conditions and product labels before acting.</p>
-      {current && <>
-        {current.planner.incomplete_windows > 0 && <p className="text-sm text-muted">
-          Forecast readings are incomplete for {current.planner.incomplete_windows} of {current.planner.assessed_windows} candidate windows.
-        </p>}
-        {current.planner.windows.length > 0
-          ? <ol aria-label="Ranked activity windows" className="grid gap-3 md:grid-cols-2">
-            {current.planner.windows.map((window) => <AdvisoryCard key={window.period.start} advisory={window} times={times} window={window} />)}
-          </ol>
-          : <p role="status">No complete {current.planner.duration_hours}-hour window is available.</p>}
-      </>}
-    </Group>
-
-    <Group title="Crop-specific weather guidance">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Select label="Crop" value={query.crop ?? ''} disabled={!catalog.length} onChange={(event) => chooseCrop(event.target.value)}
-          options={[{ value: '', label: 'General weather guidance' }, ...catalog.map(({ id, label }) => ({ value: id, label })),
-            { value: 'other', label: 'Other crop' }]} />
-        <Select label="Growth stage" value={query.stage ?? ''} disabled={!stages.length}
-          onChange={(event) => setQuery({ ...query, stage: event.target.value || undefined })}
-          options={[{ value: '', label: 'Unknown or unlisted stage' }, ...stages.map(({ id, label }) => ({ value: id, label }))]} />
-        {saved.length > 0 && <Select label="Use a crop from my farm" value="" onChange={(event) => chooseCrop(event.target.value)}
-          options={[{ value: '', label: 'Choose a saved crop', disabled: true }, ...saved.map(({ id, label }) => ({ value: id, label }))]} />}
-      </div>
-      {current && <ExplainWeather item={current.crop_guidance} status={current.crop_guidance.status} times={times} />}
-    </Group>
-
-    <Group title="Weather-based disease indicators">
-      <p className="text-sm text-muted">Forecast conditions can guide scouting. Confirm suspected disease with a field assessment.</p>
-      {current && (current.disease_indicators.length
-        ? current.disease_indicators.map((item) => <ExplainWeather key={item.disease} item={item} status={item.status} times={times} />)
-        : <p className="text-sm text-muted">Choose potato to check the supported late blight scouting screen.</p>)}
-    </Group>
-
-    <Card header={<h3 className="text-lg font-bold">Extreme weather risk indicators</h3>}>
-      <p className="text-sm text-muted">FutureCrop forecast screening. Check IMD for official warnings.</p>
+    <Card header={<h3 className="text-lg font-bold">{t('extreme_weather_risk_indicators')}</h3>}>
+      <p className="text-sm text-muted">{t('futurecrop_forecast_screening_check_imd_for_official_warnings')}</p>
       {current && <div className="mt-3 grid gap-3">
         {current.hazards.length === 0 && <p role="status">{current.forecast_hours
-          ? 'No risk indicators met the thresholds in the available forecast.'
-          : 'No upcoming intervals are available to screen.'}</p>}
+          ? t('no_hazards')
+          : t('no_hazard_hours')}</p>}
         {current.incomplete_hazards.length > 0 && <p className="text-sm text-muted">
-          Incomplete coverage · {current.incomplete_hazards.map((hazard) => hazardNames[hazard]).join(', ')}
+          {t('incomplete_coverage')} {current.incomplete_hazards.map((hazard) => t('hazard_' + hazard, { defaultValue: hazardNames[hazard] })).join(', ')}
         </p>}
         {current.hazards.map((item) => <ExplainWeather key={item.hazard + item.period.start} item={item} status={item.status} times={times} />)}
       </div>}
     </Card>
+
+    <Group title={t('farming_activity_planner')}>
+      <Select label={t('farming_activity')} options={activityOptions.map(({ value, label }) => ({ value, label: t('activity_' + value, { defaultValue: label }) }))} value={query.activity} onChange={(event) => {
+        const activity = advisoryCategories.find((item) => item === event.target.value)
+        if (activity) setQuery({ ...query, activity })
+      }} />
+      <p className="text-sm text-muted">{t('windows_with_fewer_weather_concerns_rank_first_ties')}</p>
+      {current && <>
+        {current.planner.incomplete_windows > 0 && <p className="text-sm text-muted">
+          {t('planner_incomplete', { gaps: weatherNumber(current.planner.incomplete_windows), total: weatherNumber(current.planner.assessed_windows) })}
+        </p>}
+        {current.planner.windows.length > 0
+          ? <ol aria-label={t('ranked_activity_windows')} className="grid gap-3 md:grid-cols-2">
+            {current.planner.windows.map((window) => <AdvisoryCard key={window.period.start} advisory={window} times={times} window={window} />)}
+          </ol>
+          : <p role="status">{t('planner_no_window', { hours: weatherNumber(current.planner.duration_hours) })}</p>}
+      </>}
+    </Group>
+
+    <Group title={t('crop_specific_weather_guidance')}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Select label={t('crop')} value={query.crop ?? ''} disabled={!catalog.length} onChange={(event) => chooseCrop(event.target.value)}
+          options={[{ value: '', label: t('general_weather_guidance') }, ...catalog.map((entry) => ({ value: entry.id, label: translated(entry, 'label', entry.label) })),
+            { value: 'other', label: t('other_crop') }]} />
+        <Select label={t('growth_stage')} value={query.stage ?? ''} disabled={!stages.length}
+          onChange={(event) => setQuery({ ...query, stage: event.target.value || undefined })}
+          options={[{ value: '', label: t('unlisted_stage') }, ...stages.map((entry) => ({ value: entry.id, label: translated(entry, 'label', entry.label) }))]} />
+        {saved.length > 0 && <Select label={t('use_a_crop_from_my_farm')} value="" onChange={(event) => chooseCrop(event.target.value)}
+          options={[{ value: '', label: t('choose_saved_crop'), disabled: true }, ...saved.map((entry) => ({ value: entry.id, label: translated(entry, 'label', entry.label) }))]} />}
+      </div>
+      {current && <ExplainWeather item={current.crop_guidance} status={current.crop_guidance.status} times={times} />}
+    </Group>
+
+    <Group title={t('weather_based_disease_indicators')}>
+      <p className="text-sm text-muted">{t('forecast_conditions_can_guide_scouting_confirm_suspected_disease')}</p>
+      {current && (current.disease_indicators.length
+        ? current.disease_indicators.map((item) => <ExplainWeather key={item.disease} item={item} status={item.status} times={times} />)
+        : <p className="text-sm text-muted">{t('choose_potato_to_check_the_supported_late_blight')}</p>)}
+    </Group>
+
+
   </section>
 }

@@ -92,7 +92,7 @@ test('the built Dashboard ships local artwork and an opaque registry glass fallb
     measurements[appearance] = contrast
   }
   await dashboard(page).getByRole('button', { name: 'Explore modules' }).click()
-  await expect(dashboard(page).getByRole('heading', { name: 'Planned modules' })).toBeFocused()
+  await expect(dashboard(page).getByRole('heading', { name: 'Modules' })).toBeFocused()
   await dashboard(page).getByRole('link', { name: 'AgriWeather Intelligence' }).click()
   await expect(page.getByRole('main', { name: 'AgriWeather Intelligence' })).toContainText('23 planned features')
   await testInfo.attach('registry-fallback-contrast', { body: JSON.stringify(measurements), contentType: 'application/json' })

@@ -207,7 +207,7 @@ test('normal text, control boundaries and focus meet measured contrast in both t
   for (const appearance of ['light', 'dark']) {
     await setAppearance(theme, appearance)
     await expect(page.locator('html')).toHaveAttribute('data-theme', appearance)
-    await measure(`${appearance} module text`, dashboard(page).getByRole('heading', { name: 'Planned modules' }), 4.5)
+    await measure(`${appearance} module text`, dashboard(page).getByRole('heading', { name: 'Modules' }), 4.5)
     await measure(`${appearance} muted text on panel`, dashboard(page).getByText('Registered modules', { exact: true }), 4.5)
     const navigation = page.getByRole('navigation', { name: 'Primary navigation' })
     await measure(`${appearance} navigation`, navigation.getByRole('link', { name: 'Crop Intelligence' }), 4.5)

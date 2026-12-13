@@ -7,6 +7,7 @@ from .advisory_schemas import (
     ActivityAdvisory, AdvisoryPeriod, AdvisorySnapshot, Category, RuleSource,
 )
 from .schemas import Temperature
+from .messages import TranslatedResponse
 
 
 class PlannerWindow(ActivityAdvisory):
@@ -23,24 +24,24 @@ class ActivityPlan(BaseModel):
     windows: tuple[PlannerWindow, ...]
 
 
-class CropStage(BaseModel):
+class CropStage(TranslatedResponse):
     id: str
     label: str
 
 
-class CropOption(BaseModel):
+class CropOption(TranslatedResponse):
     id: str
     label: str
     stages: tuple[CropStage, ...]
 
 
-class WeatherReading(BaseModel):
+class WeatherReading(TranslatedResponse):
     label: str
     value: Temperature
     unit: Literal["mm", "%", "°C", "km/h", "h", "WMO", "m³/m³"]
 
 
-class WeatherExplanation(BaseModel):
+class WeatherExplanation(TranslatedResponse):
     title: str
     recommendation: str
     explanation: str

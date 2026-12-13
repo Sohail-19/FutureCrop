@@ -1,3 +1,5 @@
+import { navigationText } from '../../i18n/navigationText'
+import { useLocale } from '../../i18n/useLocale'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { ComponentType, ReactNode } from 'react'
 import { NavLink, useOutletContext } from 'react-router'
@@ -34,6 +36,8 @@ export function ProfileWorkspace<T, Draft>({ title, icon, load, save, remove, de
   details: (data: T) => ReactNode
   editor: ComponentType<ProfileFormProps<T, Draft>>
 }) {
+  const { t } = useLocale('common')
+  const profileKind = remove ? 'farm' : 'farmer'
   const user = useOutletContext<AuthUser>()
   const token = useCallback(() => user.getIdToken(), [user])
   const request = useCallback((options: ReadOptions) => load(token, options), [load, token])
@@ -82,57 +86,57 @@ export function ProfileWorkspace<T, Draft>({ title, icon, load, save, remove, de
           <span className="domain-mark grid size-12 shrink-0 place-items-center rounded-control sm:size-14" data-domain="crop"><Icon name={icon} className="size-6" /></span>
           <div className="min-w-0">
             <h1 className="font-heading text-[clamp(1.75rem,3.8vw,2.6rem)] leading-tight font-bold tracking-tight wrap-anywhere">{title}</h1>
-            <p className="mt-1 text-sm text-muted">Only your account can view or change this profile.</p>
+            <p className="mt-1 text-sm text-muted">{t('only_your_account_can_view_or_change_this')}</p>
           </div>
         </div>
       </Card>
-      <nav aria-label="Private profiles" className="flex min-w-0 flex-wrap gap-1.5 text-sm font-semibold">
+      <nav aria-label={t('private_profiles')} className="flex min-w-0 flex-wrap gap-1.5 text-sm font-semibold">
           {privateNavigation.map(({ path, name }) => (
             <NavLink key={path} to={path} end
               className={({ isActive }) => 'inline-flex min-h-11 items-center rounded-control border px-3 py-2 motion-safe:transition-colors ' +
                 (isActive ? 'border-control bg-nav-active text-nav-active-ink' : 'border-line bg-surface text-action-ink hover:bg-neutral-soft')}>
-              {name}
+              {navigationText(path, name)}
             </NavLink>
           ))}
       </nav>
-      {state.status === 'loading' && <Card><Spinner label={'Loading ' + title.toLowerCase() + '…'} /></Card>}
-      {state.status === 'error' && <Card><ApiErrorState heading={title + ' unavailable'} error={state.error} onRetry={retry} retryLabel="Retry profile" /></Card>}
+      {state.status === 'loading' && <Card><Spinner label={t('profile_loading_' + profileKind)} /></Card>}
+      {state.status === 'error' && <Card><ApiErrorState heading={t('profile_unavailable_' + profileKind)} error={state.error} onRetry={retry} retryLabel={t('retry_profile')} /></Card>}
       {state.status === 'success' && <>
-        {change && !editing && !confirming && <Alert variant="success" announcement="polite">{change.message}</Alert>}
-        {error && <Alert variant="error" announcement="assertive" heading="Profile change could not be confirmed">
-          {error.status === 401 ? 'Sign in again to continue.' : error.status === 422
-            ? 'Review the fields and try again.' : 'Check the connection and try again.'}
+        {change && !editing && !confirming && <Alert variant="success" announcement="polite">{t(change.message)}</Alert>}
+        {error && <Alert variant="error" announcement="assertive" heading={t('profile_change_could_not_be_confirmed')}>
+          {error.status === 401 ? t('profile_reauth') : error.status === 422
+            ? t('profile_review_fields') : t('profile_check_connection')}
           <ApiErrorReference error={error} />
         </Alert>}
         {editing ? <Editor existing={existing} pending={pending}
-          onSave={(draft) => void commit((options) => save(draft, token, options), title + ' saved.')}
+          onSave={(draft) => void commit((options) => save(draft, token, options), 'profile_saved_' + profileKind)}
           onCancel={() => { setError(undefined); setEditing(false) }} /> : existing ? (
           <>
             <div className="profile-sections">{details(existing)}</div>
             {confirming && remove ? (
               <Card className="border-warning-ink">
-                <h2 ref={confirmation} tabIndex={-1} className="text-lg font-bold">Delete farm profile?</h2>
-                <p className="mt-1 text-sm text-muted">This removes your saved farm details, including any coordinates and soil readings.</p>
+                <h2 ref={confirmation} tabIndex={-1} className="text-lg font-bold">{t('delete_farm_profile')}</h2>
+                <p className="mt-1 text-sm text-muted">{t('this_removes_your_saved_farm_details_including_any')}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Button variant="danger" loading={pending} loadingText="Deleting…" onClick={() => void commit(async (options) => {
+                  <Button variant="danger" loading={pending} loadingText={t('deleting')} onClick={() => void commit(async (options) => {
                     await remove(token, options)
                     return null
-                  }, 'Farm profile deleted.')}>Confirm deletion</Button>
-                  <Button variant="outline" disabled={pending} onClick={() => { setError(undefined); setConfirming(false) }}>Keep farm profile</Button>
+                  }, 'farm_profile_deleted')}>{t('confirm_deletion')}</Button>
+                  <Button variant="outline" disabled={pending} onClick={() => { setError(undefined); setConfirming(false) }}>{t('keep_farm_profile')}</Button>
                 </div>
               </Card>
             ) : (
               <Card>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button onClick={edit}>Edit {title.toLowerCase()}</Button>
-                  {remove && <Button variant="outline" onClick={() => setConfirming(true)}>Delete farm profile</Button>}
+                  <Button onClick={edit}>{t('profile_edit_' + profileKind)}</Button>
+                  {remove && <Button variant="outline" onClick={() => setConfirming(true)}>{t('delete_farm_profile_118')}</Button>}
                 </div>
               </Card>
             )}
           </>
         ) : (
-          <EmptyState heading={'No ' + title.toLowerCase() + ' saved'} description="You can create one when you’re ready."
-            action={<Button onClick={edit}>Create {title.toLowerCase()}</Button>} />
+          <EmptyState heading={t('profile_empty_' + profileKind)} description={t('you_can_create_one_when_you_re_ready')}
+            action={<Button onClick={edit}>{t('profile_create_' + profileKind)}</Button>} />
         )}
       </>}
     </div>
@@ -156,12 +160,13 @@ export function ProfileSection({ title, icon, className = '', children }: {
 }
 
 export function ProfileDetails({ fields }: { fields: readonly (readonly [string, string | number | null])[] }) {
+  const { t, locale } = useLocale()
   return (
     <dl className="grid gap-4 sm:grid-cols-2">
       {fields.map(([label, value]) => (
         <div key={label} className="min-w-0">
           <dt className="text-sm font-semibold text-muted">{label}</dt>
-          <dd className="mt-1 wrap-anywhere">{value ?? 'Unavailable'}</dd>
+          <dd className="mt-1 wrap-anywhere">{typeof value === 'number' ? new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(value) : value ?? t('common_unavailable')}</dd>
         </div>
       ))}
     </dl>
@@ -169,10 +174,11 @@ export function ProfileDetails({ fields }: { fields: readonly (readonly [string,
 }
 
 export function SaveActions({ pending, onCancel }: { pending: boolean; onCancel: () => void }) {
+  const { t } = useLocale('common')
   return <Card surface="elevated">
     <div className="flex flex-wrap gap-2">
-      <Button loading={pending} loadingText="Saving…" type="submit"><Icon name="success" className="size-4" />Save profile</Button>
-      <Button variant="outline" onClick={onCancel} disabled={pending}>Cancel</Button>
+      <Button loading={pending} loadingText={t('saving')} type="submit"><Icon name="success" className="size-4" />{t('save_profile')}</Button>
+      <Button variant="outline" onClick={onCancel} disabled={pending}>{t('cancel')}</Button>
     </div>
   </Card>
 }

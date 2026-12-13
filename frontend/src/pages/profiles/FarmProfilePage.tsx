@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n/useLocale'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { areaUnits, deleteFarm, getFarm, irrigationMethods, saveFarm, seasons, soilTypes } from '../../api/profiles'
@@ -7,7 +8,7 @@ import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { LocationSelector } from '../weather/LocationSelector'
 import type { SelectedLocation } from '../weather/LocationSelector'
-import { profileNumber, profileOptions, profileText } from './fields'
+import { profileNumber, profileOptionLabel, profileOptions, profileText } from './fields'
 import { ProfileDetails, ProfileSection, ProfileWorkspace, SaveActions } from './ProfileWorkspace'
 import type { ProfileFormProps } from './ProfileWorkspace'
 
@@ -20,11 +21,12 @@ const measurementFields = [
 
 function locationFrom(farm: FarmProfile | null): SelectedLocation | null {
   if (!farm?.coordinates) return null
-  return { ...farm.coordinates, label: farm.locality ?? 'Saved farm coordinates', state: farm.state, district: farm.district,
+  return { ...farm.coordinates, label: farm.locality ?? 'Saved farm coordinates', labelKey: farm.locality ? undefined : 'saved_coordinates', state: farm.state, district: farm.district,
     locality: farm.locality }
 }
 
 function FarmEditor({ existing, pending, onSave, onCancel }: ProfileFormProps<FarmProfile, FarmInput>) {
+  const { t } = useLocale('common')
   const [location, setLocation] = useState(() => locationFrom(existing))
   const [place, setPlace] = useState({
     state: existing?.state ?? '', district: existing?.district ?? '', locality: existing?.locality ?? '',
@@ -47,12 +49,12 @@ function FarmEditor({ existing, pending, onSave, onCancel }: ProfileFormProps<Fa
     const crops = (profileText(values, 'current_crops') ?? '').split(',').map((crop) => crop.trim()).filter(Boolean)
     setErrors({})
     if (area === null || area <= 0) {
-      setErrors({ area: 'Enter a land area greater than zero.' })
+      setErrors({ area: 'profile_invalid_area' })
       form.querySelector<HTMLInputElement>('[name="area"]')?.focus()
       return
     }
     if (crops.length > 12 || crops.some((crop) => crop.length > 50)) {
-      setErrors({ current_crops: 'Enter up to 12 crop names, with up to 50 characters per name.' })
+      setErrors({ current_crops: 'profile_invalid_crops' })
       form.querySelector<HTMLInputElement>('[name="current_crops"]')?.focus()
       return
     }
@@ -73,61 +75,61 @@ function FarmEditor({ existing, pending, onSave, onCancel }: ProfileFormProps<Fa
 
   return <>
     <fieldset className="grid min-w-0 gap-3" disabled={pending}>
-      <legend className="sr-only">Farm location controls</legend>
-      <LocationSelector heading="Farm location (optional)" location={location} onSelect={selectLocation} />
+      <legend className="sr-only">{t('farm_location_controls')}</legend>
+      <LocationSelector heading={t('farm_location_optional')} location={location} onSelect={selectLocation} />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted">Saving stores selected coordinates in your private profile. Place search sends your typed query to the geocoding provider.</p>
-        {location && <Button variant="outline" size="sm" onClick={() => setLocation(null)}>Remove coordinates</Button>}
+        <p className="text-sm text-muted">{t('saving_stores_selected_coordinates_in_your_private_profile')}</p>
+        {location && <Button variant="outline" size="sm" onClick={() => setLocation(null)}>{t('remove_coordinates')}</Button>}
       </div>
     </fieldset>
-    <form aria-label="Farm profile details" onSubmit={submit} autoComplete="off">
+    <form aria-label={t('farm_profile_details')} onSubmit={submit} autoComplete="off">
       <fieldset disabled={pending} className="grid min-w-0 gap-4">
-        <legend className="sr-only">Edit farm profile details</legend>
+        <legend className="sr-only">{t('edit_farm_profile_details')}</legend>
         <div className="profile-sections">
-          <ProfileSection title="Farm identity and location" icon="pin">
+          <ProfileSection title={t('farm_identity_and_location')} icon="pin">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Input label="Farm name" name="farm_name" defaultValue={existing?.farm_name} required maxLength={100} pattern={'.*\\S.*'} />
-              <Input label="Locality (optional)" name="locality" value={place.locality} maxLength={120}
+              <Input label={t('farm_name')} name="farm_name" defaultValue={existing?.farm_name} required maxLength={100} pattern={'.*\\S.*'} />
+              <Input label={t('locality_optional')} name="locality" value={place.locality} maxLength={120}
                 onChange={(event) => setPlace({ ...place, locality: event.target.value })} />
-              <Input label="State (optional)" name="state" value={place.state} maxLength={120}
+              <Input label={t('state_optional')} name="state" value={place.state} maxLength={120}
                 onChange={(event) => setPlace({ ...place, state: event.target.value })} />
-              <Input label="District (optional)" name="district" value={place.district} maxLength={120}
+              <Input label={t('district_optional')} name="district" value={place.district} maxLength={120}
                 onChange={(event) => setPlace({ ...place, district: event.target.value })} />
             </div>
           </ProfileSection>
-          <ProfileSection title="Land area" icon="area">
+          <ProfileSection title={t('land_area')} icon="area">
             <div className="grid gap-4">
-              <Input label="Land area" name="area" type="number" min={0} max={1_000_000_000} step="any"
-                defaultValue={existing?.area} required error={errors.area} onChange={() => setErrors((previous) => ({ ...previous, area: undefined }))} />
-              <Select label="Area unit" name="area_unit" defaultValue={existing?.area_unit ?? 'ha'} options={profileOptions(areaUnits)} />
+              <Input label={t('land_area')} name="area" type="number" min={0} max={1_000_000_000} step="any"
+                defaultValue={existing?.area} required error={errors.area ? t(errors.area) : undefined} onChange={() => setErrors((previous) => ({ ...previous, area: undefined }))} />
+              <Select label={t('area_unit')} name="area_unit" defaultValue={existing?.area_unit ?? 'ha'} options={profileOptions(areaUnits)} />
             </div>
           </ProfileSection>
-          <ProfileSection title="Soil information" icon="soil" className="profile-full-width">
+          <ProfileSection title={t('soil_information')} icon="soil" className="profile-full-width">
             <div className="grid gap-4">
               <div className="max-w-sm">
-                <Select label="Soil type" name="soil_type" defaultValue={existing?.soil_type ?? ''} options={profileOptions(soilTypes, 'Unknown')} />
+                <Select label={t('soil_type')} name="soil_type" defaultValue={existing?.soil_type ?? ''} options={profileOptions(soilTypes, t('profile_unknown'))} />
               </div>
               <fieldset className="min-w-0 border-t border-line pt-3">
-                <legend className="pe-2 text-sm font-bold">Measured soil values (optional)</legend>
-                <p className="mb-3 text-sm text-muted">Use your soil test results. Enter N, P, and K in mg/kg and leave unavailable readings blank.</p>
+                <legend className="pe-2 text-sm font-bold">{t('measured_soil_values_optional')}</legend>
+                <p className="mb-3 text-sm text-muted">{t('use_your_soil_test_results_enter_n_p')}</p>
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  {measurementFields.map(([name, label, max]) => <Input key={name} name={name} label={label} type="number" min={0} max={max}
+                  {measurementFields.map(([name, label, max]) => <Input key={name} name={name} label={t('soil_' + name, { defaultValue: label })} type="number" min={0} max={max}
                     step="any" defaultValue={existing?.soil_measurements[name] ?? ''} />)}
                 </div>
               </fieldset>
             </div>
           </ProfileSection>
-          <ProfileSection title="Irrigation" icon="rain">
-            <Select label="Irrigation method" name="irrigation_method" defaultValue={existing?.irrigation_method ?? ''}
-              options={profileOptions(irrigationMethods, 'Unspecified')} />
+          <ProfileSection title={t('irrigation')} icon="rain">
+            <Select label={t('irrigation_method')} name="irrigation_method" defaultValue={existing?.irrigation_method ?? ''}
+              options={profileOptions(irrigationMethods, t('profile_unspecified'))} />
           </ProfileSection>
-          <ProfileSection title="Current crops and growing season" icon="crop">
+          <ProfileSection title={t('current_crops_and_growing_season')} icon="crop">
             <div className="grid gap-4">
-              <Input label="Current crops (optional)" name="current_crops" defaultValue={existing?.current_crops.join(', ')} maxLength={612}
-                helperText="Separate crop names with commas." error={errors.current_crops}
+              <Input label={t('current_crops_optional')} name="current_crops" defaultValue={existing?.current_crops.join(', ')} maxLength={612}
+                helperText={t('separate_crop_names_with_commas')} error={errors.current_crops ? t(errors.current_crops) : undefined}
                 onChange={() => setErrors((previous) => ({ ...previous, current_crops: undefined }))} />
-              <Select label="Growing season" name="growing_season" defaultValue={existing?.growing_season ?? ''}
-                options={profileOptions(seasons, 'Unspecified')} />
+              <Select label={t('growing_season')} name="growing_season" defaultValue={existing?.growing_season ?? ''}
+                options={profileOptions(seasons, t('profile_unspecified'))} />
             </div>
           </ProfileSection>
         </div>
@@ -137,37 +139,37 @@ function FarmEditor({ existing, pending, onSave, onCancel }: ProfileFormProps<Fa
   </>
 }
 
-const displayNumber = new Intl.NumberFormat('en-IN', { maximumSignificantDigits: 8 })
-
 export function FarmProfilePage() {
-  return <ProfileWorkspace title="Farm profile" icon="crop" load={getFarm} save={saveFarm} remove={deleteFarm}
+  const { t, locale } = useLocale('common')
+  const displayNumber = new Intl.NumberFormat(locale, { maximumSignificantDigits: 8 })
+  return <ProfileWorkspace title={t('farm_profile')} icon="crop" load={getFarm} save={saveFarm} remove={deleteFarm}
     editor={FarmEditor}
     details={(farm) => <>
-      <ProfileSection title="Farm identity and location" icon="pin">
+      <ProfileSection title={t('farm_identity_and_location')} icon="pin">
         <ProfileDetails fields={[
-          ['Farm name', farm.farm_name], ['Locality', farm.locality], ['State', farm.state], ['District', farm.district],
-          ['Coordinates', farm.coordinates ? farm.coordinates.latitude + '°, ' + farm.coordinates.longitude + '°' : null],
+          [t('farm_name'), farm.farm_name], [t('locality'), farm.locality], [t('state'), farm.state], [t('district'), farm.district],
+          [t('coordinates'), farm.coordinates ? farm.coordinates.latitude + '°, ' + farm.coordinates.longitude + '°' : null],
         ]} />
       </ProfileSection>
-      <ProfileSection title="Land area" icon="area">
+      <ProfileSection title={t('land_area')} icon="area">
         <ProfileDetails fields={[
-          ['Saved area', displayNumber.format(farm.area) + ' · ' + areaUnits[farm.area_unit]],
-          ['Normalized area', displayNumber.format(farm.area_hectares) + ' ha'],
+          [t('saved_area'), displayNumber.format(farm.area) + ' · ' + profileOptionLabel(farm.area_unit, areaUnits[farm.area_unit])],
+          [t('normalized_area'), displayNumber.format(farm.area_hectares) + ' ha'],
         ]} />
       </ProfileSection>
-      <ProfileSection title="Soil information" icon="soil" className="profile-full-width">
-        <ProfileDetails fields={[[ 'Soil type', farm.soil_type ? soilTypes[farm.soil_type] : null ]]} />
-        <h3 className="mt-4 mb-2 border-t border-line pt-4 text-base font-bold">Measured soil values</h3>
-        <p className="mb-3 text-sm text-muted">These readings come from your soil test. Weather-model estimates appear in AgriWeather.</p>
-        <ProfileDetails fields={measurementFields.map(([key, label]) => [label, farm.soil_measurements[key]])} />
+      <ProfileSection title={t('soil_information')} icon="soil" className="profile-full-width">
+        <ProfileDetails fields={[[ t('soil_type'), farm.soil_type ? profileOptionLabel(farm.soil_type, soilTypes[farm.soil_type]) : null ]]} />
+        <h3 className="mt-4 mb-2 border-t border-line pt-4 text-base font-bold">{t('measured_soil_values')}</h3>
+        <p className="mb-3 text-sm text-muted">{t('these_readings_come_from_your_soil_test_weather')}</p>
+        <ProfileDetails fields={measurementFields.map(([key, label]) => [t('soil_' + key, { defaultValue: label }), farm.soil_measurements[key]])} />
       </ProfileSection>
-      <ProfileSection title="Irrigation" icon="rain">
-        <ProfileDetails fields={[[ 'Irrigation method', farm.irrigation_method ? irrigationMethods[farm.irrigation_method] : null ]]} />
+      <ProfileSection title={t('irrigation')} icon="rain">
+        <ProfileDetails fields={[[ t('irrigation_method'), farm.irrigation_method ? profileOptionLabel(farm.irrigation_method, irrigationMethods[farm.irrigation_method]) : null ]]} />
       </ProfileSection>
-      <ProfileSection title="Current crops and growing season" icon="crop">
+      <ProfileSection title={t('current_crops_and_growing_season')} icon="crop">
         <ProfileDetails fields={[
-          ['Current crops', farm.current_crops.join(', ') || null],
-          ['Growing season', farm.growing_season ? seasons[farm.growing_season] : null],
+          [t('current_crops'), farm.current_crops.join(', ') || null],
+          [t('growing_season'), farm.growing_season ? profileOptionLabel(farm.growing_season, seasons[farm.growing_season]) : null],
         ]} />
       </ProfileSection>
     </>} />

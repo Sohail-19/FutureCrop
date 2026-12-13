@@ -17,7 +17,7 @@ class ModuleMetadata(BaseModel):
 
     id: ModuleId
     name: str
-    status: Literal["planned"]
+    status: Literal["planned", "available"]
     planned_features: PositiveInt
 
 

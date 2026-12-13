@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import App from '../src/App'
@@ -68,6 +68,10 @@ function backend() {
       expect(request.redirect).toBe('error')
       expect(request.credentials).toBe('omit')
       return jsonResponse(verifiedIdentity)
+    }
+    if (url.pathname.endsWith('/api/v1/profile')) {
+      expect(request.headers.get('Authorization')).toBe('Bearer ' + token)
+      return jsonResponse(null)
     }
     expect(request.headers.has('Authorization')).toBe(false)
     if (url.pathname.endsWith('/health/ready')) return jsonResponse({ status: 'ready' })
@@ -142,7 +146,7 @@ test('a guarded route waits for restoration, returns to Account after sign-in, a
   expect(await screen.findByText(verifiedIdentity.email)).toBeVisible()
   expect(window.location.pathname).toBe('/account')
   expect(sdk.login).toHaveBeenCalledWith(expect.anything(), credentialEmail, credentialPassword)
-  expect(fakeUser.getIdToken).toHaveBeenCalledOnce()
+  await waitFor(() => expect(fakeUser.getIdToken).toHaveBeenCalledTimes(2))
   await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Sign out' }))
   expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeVisible()
   expect(screen.queryByText(verifiedIdentity.email)).not.toBeInTheDocument()

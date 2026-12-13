@@ -1,5 +1,6 @@
+import { useLocale } from '../../i18n/useLocale'
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { formatMetric } from './weatherFormatting'
+import { formatMetric, weatherNumber } from './weatherFormatting'
 import type { WeatherUnit } from './weatherFormatting'
 
 type ChartPoint = { tick: string; label: string; value: number | null; comparison?: number | null }
@@ -12,17 +13,17 @@ export type ChartSeries = {
   kind?: 'bar'
 }
 
-const chartNumber = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 })
 const colors = ['var(--weather-series)', 'var(--weather-comparison)']
 const dash = '6 4'
 
 export function ForecastChart({ points, label, comparisonLabel, unit, kind }: ChartSeries) {
+  const { t } = useLocale('weather')
   const available = points.some(({ value, comparison }) => value !== null || comparison != null)
   const data = points.map((point, index) => ({ ...point, index }))
   const unitDomain = unit === '%' ? [0, 100] as const : unit === '°C' ? ['auto', 'auto'] as const : [0, 'auto'] as const
 
   return (
-    <figure aria-label={label + ' chart'} className="mt-3 min-w-0">
+    <figure aria-label={t('chart_label', { label })} className="mt-3 min-w-0">
       <figcaption className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-ink">
         <span className="inline-flex items-center gap-2">
           <span aria-hidden="true" className="w-4 border-t-2" style={{ borderColor: colors[0] }} />
@@ -36,12 +37,12 @@ export function ForecastChart({ points, label, comparisonLabel, unit, kind }: Ch
       {available ? (
         <div className="weather-chart min-w-0">
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-            <ComposedChart data={data} accessibilityLayer aria-label={label + ' forecast, use arrow keys to explore'}
+            <ComposedChart data={data} accessibilityLayer aria-label={t('chart_accessible', { label })}
               margin={{ top: 10, right: 13, bottom: 1, left: 0 }}>
               <CartesianGrid vertical={false} stroke="var(--fc-line)" />
               <XAxis dataKey="index" tickFormatter={(index: number) => points[index]?.tick ?? ''} minTickGap={22}
                 tick={{ fill: 'var(--fc-muted)', fontSize: 11 }} axisLine={{ stroke: 'var(--fc-line)' }} tickLine={false} />
-              <YAxis domain={unitDomain} tickCount={4} width={44} tickFormatter={(value: number) => chartNumber.format(value)}
+              <YAxis domain={unitDomain} tickCount={4} width={44} tickFormatter={(value: number) => weatherNumber(value, true)}
                 tick={{ fill: 'var(--fc-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
               <Tooltip filterNull={false} isAnimationActive={false} cursor={{ stroke: 'var(--fc-control)', strokeDasharray: '4 3' }}
                 content={({ active, label: index }) => {
@@ -64,14 +65,14 @@ export function ForecastChart({ points, label, comparisonLabel, unit, kind }: Ch
             </ComposedChart>
           </ResponsiveContainer>
         </div>
-      ) : <p className="rounded-control border border-line bg-elevated p-4 text-sm text-muted">No data available for this period.</p>}
+      ) : <p className="rounded-control border border-line bg-elevated p-4 text-sm text-muted">{t('no_data_available_for_this_period')}</p>}
       <details className="mt-2 border-t border-line">
-        <summary className="w-fit cursor-pointer rounded-control py-2 text-sm font-semibold text-action-ink">View {label.toLowerCase()} data table</summary>
+        <summary className="w-fit cursor-pointer rounded-control py-2 text-sm font-semibold text-action-ink">{t('chart_table', { label: label.toLowerCase() })}</summary>
         <table className="w-full table-fixed border-collapse text-start text-xs wrap-anywhere sm:text-sm">
-          <caption className="sr-only">{label} forecast values in local time</caption>
+          <caption className="sr-only">{t('chart_caption', { label })}</caption>
           <thead className="text-muted">
             <tr className="border-b border-line">
-              <th scope="col" className="w-[42%] py-2 text-start">Local time</th>
+              <th scope="col" className="w-[42%] py-2 text-start">{t('local_time')}</th>
               <th scope="col" className="py-2 ps-2 text-start">{label}</th>
               {comparisonLabel && <th scope="col" className="py-2 ps-2 text-start">{comparisonLabel}</th>}
             </tr>

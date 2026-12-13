@@ -1,3 +1,4 @@
+import { i18n } from '../../i18n'
 import type { IconName } from '../../components/Icon'
 import type { Advisory } from '../../api/advisories'
 import type { WeatherLocation } from '../../api/weather'
@@ -22,29 +23,35 @@ const conditions: Partial<Record<number, readonly [string, IconName]>> = {
 }
 
 export function describeWeather(code: number | null, isDay?: boolean | null) {
-  if (code === null) return { label: 'Conditions unavailable', icon: 'info' } as const
+  if (code === null) return { label: weatherText('conditions_unavailable'), icon: 'info' } as const
   const [label, icon] = conditions[code] ?? ['Unknown conditions', 'info']
-  return { label, icon: code <= 2 && isDay === false ? 'moon' as const : icon }
+  return { label: weatherText('condition_' + code, label === 'Unknown conditions' ? weatherText('unknown_conditions') : label), icon: code <= 2 && isDay === false ? 'moon' as const : icon }
 }
 
 const compass = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']
-const decimal = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 })
-const detailed = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 })
+const formats = {
+  en: [new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 }), new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 })],
+  hi: [new Intl.NumberFormat('hi-IN', { maximumFractionDigits: 1 }), new Intl.NumberFormat('hi-IN', { maximumFractionDigits: 3 })],
+}
+export const weatherText = (key: string, defaultValue?: string) => i18n.t(key, { ns: 'weather', defaultValue })
+const locale = () => i18n.resolvedLanguage === 'hi' ? 'hi-IN' : 'en-IN'
+export const weatherNumber = (value: number, detailed = false) =>
+  formats[i18n.resolvedLanguage === 'hi' ? 'hi' : 'en'][detailed ? 1 : 0].format(value)
 
 export function formatDirection(degrees: number | null) {
-  return degrees === null ? 'Unavailable' : compass[Math.round(degrees / 22.5) % compass.length]
+  return degrees === null ? weatherText('unavailable') : weatherText('bearing_' + compass[Math.round(degrees / 22.5) % compass.length])
 }
 
 export type WeatherUnit = '°C' | '%' | 'mm' | 'km/h' | 'm³/m³'
 
 export function formatMetric(value: number | null, unit: WeatherUnit, precision: 'standard' | 'detailed' = 'standard') {
-  if (value === null) return 'Unavailable'
-  const number = precision === 'detailed' || unit === 'm³/m³' || (unit === 'mm' && value > 0 && value < 1) ? detailed : decimal
-  return `${number.format(value)}${unit === '%' ? '%' : ` ${unit}`}`
+  if (value === null) return weatherText('unavailable')
+  const number = weatherNumber(value, precision === 'detailed' || unit === 'm³/m³' || (unit === 'mm' && value > 0 && value < 1))
+  return `${number}${unit === '%' ? '%' : ` ${unit}`}`
 }
 
 export function formatWindFrom(degrees: number | null) {
-  return degrees === null ? 'Unavailable' : `${formatDirection(degrees)} · ${decimal.format(degrees)}°`
+  return degrees === null ? weatherText('unavailable') : `${formatDirection(degrees)} · ${weatherNumber(degrees)}°`
 }
 
 export function completeTotal(values: (number | null)[]) {
@@ -56,14 +63,14 @@ export function formatProbability(value: number | null) {
   return formatMetric(value, '%')
 }
 
-export function forecastTimes(timeZone: string) {
-  const time = new Intl.DateTimeFormat('en-IN', { timeZone, hour: 'numeric', minute: '2-digit', hour12: true })
-  const dateTime = new Intl.DateTimeFormat('en-IN', {
+export function forecastTimes(timeZone: string, languageLocale = locale()) {
+  const time = new Intl.DateTimeFormat(languageLocale, { timeZone, hour: 'numeric', minute: '2-digit', hour12: true })
+  const dateTime = new Intl.DateTimeFormat(languageLocale, {
     timeZone, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZoneName: 'short',
   })
   const dayStyle = { weekday: 'short', day: 'numeric', month: 'short' } as const
-  const day = new Intl.DateTimeFormat('en-IN', { ...dayStyle, timeZone: 'UTC' })
-  const shortDay = new Intl.DateTimeFormat('en-IN', { weekday: 'short', timeZone: 'UTC' })
+  const day = new Intl.DateTimeFormat(languageLocale, { ...dayStyle, timeZone: 'UTC' })
+  const shortDay = new Intl.DateTimeFormat(languageLocale, { weekday: 'short', timeZone: 'UTC' })
   const providerDate = (date: string) => new Date(date + 'T00:00:00Z')
   return {
     hour: (instant: string) => time.format(new Date(instant)),
@@ -81,4 +88,8 @@ export function locationContext(location: WeatherLocation) {
     names.add(name.toLowerCase())
     return true
   }).join(', ')
+}
+
+export function locationDisplay(location: { label: string; labelKey?: string }) {
+  return location.labelKey ? weatherText(location.labelKey, location.label) : location.label
 }

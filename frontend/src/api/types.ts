@@ -8,7 +8,7 @@ export type ModuleId = (typeof moduleIds)[number]
 export type ModuleMetadata = {
   id: ModuleId
   name: string
-  status: 'planned'
+  status: 'planned' | 'available'
   planned_features: number
 }
 

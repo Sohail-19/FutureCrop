@@ -24,7 +24,7 @@ test('Dashboard reads the real registry and readiness without polling', async ({
   for (const module of modules) {
     const card = dashboard(page).getByRole('link', { name: module.name })
     await expect(card).toHaveAttribute('href', `/${module.id}`)
-    await expect(card.getByText('planned', { exact: true })).toBeVisible()
+    await expect(card.getByText(module.status === 'available' ? 'Available' : 'Planned', { exact: true })).toBeVisible()
     await expect(card).toContainText(`${module.planned_features} planned features`)
   }
 
@@ -50,7 +50,7 @@ for (const module of modules) {
       await expect(main.getByRole('heading', { name: 'Planned capabilities' })).toBeVisible()
       await expect(main.getByRole('listitem')).toHaveCount(3)
     }
-    await expect(main.getByRole('status').getByText('planned', { exact: true })).toBeVisible()
+    await expect(main.getByRole('status').getByText(module.status === 'available' ? 'Available' : 'Planned', { exact: true })).toBeVisible()
     await expect(main.getByRole('status')).toContainText(`${module.planned_features} planned features`)
     const response = await statusResponse
     expect(response.status()).toBe(200)

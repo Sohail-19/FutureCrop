@@ -29,7 +29,7 @@ def test_module_discovery(client: TestClient) -> None:
         assert module == {
             "id": module["id"],
             "name": name,
-            "status": "planned",
+            "status": "available" if module["id"] == "weather" else "planned",
             "planned_features": count,
         }
 
@@ -78,7 +78,7 @@ def test_versioned_routes_and_models_in_openapi(client: TestClient) -> None:
 
     metadata = schemas["ModuleMetadata"]["properties"]
     assert set(schemas["ModuleId"]["enum"]) == EXPECTED_MODULES.keys()
-    assert metadata["status"]["const"] == "planned"
+    assert set(metadata["status"]["enum"]) == {"planned", "available"}
     assert metadata["planned_features"]["exclusiveMinimum"] == 0
     item = schemas["ModuleDiscoveryResponse"]["properties"]["modules"]["items"]
     assert item["$ref"] == "#/components/schemas/ModuleMetadata"

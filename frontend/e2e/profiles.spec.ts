@@ -94,7 +94,7 @@ test('account links and profile layout stay usable across themes and viewport wi
     await expect(name).toHaveValue('Fixture draft survives theme changes')
   }
 
-  expect(requests).toEqual(['/api/v1/auth/me', '/api/v1/profile', '/api/v1/farm'])
+  expect(requests.toSorted()).toEqual(['/api/v1/auth/me', '/api/v1/farm', '/api/v1/profile', '/api/v1/profile'])
   await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click()
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()

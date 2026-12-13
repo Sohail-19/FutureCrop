@@ -1,7 +1,7 @@
 from .schemas import ModuleId, ModuleMetadata
 
 MODULE_REGISTRY = {
-    module_id: ModuleMetadata(id=module_id, name=name, status="planned", planned_features=count)
+    module_id: ModuleMetadata(id=module_id, name=name, status="available" if module_id == ModuleId.WEATHER else "planned", planned_features=count)
     for module_id, name, count in (
         (ModuleId.CROP, "Crop Intelligence", 10),
         (ModuleId.WEATHER, "AgriWeather Intelligence", 23),

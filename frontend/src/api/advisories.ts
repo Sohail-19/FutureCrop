@@ -1,3 +1,4 @@
+import type { Translated } from '../i18n/translated'
 import { requestJson } from './client'
 import type { ReadOptions } from './client'
 import { isRecord } from './validators'
@@ -14,7 +15,7 @@ const metricUnits = {
 } as const
 
 export type AdvisoryMetric = keyof typeof metricUnits
-export type Advisory = {
+export type Advisory = Translated & {
   category: typeof advisoryCategories[number]
   status: typeof statuses[number]
   recommendation: string
@@ -25,7 +26,7 @@ export type Advisory = {
   limitations: string[]
   rule_id: string
   rule_version: number
-  sources: { title: string; url: string }[]
+  sources: (Translated & { title: string; url: string })[]
   matched_screening_thresholds: { metric: AdvisoryMetric; comparison: 'gt' | 'gte' | 'lte'; value: number }[]
 }
 

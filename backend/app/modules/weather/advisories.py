@@ -4,6 +4,7 @@ from math import fsum
 from operator import ge, gt, le
 from zoneinfo import ZoneInfo
 
+from .messages import message
 from .advisory_rules import RULES, Decision, Rule
 from .advisory_schemas import (
     ActivityAdvisory, AdvisoryEvidence, AdvisoryPeriod, Metric as M, Suitability as S, WeatherAdvisories,
@@ -63,8 +64,8 @@ def _select_decision(rule: Rule, values: dict[M, float]) -> Decision:
             return decision
     if complete:
         return rule.clear
-    return Decision(S.INSUFFICIENT, "Check the forecast and field conditions before planning.",
-                    "One or more weather inputs for this activity are unavailable in this period.")
+    return Decision(S.INSUFFICIENT, message("check_the_forecast_and_field_conditions_before", "Check the forecast and field conditions before planning."),
+                    message("one_or_more_weather_inputs_for_this", "One or more weather inputs for this activity are unavailable in this period."))
 
 
 def _result(rule: Rule, decision: Decision, period: AdvisoryPeriod | None, evidence: tuple[AdvisoryEvidence, ...]):
@@ -108,10 +109,10 @@ def _screen(rule: Rule, hours: tuple[HourlyConditions, ...], zone: ZoneInfo, exp
         if status in alternatives:
             return alternatives[status]
 
-    explanation = ("The forecast snapshot has expired." if expired
-                   else f"No complete upcoming {rule.hours}-hour forecast period is available for this activity.")
+    explanation = (message("the_forecast_snapshot_has_expired", "The forecast snapshot has expired.") if expired
+                   else message("no_upcoming_period", "No complete upcoming {hours}-hour forecast period is available for this activity.", hours=rule.hours))
     return _result(
-        rule, Decision(S.INSUFFICIENT, "Refresh the forecast before planning this activity.", explanation), None, (),
+        rule, Decision(S.INSUFFICIENT, message("refresh_the_forecast_before_planning_this_activity", "Refresh the forecast before planning this activity."), explanation), None, (),
     )
 
 

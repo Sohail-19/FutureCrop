@@ -1,3 +1,4 @@
+import type { Translated } from '../i18n/translated'
 import { advisoryCategories, isAdvisory } from './advisories'
 import type { Advisory } from './advisories'
 import { requestJson } from './client'
@@ -9,23 +10,23 @@ import type { Coordinates, WeatherForecast } from './weather'
 export const hazardIds = ['heavy_precipitation', 'strong_wind', 'thunderstorms', 'high_temperature', 'low_temperature'] as const
 type Hazard = typeof hazardIds[number]
 export type IntelligenceQuery = { activity: Advisory['category']; crop?: string; stage?: string }
-export type CropOption = { id: string; label: string; stages: { id: string; label: string }[] }
+export type CropOption = Translated & { id: string; label: string; stages: (Translated & { id: string; label: string })[] }
 type TimedAdvisory = Advisory & { rank: number; duration_hours: number; period: NonNullable<Advisory['period']> }
 const units = ['mm', '%', '°C', 'km/h', 'h', 'WMO', 'm³/m³'] as const
 const cropStatuses = ['stage_guidance', 'general_weather', 'insufficient_data'] as const
 const diseaseStatuses = ['conditions_conducive', 'screen_not_met', 'insufficient_data'] as const
 
-export type WeatherExplanation = {
+export type WeatherExplanation = Translated & {
   title: string
   recommendation: string
   explanation: string
   period: Advisory['period']
-  evidence: { label: string; value: number; unit: typeof units[number] }[]
+  evidence: (Translated & { label: string; value: number; unit: typeof units[number] })[]
   limitations: string[]
   missing_inputs: string[]
   rule_id: string
   rule_version: 1
-  sources: { title: string; url: string }[]
+  sources: (Translated & { title: string; url: string })[]
 }
 
 export type WeatherIntelligence = Pick<WeatherForecast, 'requested_coordinates' | 'timezone' | 'provider' | 'retrieved_at' | 'cache'> & {

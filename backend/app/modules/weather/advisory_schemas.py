@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, Field, HttpUrl
 
+from .messages import TranslatedResponse
 from .schemas import CacheFreshness, Coordinates, ForecastSource, Temperature
 
 
@@ -51,7 +52,7 @@ class ScreeningThreshold(BaseModel, frozen=True):
     value: Temperature
 
 
-class RuleSource(BaseModel, frozen=True):
+class RuleSource(TranslatedResponse, frozen=True):
     title: str
     url: HttpUrl
 
@@ -61,7 +62,7 @@ class AdvisoryPeriod(BaseModel):
     end: AwareDatetime
 
 
-class ActivityAdvisory(BaseModel):
+class ActivityAdvisory(TranslatedResponse):
     category: Category
     status: Suitability
     recommendation: str

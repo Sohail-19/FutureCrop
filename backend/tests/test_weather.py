@@ -529,6 +529,9 @@ def test_advisories_use_the_forecast_snapshot_and_public_coordinate_contract(wea
         "start": "2026-07-16T18:00:00+05:30", "end": "2026-07-17T18:00:00+05:30",
     }
     assert {entry["metric"]: entry["value"] for entry in items["irrigation"]["evidence"]}["rain_total"] == 12
+    assert items["irrigation"]["translations"]["recommendation"][0]["key"]
+    assert items["irrigation"]["translations"]["limitations.0"][0]["key"] == "check_root_zone_moisture_crop_stage_drainage"
+    assert items["irrigation"]["sources"][0]["translations"]["title"][0]["key"]
 
 
 def test_advisory_provider_error_is_sanitized(weather_client):
@@ -607,6 +610,10 @@ def test_expired_and_gapped_forecasts_do_not_offer_windows(screening_forecast, c
     gapped = evaluate_advisories(data.model_copy(update={"hourly": data.hourly[:12] + data.hourly[13:]}), clock.now)
     assert gapped.advisories[0].period is None
     assert gapped.advisories[2].period is not None
+    translation = gapped.advisories[0].translations["explanation"][0]
+    assert translation.key == "no_upcoming_period"
+    assert translation.params == {"hours": 24}
+    assert "24-hour" in gapped.advisories[0].explanation
 
 
 def test_spraying_passes_only_as_a_check_against_label(screening_forecast, clock):
@@ -640,6 +647,8 @@ def test_intelligence_reuses_the_public_forecast_cache_and_validates_selection(w
     assert report["cache"]["hit"] and report["retrieved_at"] == forecast["retrieved_at"]
     assert response.headers["Cache-Control"] == "no-store"
     assert report["crop_guidance"]["rule_id"] == "weather.crop.wheat.grain-filling"
+    assert report["crop_guidance"]["translations"]["title"]
+    assert report["crop_guidance"]["translations"]["limitations.0"]
     assert report["planner"]["activity"] == "sowing"
     assert generic.json()["crop_guidance"]["status"] == "general_weather"
 

@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n/useLocale'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
 import { Icon } from '../Icon'
@@ -7,6 +8,7 @@ import { NavigationLinks } from './Sidebar'
 const desktopBreakpoint = '(min-width: 64rem)'
 
 export function MobileDrawer({ onDesktopClose }: { onDesktopClose: () => void }) {
+  const { t } = useLocale('common')
   const [open, setOpen] = useState(false)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -71,7 +73,7 @@ export function MobileDrawer({ onDesktopClose }: { onDesktopClose: () => void })
 
   return (
     <div className="lg:hidden">
-      <button ref={triggerRef} type="button" onClick={showDrawer} aria-label="Open navigation"
+      <button ref={triggerRef} type="button" onClick={showDrawer} aria-label={t('open_navigation')}
         aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-navigation"
         className="flex size-11 items-center justify-center rounded-control border border-control text-action-ink hover:bg-neutral-soft motion-safe:transition-colors">
         <Icon name="menu" />
@@ -84,9 +86,9 @@ export function MobileDrawer({ onDesktopClose }: { onDesktopClose: () => void })
         onKeyDown={containFocus}>
         <div className="flex min-h-full flex-col gap-6 px-4 py-5">
           <div className="flex items-center justify-between gap-2 border-b border-line px-1 pb-4">
-            <h2 id="mobile-navigation-title" className="sr-only">Navigation</h2>
+            <h2 id="mobile-navigation-title" className="sr-only">{t('navigation')}</h2>
             <Brand />
-            <button ref={closeRef} type="button" onClick={dismiss} aria-label="Close navigation"
+            <button ref={closeRef} type="button" onClick={dismiss} aria-label={t('close_navigation')}
               className="flex size-11 shrink-0 items-center justify-center rounded-control hover:bg-nav-hover motion-safe:transition-colors">
               <Icon name="close" />
             </button>

@@ -1,3 +1,5 @@
+import { navigationText } from '../../i18n/navigationText'
+import { useLocale } from '../../i18n/useLocale'
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import { matchPath, Outlet, useLocation } from 'react-router'
 import { privateNavigation } from '../../auth/navigation'
@@ -6,9 +8,10 @@ import { Header } from './Header'
 import { Sidebar } from './Sidebar'
 
 export function AppLayout() {
+  const { t } = useLocale('common')
   const { pathname } = useLocation()
-  const pageName = privateNavigation.find(({ path }) => matchPath(path, pathname))?.name
-    ?? primaryNavigation.find(({ path }) => matchPath(path, pathname))?.name ?? notFoundTitle
+  const pageName = navigationText(pathname, privateNavigation.find(({ path }) => matchPath(path, pathname))?.name
+    ?? primaryNavigation.find(({ path }) => matchPath(path, pathname))?.name ?? t('page_not_found', { defaultValue: notFoundTitle }))
   const mainRef = useRef<HTMLElement>(null)
   const previousPath = useRef(pathname)
   const focusContent = useCallback(() => mainRef.current?.focus({ preventScroll: true }), [])
@@ -33,7 +36,7 @@ export function AppLayout() {
       <a href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-control focus:bg-surface focus:px-4 focus:font-semibold focus:text-primary"
         onClick={(event) => { event.preventDefault(); window.scrollTo(0, 0); focusContent() }}>
-        Skip to content
+        {t('skip_to_content')}
       </a>
       <Sidebar />
       <div className="min-w-0">

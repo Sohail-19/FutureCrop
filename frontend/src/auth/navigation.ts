@@ -6,7 +6,7 @@ export const privateNavigation = [
   { path: profilePath, name: 'Farmer profile' },
   { path: farmProfilePath, name: 'Farm profile' },
 ] as const
-export const authSetupMessage = 'Authentication configuration is required. Ask the project owner to configure Firebase.'
+export const authSetupMessage = 'auth_configuration_required'
 
 export function readReturnPath(state: unknown) {
   if (state && typeof state === 'object' && 'returnTo' in state) {
