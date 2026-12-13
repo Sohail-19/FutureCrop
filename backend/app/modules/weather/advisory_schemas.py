@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, Field, HttpUrl
 
-from .messages import TranslatedResponse
+from ...core.messages import TranslatedResponse
 from .schemas import CacheFreshness, Coordinates, ForecastSource, Temperature
 
 

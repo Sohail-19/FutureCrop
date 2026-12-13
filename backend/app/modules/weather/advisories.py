@@ -4,7 +4,7 @@ from math import fsum
 from operator import ge, gt, le
 from zoneinfo import ZoneInfo
 
-from .messages import message
+from ...core.messages import message
 from .advisory_rules import RULES, Decision, Rule
 from .advisory_schemas import (
     ActivityAdvisory, AdvisoryEvidence, AdvisoryPeriod, Metric as M, Suitability as S, WeatherAdvisories,

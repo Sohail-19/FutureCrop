@@ -37,7 +37,7 @@ for (const module of modules) {
     const requestedModules: string[] = []
     page.on('request', (request) => {
       const url = new URL(request.url())
-      if (url.origin === apiOrigin && url.pathname.endsWith('/status')) requestedModules.push(url.pathname)
+      if (url.origin === apiOrigin && url.pathname === modulePath(module.id)) requestedModules.push(url.pathname)
     })
     const statusResponse = page.waitForResponse(apiOrigin + modulePath(module.id))
     await page.goto(`/${module.id}`)
@@ -46,12 +46,15 @@ for (const module of modules) {
     if (module.id === 'weather') {
       await expect(main.getByRole('heading', { name: 'Choose a location' })).toBeVisible()
       await expect(main.getByRole('heading', { name: 'Select a location to see the forecast' })).toBeVisible()
+    } else if (module.id === 'crop') {
+      await expect(main.getByRole('heading', { name: 'Field conditions', exact: true })).toBeVisible()
     } else {
       await expect(main.getByRole('heading', { name: 'Planned capabilities' })).toBeVisible()
       await expect(main.getByRole('listitem')).toHaveCount(3)
     }
-    await expect(main.getByRole('status').getByText(module.status === 'available' ? 'Available' : 'Planned', { exact: true })).toBeVisible()
-    await expect(main.getByRole('status')).toContainText(`${module.planned_features} planned features`)
+    const status = main.locator('.module-intro').getByRole('status')
+    await expect(status.getByText(module.status === 'available' ? 'Available' : 'Planned', { exact: true })).toBeVisible()
+    await expect(status).toContainText(`${module.planned_features} planned features`)
     const response = await statusResponse
     expect(response.status()).toBe(200)
     expect(await response.json()).toEqual(module)

@@ -1,0 +1,176 @@
+import type { CropAssessment, CropFactor, CropFactorName, SuitabilityResponse } from '../../api/crop'
+import { seasons, soilTypes } from '../../api/profiles'
+import { Icon } from '../../components/Icon'
+import { ApiErrorState } from '../../components/shared/ApiErrorState'
+import { Alert } from '../../components/ui/Alert'
+import { Badge } from '../../components/ui/Badge'
+import { Card } from '../../components/ui/Card'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { Spinner } from '../../components/ui/Spinner'
+import type { useApiRequest } from '../../hooks/useApiRequest'
+import { useLocale } from '../../i18n/useLocale'
+import { cropText } from './cropCopy'
+
+const factorVariants = {
+  within_reference: 'success', outside_reference: 'warning', missing_input: 'neutral',
+  incompatible_input: 'warning', not_assessed: 'neutral', reference_only: 'info',
+} as const
+
+function Score({ score, crop }: { score: number; crop: string }) {
+  const { t, locale } = useLocale('crop')
+  const formatted = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(score)
+  return <div className="grid gap-1.5">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <span className="text-sm text-muted">{t('suitability_score')}</span>
+      <span className="font-heading text-xl font-bold tabular-nums">{t('score_out_of_100', { score: formatted })}</span>
+    </div>
+    <meter aria-label={t('score_meter_label', { crop })} min={0} max={100} value={score} className="crop-score-meter" />
+  </div>
+}
+
+function FactorDetail({ factor, assessment }: { factor: CropFactor; assessment: CropAssessment }) {
+  const { t, locale } = useLocale('crop')
+  const { t: common } = useLocale()
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
+  const value = factor.input_value
+  let display = t('unknown')
+  if (typeof value === 'boolean') display = t(value ? 'well_drained' : 'poor_drainage')
+  else if (typeof value === 'number') {
+    if (factor.name === 'planting_month' && value >= 1 && value <= 12) {
+      display = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, value - 1, 1)))
+    } else {
+      const unit = factor.name === 'air_temperature_c' ? ' °C' : factor.name === 'rainfall_mm' ? ' mm' : ''
+      display = number.format(value) + unit
+    }
+  } else if (typeof value === 'string') {
+    if (factor.name === 'soil_type') display = Object.hasOwn(soilTypes, value) ? common('profile_value_' + value) : t('texture_' + value, { defaultValue: value })
+    else if (factor.name === 'season' && Object.hasOwn(seasons, value)) display = common('profile_value_' + value)
+    else display = value
+  }
+
+  const contributes = assessment.score !== null && assessment.coverage.evaluated_factors.includes(factor.name)
+  const points = contributes && factor.status === 'within_reference' ? 100 * factor.weight / assessment.coverage.applicable_weight : 0
+  const weight = assessment.coverage.applicable_factors.includes(factor.name) ? factor.weight : 0
+  return <li className="rounded-control border border-line bg-surface p-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h4 className="text-sm font-bold">{t('factor_' + factor.name)}</h4>
+      <Badge variant={factorVariants[factor.status]}>{t('factor_status_' + factor.status)}</Badge>
+    </div>
+    <p className="mt-2 text-sm text-muted">{cropText(factor, 'reason', factor.reason)}</p>
+    <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-3">
+      <div className="min-w-0"><dt className="text-muted">{t('input_and_source')}</dt><dd className="break-words font-semibold">
+        {display}{factor.source && ' · ' + t('source_' + factor.source)}</dd></div>
+      <div><dt className="text-muted">{t('applied_weight')}</dt><dd className="font-semibold">{weight ? number.format(weight) : t('context_only')}</dd></div>
+      <div><dt className="text-muted">{t('score_contribution')}</dt><dd className="font-semibold">
+        {contributes ? t('points', { value: number.format(points) }) : t('no_points_calculated')}</dd></div>
+    </dl>
+  </li>
+}
+
+export function SourceLinks({ sources }: { sources: { title: string; url: string }[] }) {
+  return <ul className="grid gap-2 text-sm">
+    {sources.map((source) => <li key={source.url}><a href={source.url} lang="en"
+      className="break-words font-semibold text-action-ink underline underline-offset-3">{source.title}</a></li>)}
+  </ul>
+}
+
+function AssessmentCard({ item }: { item: CropAssessment }) {
+  const { t, locale } = useLocale('crop')
+  const name = t('crop_' + item.crop)
+  const number = new Intl.NumberFormat(locale)
+  const statuses = {
+    scored: item.unmatched_conditions.length ? 'warning' : 'success',
+    insufficient_information: 'neutral', outside_reference_scope: 'info',
+  } as const
+  const location = item.factors.find((factor) => factor.name === 'location')
+  const groups: { label: string; items: CropFactorName[] }[] = [
+    { label: 'matched_conditions', items: item.matched_conditions },
+    { label: 'unmatched_conditions', items: item.unmatched_conditions },
+    { label: 'missing_evidence', items: item.missing_inputs },
+  ]
+  return <li className="min-w-0">
+    <Card header={<div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className="flex items-center gap-2 font-bold"><Icon name="crop" className="size-5 text-action-ink" />{name}</h3>
+      <Badge variant={statuses[item.status]}>{t('assessment_' + item.status)}</Badge>
+    </div>}>
+      <div className="grid gap-3">
+        {item.score === null ? <p className="text-sm text-muted">{t(item.status === 'outside_reference_scope' ? 'outside_scope_help' : 'no_score_help')}</p> :
+          <Score score={item.score} crop={name} />}
+        {location && <p className="text-sm text-muted">{cropText(location, 'reason', location.reason)}</p>}
+        {item.coverage.applicable_factors.length > 0 ? <p className="text-sm font-semibold">{t('coverage_count', {
+          assessed: number.format(item.coverage.evaluated_factors.length), applicable: number.format(item.coverage.applicable_factors.length),
+        })}</p> : <p className="text-sm text-muted">{t('no_weighted_coverage')}</p>}
+        {groups.map(({ label, items }) => items.length > 0 && <div key={label} className="text-sm">
+          <p className="font-bold">{t(label)}</p>
+          <p className="mt-0.5 text-muted">{new Intl.ListFormat(locale).format(items.map((name) => t('factor_' + name)))}</p>
+        </div>)}
+        <details className="rounded-control border-t border-line pt-1">
+          <summary className="min-h-11 cursor-pointer rounded-control py-3 text-sm font-bold text-action-ink">
+            {t('explain_crop', { crop: name })}
+          </summary>
+          <div className="grid gap-4 pt-2">
+            <ul className="grid gap-2">{item.factors.map((factor) => <FactorDetail key={factor.name} assessment={item} factor={factor} />)}</ul>
+            <div className="text-sm">
+              <h4 className="mb-1.5 font-bold">{t('sources')}</h4><SourceLinks sources={item.sources} />
+            </div>
+            <ul className="list-disc space-y-1 ps-4 text-sm text-muted">
+              {item.limitations.map((limitation, index) => <li key={limitation}>{cropText(item, 'limitations.' + index, limitation)}</li>)}
+            </ul>
+          </div>
+        </details>
+      </div>
+    </Card>
+  </li>
+}
+
+function Results({ data }: { data: SuitabilityResponse }) {
+  const { t, locale } = useLocale('crop')
+  const number = new Intl.NumberFormat(locale)
+  const assessments = [...data.assessments].sort((a, b) =>
+    Number(a.status === 'outside_reference_scope') - Number(b.status === 'outside_reference_scope'))
+  return <div className="grid gap-5">
+    <p role="status" className="sr-only">{t('assessment_ready', { count: data.assessments.length })}</p>
+    {data.ranked_matches.length ? <section aria-labelledby="crop-matches" className="grid gap-3">
+      <div><h3 id="crop-matches" className="text-lg font-bold">{t('ranked_matches')}</h3>
+        <p className="mt-1 text-sm text-muted">{t('ranking_basis')}</p></div>
+      <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {data.ranked_matches.map(({ crop, score }, index) => <li key={crop} className="min-w-0">
+          <Card surface="elevated" className="crop-rank-card h-full">
+            <div className="mb-3 flex flex-wrap items-center gap-2.5">
+              <span className="domain-mark grid size-9 shrink-0 place-items-center rounded-control"><Icon name="crop" /></span>
+              <p className="grow font-heading text-lg font-bold">{t('crop_' + crop)}</p>
+              <Badge variant="success">{t('rank_place', { rank: number.format(index + 1) })}</Badge>
+            </div>
+            <Score score={score} crop={t('crop_' + crop)} />
+          </Card>
+        </li>)}
+      </ol>
+    </section> : <Alert heading={t('no_ranked_matches')} variant="info">
+      {t(data.ranking_status === 'different_evidence_coverage' ? 'different_coverage_help' : 'insufficient_ranking_help')}
+    </Alert>}
+    <details className="rounded-control border border-line bg-surface px-4">
+      <summary className="min-h-11 cursor-pointer rounded-control py-3 text-sm font-bold text-action-ink">{t('scoring_method')}</summary>
+      <div className="grid gap-2 pb-4 text-sm text-muted"><p>{t('scoring_formula')}</p><p>{t('scoring_weights')}</p>
+        <p>{t('scoring_limitations')}</p><p>{t('rule_version', { version: data.reference_version })}</p></div>
+    </details>
+    <section aria-labelledby="crop-detail-heading" className="grid gap-3">
+      <h3 id="crop-detail-heading" className="text-lg font-bold">{t('individual_assessments')}</h3>
+      <ul className="grid items-start gap-3 lg:grid-cols-2">{assessments.map((item) => <AssessmentCard key={item.crop} item={item} />)}</ul>
+    </section>
+  </div>
+}
+
+export function CropResults({ request, submitted }: {
+  request: ReturnType<typeof useApiRequest<SuitabilityResponse | null>>; submitted: boolean
+}) {
+  const { t } = useLocale('crop')
+  const { state, retry } = request
+  return <section aria-labelledby="crop-assessment-heading" className="grid gap-3">
+    <div><h2 id="crop-assessment-heading" className="text-xl font-bold">{t('suitability_assessment')}</h2>
+      <p className="mt-1 text-sm text-muted">{t('assessment_intro')}</p></div>
+    {!submitted ? <Card><EmptyState heading={t('choose_conditions')} description={t('choose_conditions_help')} /></Card> :
+      state.status === 'loading' ? <Card><Spinner label={t('assessing')} /></Card> :
+        state.status === 'error' ? <Card><ApiErrorState heading={t('assessment_error')} error={state.error}
+          onRetry={retry} retryLabel={t('retry_assessment')} /></Card> : state.data && <Results data={state.data} />}
+  </section>
+}

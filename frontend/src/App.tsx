@@ -13,6 +13,7 @@ import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 
 const Weather = lazy(() => import('./pages/weather/WeatherPage').then(({ WeatherPage }) => ({ default: WeatherPage })))
+const Crop = lazy(() => import('./pages/crop/CropPage').then(({ CropPage }) => ({ default: CropPage })))
 const AuthPage = lazy(() => import('./auth/AuthPage').then(({ AuthPage }) => ({ default: AuthPage })))
 const Account = lazy(() => import('./auth/AccountPage').then(({ AccountPage }) => ({ default: AccountPage })))
 const FarmerProfile = lazy(() => import('./pages/profiles/FarmerProfilePage').then(({ FarmerProfilePage }) => ({ default: FarmerProfilePage })))
@@ -46,6 +47,8 @@ export default function App() {
               <Route key={module.id} path={module.path}
                 element={module.id === 'weather' ? (
                   <Suspense fallback={<Spinner label={t('loading_weather_dashboard')} />}><Weather module={module} /></Suspense>
+                ) : module.id === 'crop' ? (
+                  <Suspense fallback={<Spinner label={t('loading_crop_dashboard')} />}><Crop module={module} /></Suspense>
                 ) : <ModulePlaceholderPage module={module} />} />
             ))}
             <Route element={<RequireAuth />}>

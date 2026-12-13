@@ -141,7 +141,7 @@
   "registry_counts": "{{modules}} registered modules, {{features}} planned features.",
   "dashboard_modules": "Modules",
   "platform_label": "FutureCrop",
-  "module_description_crop": "Crop recommendations, suitability comparisons, and soil health analysis.",
+  "module_description_crop": "Source-backed crop suitability checks for your field conditions.",
   "module_description_weather": "Local forecasts and weather-based guidance for farming activities.",
   "module_description_market": "Verified mandi prices, historical trends, and forecasts where data supports them.",
   "module_description_schemes": "Find verified agricultural schemes and review eligibility and application steps.",
@@ -257,5 +257,6 @@
   "soil_nitrogen_mg_kg": "Nitrogen (mg/kg)",
   "soil_phosphorus_mg_kg": "Phosphorus (mg/kg)",
   "soil_potassium_mg_kg": "Potassium (mg/kg)",
-  "soil_ph": "Soil pH"
+  "soil_ph": "Soil pH",
+  "loading_crop_dashboard": "Loading crop dashboard…"
 }

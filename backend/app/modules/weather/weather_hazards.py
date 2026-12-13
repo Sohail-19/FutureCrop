@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from math import fsum
 from zoneinfo import ZoneInfo
 
-from .messages import message
+from ...core.messages import message
 from .advisories import HOUR, candidate_windows, interval_start, window_period
 from .advisory_rules import IMD_RAIN
 from .advisory_schemas import RuleSource

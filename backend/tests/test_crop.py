@@ -152,3 +152,40 @@ def test_model_status_and_prediction_endpoint_fail_closed(client):
     assert client.post("/api/v1/crop/predict", json={"site": {}, "production_eligible": True}).status_code == 422
     routes = client.get("/openapi.json").json()["paths"]
     assert set(routes["/api/v1/crop/predict"]["post"]["responses"]) == {"503", "422", "500"}
+
+
+def test_crop_post_cors_is_limited_to_suitability_and_public_json(client):
+    origin = "http://localhost:5173"
+    allowed = {
+        "Origin": origin,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type",
+    }
+    path = "/api/v1/crop/suitability"
+    preflight = client.options(path, headers=allowed)
+    assert preflight.status_code == 200
+    assert preflight.headers["Access-Control-Allow-Origin"] == origin
+    assert preflight.headers["Access-Control-Allow-Methods"] == "POST"
+    assert "Access-Control-Allow-Credentials" not in preflight.headers
+    denied = client.options(path, headers={**allowed, "Origin": "https://unexpected.example"})
+    assert denied.status_code == 400 and "Access-Control-Allow-Origin" not in denied.headers
+    for endpoint in ("/api/v1/crop/predict", "/api/v1/weather/forecast"):
+        assert client.options(endpoint, headers=allowed).status_code == 400
+    assert client.options(path, headers={**allowed, "Access-Control-Request-Headers": "authorization"}).status_code == 400
+    for payload, status in [({"site": {}}, 200), ({"site": {"soil_ph": 99}}, 422)]:
+        actual = client.post(path, headers={"Origin": origin}, json=payload)
+        assert actual.status_code == status
+        assert actual.headers["Access-Control-Allow-Origin"] == origin
+        assert actual.headers["Access-Control-Expose-Headers"] == "X-Request-ID"
+
+
+def test_crop_localization_is_additive_and_preserves_numeric_thresholds(client):
+    catalog = client.get("/api/v1/crop/catalog").json()
+    assert all(item["translations"]["temperature"][0]["key"] == f"reference_{item['crop']}_temperature"
+               for item in catalog["crops"])
+    output = check(client, ["wheat"], location=location("Punjab"), soil_ph=sourced(7.2, "laboratory_test"))
+    result = output["assessments"][0]
+    ph = by_name(result)["soil_ph"]
+    assert ph["input_value"] == 7.2
+    assert ph["translations"]["reason"] == [{"key": "laboratory_ph_band", "params": {"low": 6.5, "high": 7.5}}]
+    assert result["translations"]["limitations.0"][0]["key"] == "reference_wheat_limitation"

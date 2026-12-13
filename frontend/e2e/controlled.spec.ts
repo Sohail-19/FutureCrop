@@ -96,9 +96,9 @@ test('valid metadata for the wrong module is rejected', async ({ page }) => {
   await page.route(apiOrigin + modulePath('crop'), (route) => route.fulfill({ json: modules[1], headers: cors }))
   await page.goto('/crop')
   const main = page.getByRole('main', { name: 'Crop Intelligence' })
-  await expect(main.getByRole('status')).toContainText('unexpected response')
+  await expect(main.locator('.module-intro').getByRole('status')).toContainText('unexpected response')
   await expect(main.getByText('23 planned features')).toBeHidden()
-  await expect(main.getByRole('heading', { name: 'Planned capabilities' })).toBeVisible()
+  await expect(main.getByRole('heading', { name: 'Field conditions', exact: true })).toBeVisible()
 })
 
 test('recognized readiness 503 reports not ready with a safe reference', async ({ page }) => {
@@ -124,7 +124,7 @@ for (const [status, code, copy] of [
     }))
     await page.goto('/crop')
     const main = page.getByRole('main')
-    const alert = main.getByRole('status')
+    const alert = main.locator('.module-intro').getByRole('status')
     await expect(alert).toContainText(copy)
     await expect(alert).toContainText(`Reference ${requestId}`)
     await expect(main).not.toContainText(privateMarker)

@@ -4,15 +4,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException
 from starlette.middleware import Middleware
 
 from .api.router import router as api_router
 from .core.auth import firebase_admin_app
 from .core.config import Settings, load_settings
-from .core.errors import REQUEST_ID_HEADER, ErrorResponse, handle_http_exception, handle_request_validation
-from .core.middleware import RequestIdMiddleware, UnexpectedErrorMiddleware
+from .core.errors import ErrorResponse, handle_http_exception, handle_request_validation
+from .core.middleware import ApiCorsMiddleware, RequestIdMiddleware, UnexpectedErrorMiddleware
 from .modules.system.router import router as system_router
 from .modules.weather.service import WeatherService, create_weather_client
 
@@ -60,14 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         },
         middleware=[
             Middleware(RequestIdMiddleware),
-            Middleware(
-                CORSMiddleware,
-                allow_origins=config.cors_origins,
-                allow_methods=["GET", "PUT", "DELETE"],
-                allow_headers=["Content-Type", "Authorization"],
-                allow_credentials=False,
-                expose_headers=[REQUEST_ID_HEADER],
-            ),
+            Middleware(ApiCorsMiddleware, allow_origins=config.cors_origins),
             Middleware(UnexpectedErrorMiddleware),
         ],
     )

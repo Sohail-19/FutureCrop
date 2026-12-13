@@ -7,7 +7,7 @@ from .advisory_schemas import (
     ActivityAdvisory, AdvisoryPeriod, AdvisorySnapshot, Category, RuleSource,
 )
 from .schemas import Temperature
-from .messages import TranslatedResponse
+from ...core.messages import TranslatedResponse
 
 
 class PlannerWindow(ActivityAdvisory):

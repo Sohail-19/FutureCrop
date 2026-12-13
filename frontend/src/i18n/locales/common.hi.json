@@ -141,7 +141,7 @@
   "registry_counts": "{{modules}} मॉड्यूल, {{features}} स्वीकृत सुविधाएँ।",
   "dashboard_modules": "मॉड्यूल",
   "platform_label": "FutureCrop",
-  "module_description_crop": "फसल की सलाह, उपयुक्तता की तुलना और मिट्टी की सेहत का विश्लेषण।",
+  "module_description_crop": "खेत की स्थितियों के आधार पर फसलों की उपयुक्तता की स्रोत-आधारित जाँच।",
   "module_description_weather": "स्थानीय पूर्वानुमान और खेती के कामों के लिए मौसम की सलाह।",
   "module_description_market": "सत्यापित मंडी भाव, पिछले रुझान और पर्याप्त आँकड़े होने पर भाव का अनुमान।",
   "module_description_schemes": "सत्यापित कृषि योजनाएँ, पात्रता और आवेदन का तरीका देखें।",
@@ -257,5 +257,6 @@
   "soil_nitrogen_mg_kg": "नाइट्रोजन (mg/kg)",
   "soil_phosphorus_mg_kg": "फॉस्फोरस (mg/kg)",
   "soil_potassium_mg_kg": "पोटैशियम (mg/kg)",
-  "soil_ph": "मिट्टी का pH"
+  "soil_ph": "मिट्टी का pH",
+  "loading_crop_dashboard": "फसल डैशबोर्ड खुल रहा है…"
 }

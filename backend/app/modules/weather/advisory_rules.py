@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from .messages import message
+from ...core.messages import message
 from .advisory_schemas import Category, Metric as M, RuleSource, ScreeningThreshold, Suitability as S
 
 

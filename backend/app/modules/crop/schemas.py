@@ -2,6 +2,7 @@ from typing import Annotated, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from ...core.messages import TranslatedResponse
 from ..profiles.schemas import Season, SoilType
 
 CropId = Literal["rice", "wheat", "maize", "mustard", "potato", "cotton", "sugarcane"]
@@ -89,7 +90,7 @@ class SourceReference(BaseModel):
     url: str
 
 
-class CatalogEntry(BaseModel):
+class CatalogEntry(TranslatedResponse):
     crop: CropId
     region: str
     season: str
@@ -114,7 +115,7 @@ class CropCatalog(BaseModel):
 FactorStatus = Literal["within_reference", "outside_reference", "missing_input", "incompatible_input", "not_assessed", "reference_only"]
 
 
-class Factor(BaseModel):
+class Factor(TranslatedResponse):
     name: str
     status: FactorStatus
     reason: str
@@ -131,7 +132,7 @@ class EvidenceCoverage(BaseModel):
     matched_weight: int
 
 
-class CropAssessment(BaseModel):
+class CropAssessment(TranslatedResponse):
     crop: CropId
     status: Literal["scored", "insufficient_information", "outside_reference_scope"]
     score: Annotated[float, Field(ge=0, le=100)] | None

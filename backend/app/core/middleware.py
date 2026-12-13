@@ -1,10 +1,29 @@
 from uuid import uuid4
 
+from starlette.middleware.cors import CORSMiddleware
 from starlette.datastructures import MutableHeaders
 from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .errors import REQUEST_ID_HEADER, log_unexpected_error, unexpected_error_response
+
+
+class ApiCorsMiddleware:
+    def __init__(self, app: ASGIApp, *, allow_origins: tuple[str, ...]) -> None:
+        policy = {
+            "allow_origins": allow_origins,
+            "allow_credentials": False,
+            "expose_headers": [REQUEST_ID_HEADER],
+        }
+        self.default = CORSMiddleware(app, allow_methods=["GET", "PUT", "DELETE"],
+                                      allow_headers=["Content-Type", "Authorization"], **policy)
+        self.suitability = CORSMiddleware(app, allow_methods=["POST"], allow_headers=["Content-Type"], **policy)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        endpoint = "/api/v1/crop/suitability"
+        root = scope.get("root_path", "").rstrip("/")
+        middleware = self.suitability if scope.get("path") in (endpoint, root + endpoint) else self.default
+        await middleware(scope, receive, send)
 
 
 class RequestIdMiddleware:

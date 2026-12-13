@@ -1,0 +1,30 @@
+.crop-score-meter {
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-neutral-soft);
+}
+
+.crop-score-meter::-webkit-meter-bar {
+  height: 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-neutral-soft);
+}
+
+.crop-score-meter::-webkit-meter-optimum-value {
+  border-radius: 999px;
+  background: var(--color-primary);
+}
+
+.crop-score-meter::-moz-meter-bar {
+  border-radius: 999px;
+  background: var(--color-primary);
+}
+
+.crop-rank-card {
+  border-inline-start: 3px solid var(--color-primary);
+}

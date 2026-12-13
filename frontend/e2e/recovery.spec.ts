@@ -105,7 +105,7 @@ test('a dedicated backend process can stop and recover without reloading the Das
 
     await dashboard(page).getByRole('link', { name: 'Crop Intelligence' }).click()
     await expect(page.getByText('Module status unavailable')).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Planned capabilities' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Field conditions', exact: true })).toBeVisible()
     await page.getByRole('link', { name: 'Back to Dashboard' }).click()
     await expect(dashboard(page).getByText('Live module metadata unavailable')).toBeVisible()
 
