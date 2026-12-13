@@ -13,6 +13,10 @@ dependencies = [
 ]
 
 [dependency-groups]
+crop-data = [
+    "numpy>=2.2,<2.5",
+    "pandas>=2.3,<3",
+]
 dev = [
     "httpx2==2.18.1",
     "pytest==9.2.0",

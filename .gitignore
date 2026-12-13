@@ -87,6 +87,9 @@ Desktop.ini
 /backendWeather/weather.csv
 /crops.json
 
+# Local crop benchmark inputs and prepared splits remain outside publication.
+/backend/offline/crop_data/
+
 # Legacy models and database held for artifact provenance and data review.
 /backendCrop/model.pkl
 /backendCrop/scaler.pkl
