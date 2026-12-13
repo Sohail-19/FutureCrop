@@ -1,0 +1,128 @@
+from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
+from math import fsum
+from operator import ge, gt, le
+from zoneinfo import ZoneInfo
+
+from .advisory_rules import RULES, Decision, Rule
+from .advisory_schemas import (
+    ActivityAdvisory, AdvisoryEvidence, AdvisoryPeriod, Metric as M, Suitability as S, WeatherAdvisories,
+)
+from .schemas import HourlyConditions, WeatherForecast
+
+HOUR = timedelta(hours=1)
+LOOKAHEAD_HOURS = 24
+_OPERATORS = {"gt": gt, "gte": ge, "lte": le}
+_METRICS = {
+    M.RAIN: ("precipitation_mm", "mm", fsum),
+    M.RAIN_PEAK: ("precipitation_mm", "mm", max),
+    M.RAIN_CHANCE: ("precipitation_probability_percent", "%", max),
+    M.AIR_LOW: ("temperature_c", "°C", min),
+    M.AIR_HIGH: ("temperature_c", "°C", max),
+    M.SOIL_LOW: ("soil_temperature_0cm_c", "°C", min),
+    M.SOIL_HIGH: ("soil_temperature_0cm_c", "°C", max),
+    M.SOIL_MOISTURE: ("soil_moisture_0_to_1cm_m3_m3", "m³/m³", min),
+    M.ET0: ("reference_et0_mm", "mm", fsum),
+    M.HUMIDITY_LOW: ("relative_humidity_percent", "%", min),
+    M.HUMIDITY_HIGH: ("relative_humidity_percent", "%", max),
+    M.WIND_LOW: ("wind_speed_kmh", "km/h", min),
+    M.WIND_HIGH: ("wind_speed_kmh", "km/h", max),
+    M.GUST: ("wind_gusts_kmh", "km/h", max),
+}
+_SOIL = {M.SOIL_LOW, M.SOIL_HIGH, M.SOIL_MOISTURE}
+
+
+def _aggregate(hours: tuple[HourlyConditions, ...], field: str, reduce: Callable) -> float | None:
+    values = [getattr(hour, field) for hour in hours]
+    if any(value is None for value in values):
+        return None
+    return reduce(values)
+
+
+def _interval_start(hour: HourlyConditions) -> datetime:
+    # Precipitation and ET₀ belong to the hour ending at the sample timestamp.
+    return hour.time.astimezone(timezone.utc) - HOUR
+
+
+def _candidate_windows(hours: tuple[HourlyConditions, ...], length: int):
+    for offset in range(len(hours) - length + 1):
+        window = hours[offset:offset + length]
+        if window[-1].time.astimezone(timezone.utc) - _interval_start(window[0]) == length * HOUR:
+            yield window
+
+
+def _select_decision(rule: Rule, values: dict[M, float]) -> Decision:
+    complete = all(metric in values for metric in rule.required)
+    for decision in rule.decisions:
+        if not complete and decision.status != S.UNFAVORABLE:
+            continue
+        if all(
+            check.metric in values and _OPERATORS[check.comparison](values[check.metric], check.value)
+            for check in decision.thresholds
+        ):
+            return decision
+    if complete:
+        return rule.clear
+    return Decision(S.INSUFFICIENT, "Check the forecast and field conditions before planning.",
+                    "One or more weather inputs for this activity are unavailable in this period.")
+
+
+def _result(rule: Rule, decision: Decision, period: AdvisoryPeriod | None, evidence: tuple[AdvisoryEvidence, ...]):
+    observed = {reading.metric for reading in evidence}
+    return ActivityAdvisory(
+        category=rule.category, status=decision.status, recommendation=decision.recommendation,
+        explanation=decision.explanation, period=period, evidence=evidence,
+        missing_weather=tuple(metric for metric in (*rule.required, *rule.optional) if metric not in observed),
+        limitations=rule.limitations, rule_id=rule.id, rule_version=rule.version, sources=rule.sources,
+        matched_screening_thresholds=decision.thresholds,
+    )
+
+
+def _screen(rule: Rule, hours: tuple[HourlyConditions, ...], zone: ZoneInfo, expired: bool) -> ActivityAdvisory:
+    # Prefer the first clear window. When none qualifies, prefer a complete caution
+    # window, then missing coverage, then report a representative unfavorable period.
+    alternatives: dict[S, ActivityAdvisory] = {}
+    for window in _candidate_windows(hours, rule.hours):
+        period = AdvisoryPeriod(start=_interval_start(window[0]).astimezone(zone), end=window[-1].time.astimezone(zone))
+        evidence = []
+        for metric in (*rule.required, *rule.optional):
+            field, unit, reduce = _METRICS[metric]
+            value = _aggregate(window, field, reduce)
+            if value is not None:
+                evidence.append(AdvisoryEvidence(metric=metric, value=value, unit=unit, soil_estimate=metric in _SOIL))
+
+        decision = _select_decision(rule, {reading.metric: reading.value for reading in evidence})
+        result = _result(rule, decision, period, tuple(evidence))
+        if decision is rule.clear:
+            return result
+        alternatives.setdefault(decision.status, result)
+
+    for status in (S.CAUTION, S.INSUFFICIENT, S.UNFAVORABLE):
+        if status in alternatives:
+            return alternatives[status]
+
+    explanation = ("The forecast snapshot has expired." if expired
+                   else f"No complete upcoming {rule.hours}-hour forecast period is available for this activity.")
+    return _result(
+        rule, Decision(S.INSUFFICIENT, "Refresh the forecast before planning this activity.", explanation), None, (),
+    )
+
+
+def evaluate_advisories(forecast: WeatherForecast, now: datetime) -> WeatherAdvisories:
+    """Evaluate weather-only rules on complete future intervals from one forecast snapshot."""
+    zone = ZoneInfo(forecast.timezone)
+    local_now = now.astimezone(zone)
+    # Work on instants to retain repeated local hours and skip nonexistent DST hours.
+    first = local_now.replace(minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+    if first < now:
+        first += HOUR
+    end = first + LOOKAHEAD_HOURS * HOUR
+    expired = now >= forecast.cache.expires_at
+    hours = () if expired else tuple(
+        hour for hour in forecast.hourly if first <= _interval_start(hour) < end
+    )
+    return WeatherAdvisories(
+        requested_coordinates=forecast.requested_coordinates, timezone=forecast.timezone, provider=forecast.provider,
+        retrieved_at=forecast.retrieved_at, evaluated_at=now, cache=forecast.cache,
+        advisories=tuple(_screen(rule, hours, zone, expired) for rule in RULES),
+    )

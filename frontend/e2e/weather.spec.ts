@@ -1,14 +1,23 @@
 import { exampleLocations, forecastFixture, weatherDashboardFixture } from '../tests/fixtures/weather'
+import { advisoryFixture } from '../tests/fixtures/advisories'
 import { expect, test, setAppearance } from './fixtures'
 import { apiOrigin, devOrigin } from './servers'
 
 const locationsPath = '/api/v1/weather/locations'
 const forecastPath = '/api/v1/weather/forecast'
+const advisoryPath = '/api/v1/weather/advisories'
 const cors = { 'access-control-allow-origin': devOrigin }
 
 test('real shell and module status support responsive search, selection and stable forecast across themes', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const weatherRequests: string[] = []
+  const { latitude, longitude } = exampleLocations.results[1]
+  const advisory = advisoryFixture({ latitude, longitude })
+  let advisoryRequests = 0
+  await page.route(`${apiOrigin}${advisoryPath}?*`, (route) => {
+    advisoryRequests += 1
+    return route.fulfill({ headers: cors, json: advisory })
+  })
   await page.route(`${apiOrigin}${locationsPath}?*`, async (route) => {
     const url = new URL(route.request().url())
     weatherRequests.push(url.searchParams.get('q') ?? '')
@@ -17,10 +26,9 @@ test('real shell and module status support responsive search, selection and stab
   await page.route(`${apiOrigin}${forecastPath}?*`, async (route) => {
     const url = new URL(route.request().url())
     weatherRequests.push(url.search)
-    const { latitude, longitude } = exampleLocations.results[1]
     expect(url.searchParams.get('latitude')).toBe(String(latitude))
     expect(url.searchParams.get('longitude')).toBe(String(longitude))
-    await route.fulfill({ json: weatherDashboardFixture({ latitude, longitude }), headers: cors })
+    await route.fulfill({ json: { ...weatherDashboardFixture({ latitude, longitude }), retrieved_at: advisory.retrieved_at }, headers: cors })
   })
   await page.setViewportSize({ width: 393, height: 852 })
   await page.goto('/weather')
@@ -72,6 +80,15 @@ test('real shell and module status support responsive search, selection and stab
   }
   await expect(hourly.getByRole('button', { name: '48 hours' })).toHaveAttribute('aria-pressed', 'true')
   await expect(soil.getByRole('combobox', { name: 'Soil variable and depth' })).toHaveValue('soil_temperature_0cm_c')
+  const advisories = page.getByRole('region', { name: 'Smart Farming Advisories' })
+  const cards = advisories.getByRole('list', { name: 'Activity advisories' }).locator(':scope > li')
+  await expect(cards).toHaveCount(5)
+  await expect(advisories.getByText('Advisories use a different forecast snapshot')).toBeHidden()
+  await cards.first().getByText('Why this advice?').click()
+  await setAppearance(theme, 'light')
+  await expect(cards.first().getByText('5 mm', { exact: true })).toBeVisible()
+  await expect(cards.first().getByRole('link', { name: 'Fixture guidance source' })).toBeVisible()
+  expect(advisoryRequests).toBe(1)
   expect(weatherRequests).toEqual(['800001', '?latitude=26.81&longitude=82.72'])
 })
 
@@ -87,6 +104,9 @@ test('device location handles denial, supports coordinates only, and resolves a 
   })
   const requested: string[] = []
   const lookups: string[] = []
+  await page.route(`${apiOrigin}${advisoryPath}?*`, (route) => route.fulfill({
+    headers: cors, json: advisoryFixture({ latitude: 25.594145, longitude: 85.137618 }),
+  }))
   await page.route('https://api.bigdatacloud.net/data/reverse-geocode-client?*', async (route) => {
     const request = route.request()
     lookups.push(new URL(request.url()).search)

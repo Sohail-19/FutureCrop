@@ -31,9 +31,9 @@ export function formatDirection(degrees: number | null) {
 
 export type WeatherUnit = '°C' | '%' | 'mm' | 'km/h' | 'm³/m³'
 
-export function formatMetric(value: number | null, unit: WeatherUnit) {
+export function formatMetric(value: number | null, unit: WeatherUnit, precision: 'standard' | 'detailed' = 'standard') {
   if (value === null) return 'Unavailable'
-  const number = unit === 'm³/m³' || (unit === 'mm' && value > 0 && value < 1) ? detailed : decimal
+  const number = precision === 'detailed' || unit === 'm³/m³' || (unit === 'mm' && value > 0 && value < 1) ? detailed : decimal
   return `${number.format(value)}${unit === '%' ? '%' : ` ${unit}`}`
 }
 

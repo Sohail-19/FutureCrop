@@ -12,6 +12,7 @@ import { WeatherPage } from '../src/pages/weather/WeatherPage'
 import { reverseGeocodingTimeoutMs } from '../src/pages/weather/deviceLocation'
 import { completeTotal, describeWeather, forecastTimes, formatDirection, formatMetric, formatProbability } from '../src/pages/weather/weatherFormatting'
 import { deferred, errorEnvelope, jsonResponse, mockFetch, registryModules, sentinel } from './fixtures/api'
+import { advisoryFixture } from './fixtures/advisories'
 import { deviceCoordinates, mockDeviceCoordinates, reverseLocationFixture } from './fixtures/deviceLocation'
 import { sampleFarm } from './fixtures/profiles'
 import { exampleLocations, forecastFixture, weatherDashboardFixture } from './fixtures/weather'
@@ -51,9 +52,11 @@ function mockWeather(override?: (request: Request, url: URL) => Promise<Response
     const response = override?.(request, url)
     if (response) return response
     if (url.pathname.endsWith('/weather/locations')) return jsonResponse(exampleLocations)
+    const coordinates = { latitude: Number(url.searchParams.get('latitude')), longitude: Number(url.searchParams.get('longitude')) }
     if (url.pathname.endsWith('/weather/forecast')) {
-      return jsonResponse(forecastFixture({ latitude: Number(url.searchParams.get('latitude')), longitude: Number(url.searchParams.get('longitude')) }))
+      return jsonResponse(forecastFixture(coordinates))
     }
+    if (url.pathname.endsWith('/weather/advisories')) return jsonResponse(advisoryFixture(coordinates))
     throw new Error(`Unexpected test request: ${url.pathname}`)
   })
 }
@@ -130,9 +133,9 @@ test('keyboard selection of an ambiguous location loads and attributes the corre
   expect(within(hourly).getAllByRole('row')).toHaveLength(25)
   await user.click(within(hourly).getByRole('button', { name: '48 hours' }))
   expect(within(hourly).getAllByRole('row')).toHaveLength(49)
-  expect(requests).toHaveBeenCalledTimes(3)
+  expect(requests).toHaveBeenCalledTimes(4)
   expect(within(screen.getByRole('list', { name: 'Daily forecast entries' })).getAllByRole('listitem')).toHaveLength(7)
-  const query = new URL(requests.mock.calls.at(-1)![0].url).searchParams
+  const query = new URL(requests.mock.calls.find(([request]) => request.url.includes('/weather/forecast'))![0].url).searchParams
   expect(query.get('latitude')).toBe('26.81')
   expect(query.get('longitude')).toBe('82.72')
 })
@@ -168,7 +171,7 @@ test('manual entry validates both fields and sends zero and negative values unch
   await user.click(screen.getByRole('button', { name: 'Use coordinates' }))
   expect(await screen.findByRole('region', { name: 'Current conditions' })).toBeVisible()
   expect(within(screen.getByRole('region', { name: 'Choose a location' })).getByText('Selected coordinates')).toHaveFocus()
-  const query = new URL(requests.mock.calls.at(-1)![0].url).searchParams
+  const query = new URL(requests.mock.calls.find(([request]) => request.url.includes('/weather/forecast'))![0].url).searchParams
   expect(query.get('latitude')).toBe('0')
   expect(query.get('longitude')).toBe('-85.13')
 })
@@ -198,7 +201,7 @@ test('changing location cancels an older forecast, retries the new request and r
   await act(async () => { old.resolve(jsonResponse(forecastFixture({ latitude: 10, longitude: 80 }, 99))) })
   expect(within(current).getAllByText('Unavailable')).toHaveLength(3)
   expect(screen.queryByText('99 °C')).not.toBeInTheDocument()
-  expect(requests).toHaveBeenCalledTimes(4)
+  expect(requests).toHaveBeenCalledTimes(6)
 })
 
 test.each([
@@ -437,7 +440,7 @@ test('analysis controls preserve mixed and missing data without refetching', asy
   expect(et.getByRole('cell', { name: '2.7 mm' })).toBeVisible()
   await user.selectOptions(et.getByLabelText('ET₀ period'), 'hourly')
   expect(et.getByRole('cell', { name: '0.038 mm' })).toBeVisible()
-  expect(requests).toHaveBeenCalledTimes(2)
+  expect(requests).toHaveBeenCalledTimes(3)
 })
 
 test('precipitation totals distinguish complete dry forecasts from partial forecasts', () => {
@@ -542,4 +545,97 @@ test('sign-out aborts a saved forecast and restores the earlier public selection
   expect(await screen.findByRole('region', { name: 'Current conditions' })).toHaveTextContent('Selected coordinates')
   await act(async () => late.resolve(jsonResponse(forecastFixture({ latitude: 25.59, longitude: 85.13 }, 99))))
   expect(screen.queryByText(/Demo Village|Demo Greenfield Farm|99 °C/)).not.toBeInTheDocument()
+})
+
+
+test('renders the five advisory cards with forecast evidence, rule thresholds and source links', async () => {
+  const user = userEvent.setup()
+  const location = { latitude: 25, longitude: 80 }
+  const advisory = advisoryFixture(location)
+  advisory.advisories[0].evidence.push({ metric: 'reference_et0_total', value: 2.65, unit: 'mm', soil_estimate: false })
+  const requests = mockWeather((_request, url) => {
+    if (url.pathname.endsWith('/advisories')) return Promise.resolve(jsonResponse(advisory))
+    if (url.pathname.endsWith('/forecast')) {
+      return Promise.resolve(jsonResponse({ ...forecastFixture(location), retrieved_at: advisory.retrieved_at }))
+    }
+  })
+  renderWeather()
+  await enterCoordinates(user, '25', '80')
+  const region = within(await screen.findByRole('region', { name: 'Smart Farming Advisories' }))
+  const list = await region.findByRole('list', { name: 'Activity advisories' })
+  const cards = Array.from(list.children) as HTMLElement[]
+  expect(cards).toHaveLength(5)
+  expect(within(cards[0]).getByRole('heading', { name: 'Irrigation' })).toBeVisible()
+  expect(within(cards[0]).getByText('Caution')).toBeVisible()
+  expect(within(cards[4]).getByText('Insufficient data')).toBeVisible()
+  const detail = within(cards[0])
+  await user.click(detail.getByText('Why this advice?'))
+  expect(detail.getByText('5 mm', { exact: true })).toBeVisible()
+  expect(detail.getByText('2.65 mm', { exact: true })).toBeVisible()
+  expect(detail.getByText(/at least 5 mm/)).toBeVisible()
+  expect(detail.getByText(/Missing forecast evidence/)).toBeVisible()
+  expect(detail.getByRole('link', { name: 'Fixture guidance source' })).toHaveAttribute('href', 'https://guidance.example.test/')
+  await screen.findByRole('region', { name: 'Current conditions' })
+  expect(region.queryByText('Advisories use a different forecast snapshot')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('switch', { name: 'Dark mode' }))
+  expect(detail.getByText('5 mm', { exact: true })).toBeVisible()
+  expect(requests.mock.calls.filter(([request]) => request.url.includes('/advisories'))).toHaveLength(1)
+})
+
+
+test('advisory failure and retry do not affect the forecast and a different snapshot is disclosed', async () => {
+  const user = userEvent.setup()
+  const first = deferred<Response>()
+  let advisoryCalls = 0
+  const requests = mockWeather((_request, url) => {
+    if (!url.pathname.endsWith('/advisories')) return undefined
+    return ++advisoryCalls === 1 ? first.promise : Promise.resolve(jsonResponse(advisoryFixture({ latitude: 25, longitude: 80 })))
+  })
+  renderWeather()
+  await enterCoordinates(user, '25', '80')
+  expect(await screen.findByRole('region', { name: 'Current conditions' })).toBeVisible()
+  expect(screen.getByText('Loading farming advisories…')).toBeVisible()
+  await act(async () => first.resolve(jsonResponse(errorEnvelope('BAD_GATEWAY'), { status: 502 })))
+  expect(await screen.findByText('Farming advisories unavailable')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Retry advisories' }))
+  expect(await screen.findByText('Advisories use a different forecast snapshot')).toBeVisible()
+  expect(requests.mock.calls.filter(([request]) => request.url.includes('/forecast'))).toHaveLength(1)
+  expect(advisoryCalls).toBe(2)
+})
+
+
+test('location switching aborts obsolete advisories and ignores the late response', async () => {
+  const user = userEvent.setup()
+  const pending = deferred<Response>()
+  const old = { latitude: 25, longitude: 80 }
+  const fetch = mockWeather((_request, url) => url.pathname.endsWith('/advisories') && url.searchParams.get('latitude') === '25'
+    ? pending.promise : undefined)
+  renderWeather()
+  await enterCoordinates(user, '25', '80')
+  expect(screen.getByText('Loading farming advisories…')).toBeVisible()
+  const first = fetch.mock.calls.find(([request]) => request.url.includes('/advisories'))?.[0]
+  await user.click(screen.getByRole('button', { name: 'Change location' }))
+  await enterCoordinates(user, '26', '80')
+  expect(await screen.findByRole('list', { name: 'Activity advisories' })).toBeVisible()
+  expect(first?.signal.aborted).toBe(true)
+  const late = advisoryFixture(old)
+  late.advisories[0].recommendation = 'Stale advisory sentinel'
+  await act(async () => pending.resolve(jsonResponse(late)))
+  expect(screen.queryByText('Stale advisory sentinel')).not.toBeInTheDocument()
+})
+
+
+test('expired advice is withheld and refreshing requests only the advisories', async () => {
+  const user = userEvent.setup()
+  let calls = 0
+  const requests = mockWeather((_request, url) => url.pathname.endsWith('/advisories')
+    ? Promise.resolve(jsonResponse(advisoryFixture({ latitude: 25, longitude: 80 }, Date.now() - (++calls === 1 ? 600_000 : 0))))
+    : undefined)
+  renderWeather()
+  await enterCoordinates(user, '25', '80')
+  expect(await screen.findByText('Advisory forecast expired')).toBeVisible()
+  expect(screen.queryByRole('list', { name: 'Activity advisories' })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Refresh advisories' }))
+  expect(await screen.findByRole('list', { name: 'Activity advisories' })).toBeVisible()
+  expect(requests.mock.calls.filter(([request]) => request.url.includes('/forecast'))).toHaveLength(1)
 })

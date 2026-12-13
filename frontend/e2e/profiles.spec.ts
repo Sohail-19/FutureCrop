@@ -1,5 +1,6 @@
 import { sampleFarm, sampleFarmer } from '../tests/fixtures/profiles'
 import { forecastFixture } from '../tests/fixtures/weather'
+import { advisoryFixture } from '../tests/fixtures/advisories'
 import { mockBrowserSession } from './profileFixtures'
 import { expect, test, setAppearance } from './fixtures'
 import { apiOrigin, devOrigin } from './servers'
@@ -117,6 +118,14 @@ test('saved farm weather requires selection and clears on sign-out', async ({ pa
     requests.push('forecast')
     return route.fulfill({ headers, json: forecastFixture(coordinates) })
   })
+  await page.route(apiOrigin + '/api/v1/weather/advisories?*', (route) => {
+    expect(route.request().headers()).not.toHaveProperty('authorization')
+    const query = new URL(route.request().url()).searchParams
+    const coordinates = { latitude: Number(query.get('latitude')), longitude: Number(query.get('longitude')) }
+    expect(coordinates).toEqual(sampleFarm.coordinates)
+    requests.push('advisories')
+    return route.fulfill({ headers, json: advisoryFixture(coordinates) })
+  })
 
   await page.goto('/weather')
   const saved = page.getByRole('button', { name: 'Use saved farm location' })
@@ -125,13 +134,16 @@ test('saved farm weather requires selection and clears on sign-out', async ({ pa
   await saved.click()
   const current = page.getByRole('region', { name: 'Current conditions' })
   await expect(current).toContainText('Demo Village')
+  const advisories = page.getByRole('region', { name: 'Smart Farming Advisories' })
+  await expect(advisories.getByRole('heading', { name: 'Irrigation' })).toBeVisible()
   await setAppearance(page.getByRole('switch', { name: 'Dark mode' }), 'dark')
   await expect(current).toContainText('Demo Village')
-  expect(requests).toEqual(['farm', 'forecast'])
+  expect(requests.slice().sort()).toEqual(['advisories', 'farm', 'forecast'])
   await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click()
   await expect(page).toHaveURL(/\/weather$/)
   await expect(saved).toHaveCount(0)
   await expect(current).toHaveCount(0)
+  await expect(advisories).toHaveCount(0)
   await expect(page.getByText(/Demo Village|Demo Greenfield Farm/)).toHaveCount(0)
   await expect(page.getByRole('searchbox', { name: /Search Indian places/ })).toBeVisible()
 })

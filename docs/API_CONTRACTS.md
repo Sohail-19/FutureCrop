@@ -14,6 +14,7 @@ The React application shell and module pages use the modular FastAPI backend for
 | `GET /api/v1/weather/status` | AgriWeather Intelligence module metadata |
 | `GET /api/v1/weather/locations` | Up to ten Indian place matches with attribution, or an empty results array |
 | `GET /api/v1/weather/forecast` | Current conditions, 48 hourly samples, and seven daily forecasts for the requested coordinates |
+| `GET /api/v1/weather/advisories` | Five public, versioned farm activity weather screens with local periods, evidence, and sources |
 | `GET /api/v1/auth/me` | Verified Firebase UID, nullable email, and email verification status |
 | `GET /api/v1/profile`, `PUT /api/v1/profile` | Read or replace the signed-in user’s farmer profile |
 | `GET /api/v1/farm`, `PUT /api/v1/farm`, `DELETE /api/v1/farm` | Read, replace, or delete the signed-in user’s single farm profile |
@@ -31,7 +32,7 @@ Swagger UI is at `/docs`, ReDoc is at `/redoc`, and the OpenAPI schema is at `/o
 
 The response includes `results` and `attribution`. Each result has a provider ID, `name`, `latitude`, `longitude`, `country_code`, and nullable `country`, `timezone`, and `admin1` through `admin4`. Administrative levels follow the provider hierarchy. Retain the supplied GeoNames and Open-Meteo data credits and license link when displaying results or a selected place. Valid queries with no matches return `200` and `results: []`. The operation uses the same safe provider error status codes as forecasts. [GeoNames data terms](https://www.geonames.org/export/)
 
-Location results, including empty results, are cached by normalized case-insensitive query for ten minutes, with up to 128 entries per worker. Each worker's location and forecast caches share the in-flight request cap and provider cooldown. Both weather endpoints return `Cache-Control: no-store` to clients, while bounded backend caches remain in memory.
+Location results, including empty results, are cached by normalized case-insensitive query for ten minutes, with up to 128 entries per worker. Each worker's location and forecast caches share the in-flight request cap and provider cooldown. Weather data endpoints return `Cache-Control: no-store` to clients, while bounded backend caches remain in memory.
 
 ## Weather forecast
 
@@ -56,6 +57,12 @@ For signed-in users, AgriWeather reads the owner’s farm profile and offers **U
 Weather values use °C, km/h, mm, percentage points on a 0–100 scale, wind direction in degrees, and m³/m³ for soil moisture. Hourly precipitation and ET₀ are for the preceding hour. Daily values use the provider's local-calendar aggregation. Offset-bearing hourly timestamps and sun events account for local UTC offset changes using the IANA zone. Open-Meteo computes the daily aggregates using a single fixed offset at request time, so an aggregate's boundary can differ from civil midnight across a daylight-saving change. See the [Open-Meteo forecast documentation](https://open-meteo.com/en/docs).
 
 The dashboard loads one forecast per location selection. Range, variable, and theme controls reuse that response. Each chart has a local-time data table. Missing readings remain unavailable, and the seven-day precipitation total requires all seven daily amounts. Wind bearings describe the direction the wind comes from. Soil readings describe the forecast grid. ET₀ estimates atmospheric water demand for well-watered grass.
+
+## Smart Farming Advisories
+
+`GET /api/v1/weather/advisories?latitude=25.5941&longitude=85.1376` uses the same coordinate validation, forecast cache, in-flight request deduplication, and provider errors as the forecast endpoint. The request needs only coordinates and uses no authentication, profile contents, or Firestore reads. `retrieved_at` identifies the provider snapshot and `evaluated_at` records the evaluation time. The response includes provider attribution, timezone, and cache expiry. The dashboard keeps the advisory request independent, hides expired advisory results, and identifies a different snapshot when the forecast and advisories come from separate retrievals.
+
+Each advisory contains `category`, `status`, recommendation, explanation, an offset-bearing period (or `null`), forecast evidence and units, missing weather metrics, limitations, rule ID and version, source links, and the application screening thresholds that matched. A complete forecast with unavailable inputs can return `200` and `insufficient_data`. See the [weather advisory rules](WEATHER_ADVISORIES.md) for scope, thresholds, and interpretation.
 
 Missing observations and unavailable optional variables are `null`. A measured or forecast zero remains zero. Soil data are model grid estimates. ET₀ is reference evapotranspiration for the reported interval. Actual crop demand and irrigation decisions require additional inputs and separately reviewed advisory rules.
 

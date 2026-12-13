@@ -12,9 +12,11 @@ from fastapi.testclient import TestClient
 from app.core.config import ConfigurationError, load_settings
 from app.factory import create_app
 from app.modules.weather import provider, service
-from app.modules.weather.schemas import Coordinates
+from app.modules.weather.advisories import evaluate_advisories
+from app.modules.weather.schemas import Coordinates, WeatherForecast
 
 PATH = "/api/v1/weather/forecast"
+ADVISORIES = "/api/v1/weather/advisories"
 REQUEST = {"latitude": 28.6139, "longitude": 77.209}
 PRIVATE_MARKER = "weather-test-detail-that-must-not-leak"
 
@@ -483,3 +485,131 @@ def test_in_flight_limit_and_shutdown_are_bounded(monkeypatch: pytest.MonkeyPatc
                 await first
 
     asyncio.run(scenario())
+
+
+def test_advisories_use_the_forecast_snapshot_and_public_coordinate_contract(weather_client, clock):
+    payload = fixture_forecast(clock.now)
+    calls = []
+
+    def upstream(request):
+        calls.append(request.url.path)
+        return httpx.Response(200, json=payload)
+
+    with weather_client(upstream) as api:
+        assert_error(api.get(ADVISORIES, params={**REQUEST, "latitude": "NaN"}), 422, "VALIDATION_ERROR")
+        assert not calls
+        forecast = api.get(PATH, params=REQUEST).json()
+        response = api.get(ADVISORIES, params=REQUEST)
+        schema = api.get("/openapi.json").json()["paths"][ADVISORIES]["get"]
+
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    assert calls == ["/v1/forecast"]
+    assert {param["name"] for param in schema["parameters"]} == {"latitude", "longitude"}
+    assert set(schema["responses"]) == {"200", "422", "429", "500", "502", "503", "504"}
+    data = response.json()
+    assert data["retrieved_at"] == forecast["retrieved_at"]
+    assert data["cache"]["hit"]
+    items = {item["category"]: item for item in data["advisories"]}
+    assert list(items) == ["irrigation", "sowing", "harvesting", "pesticide_spraying", "fertilizer"]
+    assert [item["status"] for item in items.values()] == ["caution", "caution", "unfavorable", "unfavorable", "caution"]
+    for category, item in items.items():
+        assert item["rule_version"] == 1 and item["rule_id"] == f"weather.{category}"
+        assert all(source["url"].startswith("https://") for source in item["sources"])
+        assert item["explanation"] and item["limitations"]
+        assert datetime.fromisoformat(item["period"]["start"]) >= clock.now
+        evidence = {row["metric"]: row["value"] for row in item["evidence"]}
+        for threshold in item["matched_screening_thresholds"]:
+            actual = evidence[threshold["metric"]]
+            target = threshold["value"]
+            assert {"gt": actual > target, "gte": actual >= target, "lte": actual <= target}[threshold["comparison"]]
+    assert items["irrigation"]["period"] == {
+        "start": "2026-07-16T18:00:00+05:30", "end": "2026-07-17T18:00:00+05:30",
+    }
+    assert {entry["metric"]: entry["value"] for entry in items["irrigation"]["evidence"]}["rain_total"] == 12
+
+
+def test_advisory_provider_error_is_sanitized(weather_client):
+    with weather_client(lambda _: httpx.Response(502, text=PRIVATE_MARKER)) as api:
+        assert_error(api.get(ADVISORIES, params=REQUEST), 502, "BAD_GATEWAY")
+
+
+@pytest.fixture
+def screening_forecast(weather_client, clock):
+    with weather_client() as api:
+        forecast = WeatherForecast.model_validate(api.get(PATH, params=REQUEST).json())
+
+    def make(**hourly):
+        return forecast.model_copy(update={"hourly": tuple(hour.model_copy(update={
+            "precipitation_mm": 0, "precipitation_probability_percent": 10, "temperature_c": 23,
+            "soil_temperature_0cm_c": 22, "soil_moisture_0_to_1cm_m3_m3": 0.28, "reference_et0_mm": 0.1,
+            "relative_humidity_percent": 60, "wind_speed_kmh": 8, "wind_gusts_kmh": 12,
+            **hourly,
+        }) for hour in forecast.hourly)})
+
+    return make
+
+
+@pytest.mark.parametrize("index,field,below,boundary,result", [
+    (0, "reference_et0_mm", 0.16, 4 / 24, "caution"),
+    (1, "precipitation_mm", 0.62, 0.625, "unfavorable"),
+    (1, "soil_temperature_0cm_c", 34.9, 35, "caution"),
+    (2, "relative_humidity_percent", 84.9, 85, "caution"),
+    (2, "wind_speed_kmh", 24.9, 35, "unfavorable"),
+    (3, "wind_gusts_kmh", 19.9, 20, "unfavorable"),
+    (4, "precipitation_mm", 0.19, 0.625, "unfavorable"),
+])
+def test_activity_thresholds_are_inclusive(screening_forecast, clock, index, field, below, boundary, result):
+    at = evaluate_advisories(screening_forecast(**{field: boundary}), clock.now).advisories[index]
+    prior = evaluate_advisories(screening_forecast(**{field: below}), clock.now).advisories[index]
+    assert at.status == result and at.matched_screening_thresholds
+    assert prior.status == ("caution" if index == 3 else "potentially_favorable")
+    assert not prior.matched_screening_thresholds
+
+
+def test_conflicting_conditions_and_missing_weather_are_not_reported_as_clear(screening_forecast, clock):
+    forecast = screening_forecast(precipitation_mm=0, precipitation_probability_percent=70, wind_gusts_kmh=22,
+                                  soil_temperature_0cm_c=None, soil_moisture_0_to_1cm_m3_m3=None)
+    irrigation, sowing, harvest, spraying, fertilizer = evaluate_advisories(forecast, clock.now).advisories
+    assert irrigation.status == "caution"
+    assert irrigation.missing_weather == ("soil_moisture_min",)
+    assert sowing.status == "insufficient_data"
+    assert set(sowing.missing_weather) == {"soil_temperature_min", "soil_temperature_max"}
+    assert harvest.status == "caution"
+    assert spraying.status == "unfavorable"
+    assert spraying.matched_screening_thresholds[0].metric == "gust_max"
+    assert fertilizer.status == "caution"
+    assert fertilizer.missing_weather == ("soil_moisture_min",)
+
+
+def test_dry_windows_exclude_elapsed_and_wet_hours_and_can_cross_midnight(screening_forecast, clock):
+    # 23:20 IST. The preceding interval and the partial current interval are outside the screen.
+    now = clock.now.replace(hour=17, minute=50)
+    data = screening_forecast()
+    hours = tuple(hour.model_copy(update={"precipitation_mm": 50 if i <= 8 else 0})
+                  for i, hour in enumerate(data.hourly))
+    result = evaluate_advisories(data.model_copy(update={
+        "hourly": hours, "cache": data.cache.model_copy(update={"expires_at": now + timedelta(minutes=5)}),
+    }), now)
+    harvesting = result.advisories[2]
+    assert harvesting.status == "potentially_favorable"
+    assert harvesting.period.start.isoformat() == "2026-07-17T01:00:00+05:30"
+    assert harvesting.period.end.isoformat() == "2026-07-17T04:00:00+05:30"
+    assert result.advisories[0].period.start.isoformat() == "2026-07-17T00:00:00+05:30"
+
+
+def test_expired_and_gapped_forecasts_do_not_offer_windows(screening_forecast, clock):
+    data = screening_forecast()
+    stale = evaluate_advisories(data, data.cache.expires_at)
+    assert all(item.status == "insufficient_data" and item.period is None for item in stale.advisories)
+    gapped = evaluate_advisories(data.model_copy(update={"hourly": data.hourly[:12] + data.hourly[13:]}), clock.now)
+    assert gapped.advisories[0].period is None
+    assert gapped.advisories[2].period is not None
+
+
+def test_spraying_passes_only_as_a_check_against_label(screening_forecast, clock):
+    data = screening_forecast()
+    spraying = evaluate_advisories(data, clock.now).advisories[3]
+    assert spraying.status == "caution"
+    assert "product label" in spraying.recommendation
+    assert all("safe" not in text.lower() for text in (spraying.recommendation, spraying.explanation))

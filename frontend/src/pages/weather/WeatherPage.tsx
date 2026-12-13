@@ -19,6 +19,7 @@ import { SavedFarmLocation } from './SavedFarmLocation'
 import { describeWeather, forecastTimes, formatMetric, formatProbability, formatWindFrom } from './weatherFormatting'
 
 import { WeatherAnalysis, WeatherSectionHeading } from './WeatherAnalysis'
+import { WeatherAdvisories } from './WeatherAdvisories'
 import './weather.css'
 
 type Times = ReturnType<typeof forecastTimes>
@@ -144,7 +145,6 @@ function ForecastDetails({ data, location }: { data: WeatherForecast; location: 
     <div className="grid min-w-0 gap-4">
       <CurrentWeather current={data.current} location={location} times={times} />
       <WeatherAnalysis data={data} times={times} dailyForecast={<DailyForecast days={data.daily} times={times} />} />
-      <ForecastSource data={data} times={times} />
     </div>
   )
 }
@@ -153,9 +153,13 @@ function SelectedForecast({ location }: { location: SelectedLocation }) {
   const { latitude, longitude } = location
   const load = useCallback((options: ReadOptions) => getWeatherForecast({ latitude, longitude }, options), [latitude, longitude])
   const { state, retry } = useApiRequest(load)
-  if (state.status === 'loading') return <Card><Spinner label={`Loading forecast for ${location.label}…`} /></Card>
-  if (state.status === 'error') return <Card><ApiErrorState heading="Weather forecast unavailable" error={state.error} onRetry={retry} retryLabel="Retry forecast" /></Card>
-  return <ForecastDetails data={state.data} location={location} />
+  return <>
+    {state.status === 'loading' && <Card><Spinner label={`Loading forecast for ${location.label}…`} /></Card>}
+    {state.status === 'error' && <Card><ApiErrorState heading="Weather forecast unavailable" error={state.error} onRetry={retry} retryLabel="Retry forecast" /></Card>}
+    {state.status === 'success' && <ForecastDetails data={state.data} location={location} />}
+    <WeatherAdvisories latitude={latitude} longitude={longitude} forecastRetrievedAt={state.status === 'success' ? state.data.retrieved_at : undefined} />
+    {state.status === 'success' && <ForecastSource data={state.data} times={forecastTimes(state.data.timezone)} />}
+  </>
 }
 
 function WeatherLocations({ user, publicLocation, onSelectPublic }: {
@@ -184,7 +188,7 @@ export function WeatherPage({ module }: { module: ModuleNavigationItem }) {
     <div className="weather-dashboard min-w-0">
       <BackToDashboard />
       <ModulePageIntro module={module} description="Local forecasts, field conditions, and weather trends for your selected location."
-        summary="Forecasts are available. Agricultural advisories are planned." />
+        summary="Forecasts and weather-based farming advisories are available." />
       <WeatherLocations key={user ? 'account:' + user.uid : 'public'} user={user}
         publicLocation={publicLocation} onSelectPublic={setPublicLocation} />
     </div>

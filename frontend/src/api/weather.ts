@@ -115,6 +115,13 @@ function isAttribution(value: unknown): value is Attribution {
     value.license === 'CC BY 4.0' && value.license_url === 'https://creativecommons.org/licenses/by/4.0/' && text(value.changes)
 }
 
+function isCacheFreshness(value: unknown): value is WeatherForecast['cache'] {
+  return isRecord(value) && typeof value.hit === 'boolean' && integer(value.ttl_seconds, 1, 3600) &&
+    integer(value.age_seconds, 0, value.ttl_seconds) && timestamp(value.expires_at)
+}
+
+export { timestamp as isWeatherTimestamp, timezone as isWeatherTimezone, isAttribution as isForecastAttribution, isCacheFreshness }
+
 function isLocation(value: unknown): value is WeatherLocation {
   return isRecord(value) && integer(value.id, 1, Number.MAX_SAFE_INTEGER) && text(value.name) &&
     value.country_code === 'IN' && (value.timezone === null || timezone(value.timezone)) &&
@@ -163,8 +170,7 @@ function isForecast(value: unknown): value is WeatherForecast {
       !timestamp(value.retrieved_at) || !(value.model_updated_at === null || timestamp(value.model_updated_at))) return false
 
   const { cache, validity, current, hourly, daily } = value
-  return isRecord(cache) && typeof cache.hit === 'boolean' && integer(cache.ttl_seconds, 1, 3600) &&
-    integer(cache.age_seconds, 0, cache.ttl_seconds) && timestamp(cache.expires_at) &&
+  return isCacheFreshness(cache) &&
     isRecord(validity) && timestamp(validity.hourly_start) && timestamp(validity.hourly_end) &&
     timestamp(validity.daily_start) && timestamp(validity.daily_end) && isCurrent(current) &&
     Array.isArray(hourly) && hourly.length === 48 && hourly.every(isHourly) &&
