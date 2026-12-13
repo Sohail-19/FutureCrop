@@ -76,11 +76,14 @@ class ActivityAdvisory(BaseModel):
     matched_screening_thresholds: tuple[ScreeningThreshold, ...]
 
 
-class WeatherAdvisories(BaseModel):
+class AdvisorySnapshot(BaseModel):
     requested_coordinates: Coordinates
     timezone: str
     provider: ForecastSource
     retrieved_at: AwareDatetime
     evaluated_at: AwareDatetime
     cache: CacheFreshness
+
+
+class WeatherAdvisories(AdvisorySnapshot):
     advisories: Annotated[tuple[ActivityAdvisory, ...], Field(min_length=5, max_length=5)]

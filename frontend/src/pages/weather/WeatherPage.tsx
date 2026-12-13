@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { ReadOptions } from '../../api/client'
+import { getFarm } from '../../api/profiles'
 import { getWeatherForecast } from '../../api/weather'
 import type { WeatherForecast } from '../../api/weather'
 import { useAuth } from '../../auth/useAuth'
@@ -16,10 +17,12 @@ import { ModulePageIntro } from '../ModulePageIntro'
 import { LocationSelector } from './LocationSelector'
 import type { SelectedLocation } from './LocationSelector'
 import { SavedFarmLocation } from './SavedFarmLocation'
+import type { WeatherFarmRequest } from './SavedFarmLocation'
 import { describeWeather, forecastTimes, formatMetric, formatProbability, formatWindFrom } from './weatherFormatting'
 
 import { WeatherAnalysis, WeatherSectionHeading } from './WeatherAnalysis'
 import { WeatherAdvisories } from './WeatherAdvisories'
+import { WeatherIntelligence } from './WeatherIntelligence'
 import './weather.css'
 
 type Times = ReturnType<typeof forecastTimes>
@@ -149,35 +152,44 @@ function ForecastDetails({ data, location }: { data: WeatherForecast; location: 
   )
 }
 
-function SelectedForecast({ location }: { location: SelectedLocation }) {
+function SelectedForecast({ location, farmCrops }: { location: SelectedLocation; farmCrops?: string[] }) {
   const { latitude, longitude } = location
   const load = useCallback((options: ReadOptions) => getWeatherForecast({ latitude, longitude }, options), [latitude, longitude])
   const { state, retry } = useApiRequest(load)
+  const forecastRetrievedAt = state.status === 'success' ? state.data.retrieved_at : undefined
   return <>
     {state.status === 'loading' && <Card><Spinner label={`Loading forecast for ${location.label}…`} /></Card>}
     {state.status === 'error' && <Card><ApiErrorState heading="Weather forecast unavailable" error={state.error} onRetry={retry} retryLabel="Retry forecast" /></Card>}
     {state.status === 'success' && <ForecastDetails data={state.data} location={location} />}
-    <WeatherAdvisories latitude={latitude} longitude={longitude} forecastRetrievedAt={state.status === 'success' ? state.data.retrieved_at : undefined} />
+    <WeatherAdvisories latitude={latitude} longitude={longitude} forecastRetrievedAt={forecastRetrievedAt} />
+    <WeatherIntelligence latitude={latitude} longitude={longitude} forecastRetrievedAt={forecastRetrievedAt} farmCrops={farmCrops} />
     {state.status === 'success' && <ForecastSource data={state.data} times={forecastTimes(state.data.timezone)} />}
   </>
 }
 
-function WeatherLocations({ user, publicLocation, onSelectPublic }: {
-  user: AuthUser | null
+type PublicWeatherLocation = {
   publicLocation: SelectedLocation | null
   onSelectPublic: (location: SelectedLocation) => void
-}) {
+}
+
+function WeatherLocations({ farm, publicLocation, onSelectPublic }: PublicWeatherLocation & { farm?: WeatherFarmRequest }) {
   const [saved, setSaved] = useState<{ location: SelectedLocation; selection: number } | null>(null)
   const location = saved?.location ?? publicLocation
   return <div className="grid gap-5">
-    {user && <SavedFarmLocation user={user} onSelect={(next) => setSaved((previous) => ({ location: next, selection: (previous?.selection ?? 0) + 1 }))} />}
+    {farm && <SavedFarmLocation request={farm} onSelect={(next) => setSaved((previous) => ({ location: next, selection: (previous?.selection ?? 0) + 1 }))} />}
     <LocationSelector key={saved?.selection ?? 0} location={location}
       onSelect={(next) => { setSaved(null); onSelectPublic(next) }} />
-    {location ? <SelectedForecast location={location} /> : (
+    {location ? <SelectedForecast location={location} farmCrops={farm?.state.status === 'success' ? farm.state.data?.current_crops : undefined} /> : (
       <section aria-label="Weather forecast"><EmptyState heading="Select a location to see the forecast"
         description="Search Indian places, use your device location, or enter coordinates." /></section>
     )}
   </div>
+}
+
+function SignedInWeatherLocations({ user, ...props }: PublicWeatherLocation & { user: AuthUser }) {
+  const loadFarm = useCallback((options: ReadOptions) => getFarm(() => user.getIdToken(), options), [user])
+  const farm = useApiRequest(loadFarm)
+  return <WeatherLocations {...props} farm={farm} />
 }
 
 export function WeatherPage({ module }: { module: ModuleNavigationItem }) {
@@ -189,8 +201,9 @@ export function WeatherPage({ module }: { module: ModuleNavigationItem }) {
       <BackToDashboard />
       <ModulePageIntro module={module} description="Local forecasts, field conditions, and weather trends for your selected location."
         summary="Forecasts and weather-based farming advisories are available." />
-      <WeatherLocations key={user ? 'account:' + user.uid : 'public'} user={user}
-        publicLocation={publicLocation} onSelectPublic={setPublicLocation} />
+      {user
+        ? <SignedInWeatherLocations key={user.uid} user={user} publicLocation={publicLocation} onSelectPublic={setPublicLocation} />
+        : <WeatherLocations publicLocation={publicLocation} onSelectPublic={setPublicLocation} />}
     </div>
   )
 }

@@ -1,5 +1,11 @@
 import type { IconName } from '../../components/Icon'
+import type { Advisory } from '../../api/advisories'
 import type { WeatherLocation } from '../../api/weather'
+
+export const advisoryActivities = {
+  irrigation: ['Irrigation', 'rain'], sowing: ['Sowing', 'crop'], harvesting: ['Harvesting', 'calendar'],
+  pesticide_spraying: ['Pesticide spraying', 'wind'], fertilizer: ['Fertilizer application', 'soil'],
+} as const satisfies Record<Advisory['category'], readonly [string, IconName]>
 
 const conditions: Partial<Record<number, readonly [string, IconName]>> = {
   0: ['Clear sky', 'sun'], 1: ['Mainly clear', 'weather'], 2: ['Partly cloudy', 'weather'], 3: ['Overcast', 'cloud'],

@@ -1,11 +1,13 @@
 import { exampleLocations, forecastFixture, weatherDashboardFixture } from '../tests/fixtures/weather'
 import { advisoryFixture } from '../tests/fixtures/advisories'
+import { intelligenceFixture, intelligenceSelection } from '../tests/fixtures/intelligence'
 import { expect, test, setAppearance } from './fixtures'
 import { apiOrigin, devOrigin } from './servers'
 
 const locationsPath = '/api/v1/weather/locations'
 const forecastPath = '/api/v1/weather/forecast'
 const advisoryPath = '/api/v1/weather/advisories'
+const intelligencePath = '/api/v1/weather/intelligence'
 const cors = { 'access-control-allow-origin': devOrigin }
 
 test('real shell and module status support responsive search, selection and stable forecast across themes', async ({ page }) => {
@@ -14,6 +16,12 @@ test('real shell and module status support responsive search, selection and stab
   const { latitude, longitude } = exampleLocations.results[1]
   const advisory = advisoryFixture({ latitude, longitude })
   let advisoryRequests = 0
+  const planningRequests: string[] = []
+  await page.route(`${apiOrigin}${intelligencePath}?*`, (route) => {
+    const url = new URL(route.request().url())
+    planningRequests.push(url.search)
+    return route.fulfill({ headers: cors, json: intelligenceFixture({ latitude, longitude }, intelligenceSelection(url), Date.parse(advisory.retrieved_at)) })
+  })
   await page.route(`${apiOrigin}${advisoryPath}?*`, (route) => {
     advisoryRequests += 1
     return route.fulfill({ headers: cors, json: advisory })
@@ -50,6 +58,8 @@ test('real shell and module status support responsive search, selection and stab
   const soil = page.getByRole('region', { name: 'Soil conditions' })
   await soil.getByRole('combobox', { name: 'Soil variable and depth' }).selectOption('soil_temperature_0cm_c')
   await expect(soil).toContainText('25.2 °C')
+  const planning = page.getByRole('region', { name: 'Weather planning and risks' })
+  await expect(planning.getByRole('heading', { name: 'Strong wind or gusts' })).toBeVisible()
   const theme = page.getByRole('switch', { name: 'Dark mode' })
   const chart = hourly.getByRole('application', { name: /temperature forecast/i })
   await expect(chart).toBeVisible()
@@ -89,6 +99,16 @@ test('real shell and module status support responsive search, selection and stab
   await expect(cards.first().getByText('5 mm', { exact: true })).toBeVisible()
   await expect(cards.first().getByRole('link', { name: 'Fixture guidance source' })).toBeVisible()
   expect(advisoryRequests).toBe(1)
+  await planning.getByText('Farming activity planner').click()
+  await planning.getByRole('combobox', { name: 'Farming activity' }).selectOption('irrigation')
+  await expect(planning.getByRole('heading', { name: 'Window 1 · 24 h' })).toBeVisible()
+  await planning.getByText('Crop-specific weather guidance').click()
+  await planning.getByRole('combobox', { name: 'Crop', exact: true }).selectOption('potato')
+  await planning.getByRole('combobox', { name: 'Growth stage' }).selectOption('tuber-bulking')
+  await planning.getByText('Weather-based disease indicators').click()
+  await expect(planning.getByRole('heading', { name: 'Potato late blight' })).toBeVisible()
+  await expect(planning.getByText('Weather cue for scouting')).toBeVisible()
+  expect(planningRequests).toHaveLength(4)
   expect(weatherRequests).toEqual(['800001', '?latitude=26.81&longitude=82.72'])
 })
 
@@ -106,6 +126,9 @@ test('device location handles denial, supports coordinates only, and resolves a 
   const lookups: string[] = []
   await page.route(`${apiOrigin}${advisoryPath}?*`, (route) => route.fulfill({
     headers: cors, json: advisoryFixture({ latitude: 25.594145, longitude: 85.137618 }),
+  }))
+  await page.route(`${apiOrigin}${intelligencePath}?*`, (route) => route.fulfill({ headers: cors,
+    json: intelligenceFixture({ latitude: 25.594145, longitude: 85.137618 }, intelligenceSelection(new URL(route.request().url()))),
   }))
   await page.route('https://api.bigdatacloud.net/data/reverse-geocode-client?*', async (route) => {
     const request = route.request()

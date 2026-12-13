@@ -1,6 +1,6 @@
 # Smart Farming Advisory Rules
 
-Phase 5.1 uses five deterministic, versioned weather screens. They apply to modeled forecast grid values for the selected location. All numeric cutoffs below are **FutureCrop screening thresholds**. Published guidance explains which conditions matter. Crop, field, and product-specific limits from those sources cannot be generalized to the whole forecast area.
+Phase 5.1 uses five deterministic, versioned weather screens. They apply to modeled forecast grid values for the selected location. The numeric cutoffs in those five activity rules are **FutureCrop screening thresholds**. Published guidance explains which conditions matter. Crop, field, and product-specific limits apply only in their source context.
 
 ## Forecast periods and evidence
 
@@ -20,3 +20,41 @@ Phase 5.1 uses five deterministic, versioned weather screens. They apply to mode
 | `weather.fertilizer` v1 | Rain of at least 8 mm in an hour or at least 15 mm over 24 h flags runoff or leaching concerns. At least 5 mm total, peak probability of at least 50%, wind of at least 20 km/h, or air temperature of at least 35 °C prompts a check. | Consider nutrient need, soil tests, field moisture, drainage, slope and application method. Wind particularly affects foliar and light materials. No nutrient quantities are prescribed. | [IMD rainfall advisories](https://mausam.imd.gov.in/backend/assets/aiwfb_pdf/393887b2dbc6139ae6118600940deb26.pdf#page=14), [FAO nutrient transport](https://www.fao.org/4/W2598e/W2598E06.htm) |
 
 The [versioned rule definitions](../backend/app/modules/weather/advisory_rules.py) govern the exact comparisons and decision order. The [API contract](API_CONTRACTS.md#smart-farming-advisories) describes how the forecast snapshot and evidence reach the dashboard.
+
+## Activity planning
+
+The planner reuses the five v1 activity rules above. It tests complete, contiguous periods within the available 48-hour hourly forecast. After excluding elapsed and partial intervals, fewer than 48 whole hours may remain. Irrigation, sowing and fertilizer use 24-hour periods. Harvesting and spraying use three-hour periods.
+
+Rank outcomes in this order: potentially favorable, caution, insufficient data, unfavorable. Within caution, a window that passes the spray weather screen precedes a window with a triggered concern. Within the same rank group, earlier windows come first. To avoid near-duplicate results, returned starts are at least three hours apart for short windows or six hours apart for 24-hour windows. Return at most eight ranked periods. Overlap is possible for 24-hour alternatives. Suitability is limited to the forecast evidence. Confirm crop requirements, daylight, access, field conditions and applicable product labels or local restrictions.
+
+## Crop and stage guidance
+
+Crop guidance uses the first complete upcoming 24-hour period. All supported stages show precipitation, the air temperature range, and modeled shallow moisture where available. A total of at least 5 mm, maximum air temperature of at least 35 °C, or minimum at or below 5 °C prompts a general FutureCrop weather review. These are existing app screening values. They do not establish crop-specific damage, germination, or irrigation thresholds. An unknown crop or unlisted stage receives general weather guidance.
+
+| Rule ID prefix (v1) | Reviewed stages and field checks | Sources |
+| --- | --- | --- |
+| `weather.crop.rice` | `flowering` for checking water availability. `maturity` for checking drainage, maturity and a dry harvest period. | [TNAU paddy water management](https://www.agritech.tnau.ac.in/expert_system/paddy/cultivationpractices3.html), [IMD harvest guidance](https://mausam.imd.gov.in/backend/assets/aiwfb_pdf/4c0c6c82964a3976471c9020cd8af856.pdf#page=16) |
+| `weather.crop.wheat` | `crown-root-initiation` for root-zone moisture. `grain-filling` for heat and moisture stress. | [TNAU critical stages](https://www.agritech.tnau.ac.in/agriculture/agri_irrigationmgt_criticalstage.html), [FAO wheat heat stress](https://www.fao.org/4/x8234e/x8234e08.htm) |
+| `weather.crop.maize` | `establishment` for seedbed moisture and drainage. `tasseling-silking` for moisture stress and excess rain. | [ICAR maize guidance](https://icar.gov.in/sites/default/files/2025-10/ICAR-En-Kharif-Agro-Advisories-for-Farmers-2025.pdf#page=272), [TNAU critical stages](https://www.agritech.tnau.ac.in/agriculture/agri_irrigationmgt_criticalstage.html) |
+| `weather.crop.mustard` | `flowering` for field moisture and effective rainfall. | [ICAR journal mustard irrigation study in Haryana](https://epubs.icar.org.in/index.php/IJAgS/article/view/123417) |
+| `weather.crop.potato` | `tuber-initiation` for warm nights and soil conditions. `tuber-bulking` for field moisture, drainage and damp-weather scouting. | [ICAR–CPRI potato growing conditions](https://www.icar.gov.in/sites/default/files/2022-06/IH-November-December-2019.pdf#page=77), [TNAU potato field scouting](https://agritech.tnau.ac.in/crop_protection/crop_pdf/potato.pdf#page=8) |
+| `weather.crop.cotton` | `square-boll-formation` for checking root-zone moisture and drainage. | [TNAU moisture-sensitive stages](https://agritech.tnau.ac.in/agriculture/agri_drought_effect_on_crops.html) |
+| `weather.crop.sugarcane` | `cane-formation` for root-zone moisture and drainage. | [TNAU sugarcane water management](https://agritech.tnau.ac.in/expert_system/sugar/irrigationmanagement.html), [TNAU moisture-sensitive stages](https://agritech.tnau.ac.in/agriculture/agri_drought_effect_on_crops.html) |
+
+### Potato late blight scouting
+
+`weather.disease.potato_late_blight.scouting` v1 supports the two listed standing potato stages. It flags a six-hour contiguous period when each forecast sample has relative humidity of at least 85% and air temperature from 10–25 °C, with some forecast precipitation across the period. These are **FutureCrop scouting thresholds** based on qualitative field-scouting guidance. Forecast humidity and rain indicate damp weather only. They cannot measure leaf wetness. Missing required weather or an unknown stage can produce insufficient data. The Tarai-specific ICAR model uses longer local weather records and regional calibration. FutureCrop does not run that model or estimate disease presence. Continue routine field scouting and seek local assessment for suspicious foliage. [TNAU field scouting](https://agritech.tnau.ac.in/crop_protection/crop_pdf/potato.pdf#page=8) · [ICAR Tarai model](https://epubs.icar.org.in/index.php/PotatoJ/article/view/45813)
+
+## Extreme weather indicators
+
+These are modeled forecast screens. Adjacent hourly matches for the same hazard merge into one period. A gap or break in matching hours separates events. Check IMD for official warnings. Forecast values are grid estimates and locality, season, terrain and field exposure affect interpretation.
+
+| Rule (v1) | Trigger and scope |
+| --- | --- |
+| `weather.hazard.heavy_precipitation` | Peak complete rolling 24-hour precipitation at or above **64.5 mm**. The amount comes from IMD’s heavy rainfall definition. FutureCrop applies it to rolling model precipitation, which can include snow water equivalent and does not follow a station’s reporting interval. The peak period represents overlapping candidate intervals. It cannot establish flooding or runoff at the field. |
+| `weather.hazard.strong_wind` | Hourly sustained wind at or above **30 km/h** or gusts at or above **40 km/h**. FutureCrop thresholds for checking field operations. IMD uses a separate operational squall definition. |
+| `weather.hazard.thunderstorms` | Open-Meteo forecast codes **95, 96, 99**. Provider-defined categories. The signal cannot locate lightning or confirm hail at a field. |
+| `weather.hazard.high_temperature` | Hourly 2 m air temperature at or above **40 °C**. FutureCrop activity screen. IMD heat-wave criteria differ by geography and also account for station thresholds, departures and duration. |
+| `weather.hazard.low_temperature` | Hourly 2 m air temperature at or below **4 °C**. FutureCrop cold-weather screen. Ground and leaf temperatures can differ and the screen does not establish frost. |
+
+Sources [IMD definitions and criteria](https://mausam.imd.gov.in/Forecast/marquee_data/Press%20Release%2010.06.2025.pdf#page=15) · [IMD agricultural precautions](https://mausam.imd.gov.in/backend/assets/aiwfb_pdf/393887b2dbc6139ae6118600940deb26.pdf#page=14) · [Open-Meteo weather codes](https://open-meteo.com/en/docs#weather_variable_documentation)

@@ -39,15 +39,15 @@ def _aggregate(hours: tuple[HourlyConditions, ...], field: str, reduce: Callable
     return reduce(values)
 
 
-def _interval_start(hour: HourlyConditions) -> datetime:
+def interval_start(hour: HourlyConditions) -> datetime:
     # Precipitation and ET₀ belong to the hour ending at the sample timestamp.
     return hour.time.astimezone(timezone.utc) - HOUR
 
 
-def _candidate_windows(hours: tuple[HourlyConditions, ...], length: int):
+def candidate_windows(hours: tuple[HourlyConditions, ...], length: int):
     for offset in range(len(hours) - length + 1):
         window = hours[offset:offset + length]
-        if window[-1].time.astimezone(timezone.utc) - _interval_start(window[0]) == length * HOUR:
+        if window[-1].time.astimezone(timezone.utc) - interval_start(window[0]) == length * HOUR:
             yield window
 
 
@@ -78,21 +78,28 @@ def _result(rule: Rule, decision: Decision, period: AdvisoryPeriod | None, evide
     )
 
 
+def window_period(window: tuple[HourlyConditions, ...], zone: ZoneInfo) -> AdvisoryPeriod:
+    return AdvisoryPeriod(start=interval_start(window[0]).astimezone(zone), end=window[-1].time.astimezone(zone))
+
+
+def evaluate_window(rule: Rule, window: tuple[HourlyConditions, ...], zone: ZoneInfo) -> tuple[Decision, ActivityAdvisory]:
+    evidence = []
+    for metric in (*rule.required, *rule.optional):
+        field, unit, reduce = _METRICS[metric]
+        value = _aggregate(window, field, reduce)
+        if value is not None:
+            evidence.append(AdvisoryEvidence(metric=metric, value=value, unit=unit, soil_estimate=metric in _SOIL))
+
+    decision = _select_decision(rule, {reading.metric: reading.value for reading in evidence})
+    return decision, _result(rule, decision, window_period(window, zone), tuple(evidence))
+
+
 def _screen(rule: Rule, hours: tuple[HourlyConditions, ...], zone: ZoneInfo, expired: bool) -> ActivityAdvisory:
     # Prefer the first clear window. When none qualifies, prefer a complete caution
     # window, then missing coverage, then report a representative unfavorable period.
     alternatives: dict[S, ActivityAdvisory] = {}
-    for window in _candidate_windows(hours, rule.hours):
-        period = AdvisoryPeriod(start=_interval_start(window[0]).astimezone(zone), end=window[-1].time.astimezone(zone))
-        evidence = []
-        for metric in (*rule.required, *rule.optional):
-            field, unit, reduce = _METRICS[metric]
-            value = _aggregate(window, field, reduce)
-            if value is not None:
-                evidence.append(AdvisoryEvidence(metric=metric, value=value, unit=unit, soil_estimate=metric in _SOIL))
-
-        decision = _select_decision(rule, {reading.metric: reading.value for reading in evidence})
-        result = _result(rule, decision, period, tuple(evidence))
+    for window in candidate_windows(hours, rule.hours):
+        decision, result = evaluate_window(rule, window, zone)
         if decision is rule.clear:
             return result
         alternatives.setdefault(decision.status, result)
@@ -108,19 +115,23 @@ def _screen(rule: Rule, hours: tuple[HourlyConditions, ...], zone: ZoneInfo, exp
     )
 
 
-def evaluate_advisories(forecast: WeatherForecast, now: datetime) -> WeatherAdvisories:
-    """Evaluate weather-only rules on complete future intervals from one forecast snapshot."""
-    zone = ZoneInfo(forecast.timezone)
+def upcoming_hours(forecast: WeatherForecast, now: datetime, zone: ZoneInfo, limit: int) -> tuple[HourlyConditions, ...]:
+    if now >= forecast.cache.expires_at:
+        return ()
     local_now = now.astimezone(zone)
     # Work on instants to retain repeated local hours and skip nonexistent DST hours.
     first = local_now.replace(minute=0, second=0, microsecond=0).astimezone(timezone.utc)
     if first < now:
         first += HOUR
-    end = first + LOOKAHEAD_HOURS * HOUR
+    end = first + limit * HOUR
+    return tuple(hour for hour in forecast.hourly if first <= interval_start(hour) < end)
+
+
+def evaluate_advisories(forecast: WeatherForecast, now: datetime) -> WeatherAdvisories:
+    """Evaluate weather-only rules on complete future intervals from one forecast snapshot."""
+    zone = ZoneInfo(forecast.timezone)
     expired = now >= forecast.cache.expires_at
-    hours = () if expired else tuple(
-        hour for hour in forecast.hourly if first <= _interval_start(hour) < end
-    )
+    hours = upcoming_hours(forecast, now, zone, LOOKAHEAD_HOURS)
     return WeatherAdvisories(
         requested_coordinates=forecast.requested_coordinates, timezone=forecast.timezone, provider=forecast.provider,
         retrieved_at=forecast.retrieved_at, evaluated_at=now, cache=forecast.cache,

@@ -15,6 +15,7 @@ The React application shell and module pages use the modular FastAPI backend for
 | `GET /api/v1/weather/locations` | Up to ten Indian place matches with attribution, or an empty results array |
 | `GET /api/v1/weather/forecast` | Current conditions, 48 hourly samples, and seven daily forecasts for the requested coordinates |
 | `GET /api/v1/weather/advisories` | Five public, versioned farm activity weather screens with local periods, evidence, and sources |
+| `GET /api/v1/weather/intelligence` | Ranked activity windows, reviewed crop and stage guidance, disease scouting cues, and modeled hazard indicators |
 | `GET /api/v1/auth/me` | Verified Firebase UID, nullable email, and email verification status |
 | `GET /api/v1/profile`, `PUT /api/v1/profile` | Read or replace the signed-in user’s farmer profile |
 | `GET /api/v1/farm`, `PUT /api/v1/farm`, `DELETE /api/v1/farm` | Read, replace, or delete the signed-in user’s single farm profile |
@@ -63,6 +64,10 @@ The dashboard loads one forecast per location selection. Range, variable, and th
 `GET /api/v1/weather/advisories?latitude=25.5941&longitude=85.1376` uses the same coordinate validation, forecast cache, in-flight request deduplication, and provider errors as the forecast endpoint. The request needs only coordinates and uses no authentication, profile contents, or Firestore reads. `retrieved_at` identifies the provider snapshot and `evaluated_at` records the evaluation time. The response includes provider attribution, timezone, and cache expiry. The dashboard keeps the advisory request independent, hides expired advisory results, and identifies a different snapshot when the forecast and advisories come from separate retrievals.
 
 Each advisory contains `category`, `status`, recommendation, explanation, an offset-bearing period (or `null`), forecast evidence and units, missing weather metrics, limitations, rule ID and version, source links, and the application screening thresholds that matched. A complete forecast with unavailable inputs can return `200` and `insufficient_data`. See the [weather advisory rules](WEATHER_ADVISORIES.md) for scope, thresholds, and interpretation.
+
+`GET /api/v1/weather/intelligence` accepts the same coordinates and optional `activity` (default `harvesting`), `crop`, and `stage` identifiers. Unknown crop or stage identifiers produce general guidance. Invalid input returns the shared 422 envelope. The response includes `forecast_hours`, `planner`, `crop_catalog`, `crop_guidance`, `disease_indicators`, `hazards`, and `incomplete_hazards`, along with the shared forecast snapshot metadata. Planner entries add a rank and duration to the existing activity advisory contract. The forecast, advisories, and intelligence endpoints share the provider cache. The dashboard identifies snapshot differences and hides expired intelligence.
+
+Signed-in users can explicitly select a recognized crop from their already loaded farm profile. Only the catalog identifier is used for a public intelligence request. Raw crop names, profile data, and authentication tokens are omitted from the weather request. The provider receives only the normal forecast inputs, including coordinates. Forecast hazard indicators carry no official warning status.
 
 Missing observations and unavailable optional variables are `null`. A measured or forecast zero remains zero. Soil data are model grid estimates. ET₀ is reference evapotranspiration for the reported interval. Actual crop demand and irrigation decisions require additional inputs and separately reviewed advisory rules.
 

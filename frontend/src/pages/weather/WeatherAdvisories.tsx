@@ -4,7 +4,6 @@ import type { Advisory, AdvisoryMetric, WeatherAdvisories as AdvisoryData } from
 import type { ReadOptions } from '../../api/client'
 import type { Coordinates } from '../../api/weather'
 import { Icon } from '../../components/Icon'
-import type { IconName } from '../../components/Icon'
 import { ApiErrorState } from '../../components/shared/ApiErrorState'
 import { Alert } from '../../components/ui/Alert'
 import { Badge } from '../../components/ui/Badge'
@@ -12,15 +11,7 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Spinner } from '../../components/ui/Spinner'
 import { useApiRequest } from '../../hooks/useApiRequest'
-import { formatMetric, forecastTimes } from './weatherFormatting'
-
-const activities = {
-  irrigation: ['Irrigation', 'rain'],
-  sowing: ['Sowing', 'crop'],
-  harvesting: ['Harvesting', 'calendar'],
-  pesticide_spraying: ['Pesticide spraying', 'wind'],
-  fertilizer: ['Fertilizer application', 'soil'],
-} as const satisfies Record<Advisory['category'], readonly [string, IconName]>
+import { advisoryActivities, formatMetric, forecastTimes } from './weatherFormatting'
 
 const statusDisplay = {
   potentially_favorable: ['Potentially favorable', 'success'],
@@ -39,14 +30,18 @@ const metricLabels: Record<AdvisoryMetric, string> = {
 }
 const comparisons = { gt: 'above', gte: 'at least', lte: 'at most' } as const
 
-function AdvisoryCard({ advisory, times }: { advisory: Advisory; times: ReturnType<typeof forecastTimes> }) {
-  const [name, icon] = activities[advisory.category]
+export function AdvisoryCard({ advisory, times, window }: {
+  advisory: Advisory; times: ReturnType<typeof forecastTimes>; window?: { rank: number; duration_hours: number }
+}) {
+  const [name, icon] = advisoryActivities[advisory.category]
   const [statusLabel, variant] = statusDisplay[advisory.status]
   const { period, evidence, missing_weather: missing, limitations, sources } = advisory
   return (
     <li className="min-w-0">
       <Card className="h-full" header={<div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-base font-bold"><Icon name={icon} className="size-5 text-action-ink" />{name}</h3>
+        <h3 className="flex items-center gap-2 text-base font-bold"><Icon name={icon} className="size-5 text-action-ink" />
+          {window ? `Window ${window.rank} · ${window.duration_hours} h` : name}
+        </h3>
         <Badge variant={variant}>{statusLabel}</Badge>
       </div>}>
         <p className="font-medium">{advisory.recommendation}</p>

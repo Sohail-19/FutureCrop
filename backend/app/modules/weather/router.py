@@ -5,8 +5,9 @@ from fastapi import Depends, Query, Request, Response
 from ...core.errors import ErrorResponse
 from ..schemas import ModuleId
 from ..status import create_status_router
-from .advisory_schemas import WeatherAdvisories
+from .advisory_schemas import Category, WeatherAdvisories
 from .geocoding import normalize_query
+from .intelligence_schemas import WeatherIntelligence
 from .schemas import Coordinates, LocationSearch, WeatherForecast
 from .service import WeatherService
 
@@ -28,6 +29,7 @@ async def coordinate_query(
 
 
 LocationQuery = Annotated[Coordinates, Depends(coordinate_query)]
+SelectionQuery = Annotated[str | None, Query(min_length=1, max_length=40, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")]
 
 
 @router.get(
@@ -52,6 +54,19 @@ async def advisories(request: Request, response: Response, coordinates: Location
     service: WeatherService = request.app.state.weather
     response.headers["Cache-Control"] = "no-store"
     return await service.get_advisories(coordinates)
+
+
+@router.get("/intelligence", response_model=WeatherIntelligence, responses={
+    **_COORDINATE_ERRORS, 422: {"model": ErrorResponse, "description": "Invalid coordinates or activity, crop, or stage selection"},
+})
+async def intelligence(
+    request: Request, response: Response, coordinates: LocationQuery, activity: Category = Category.HARVESTING,
+    crop: SelectionQuery = None, stage: SelectionQuery = None,
+) -> WeatherIntelligence:
+    """Return ranked activity windows, crop guidance, and forecast risk indicators."""
+    service: WeatherService = request.app.state.weather
+    response.headers["Cache-Control"] = "no-store"
+    return await service.get_intelligence(coordinates, activity, crop, stage)
 
 
 @router.get(

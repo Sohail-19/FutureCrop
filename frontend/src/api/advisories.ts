@@ -65,7 +65,7 @@ function source(value: unknown) {
   }
 }
 
-function advisory(value: unknown, evaluatedAt: number): value is Advisory {
+export function isAdvisory(value: unknown, evaluatedAt: number): value is Advisory {
   if (!isRecord(value) || !advisoryCategories.some((entry) => entry === value.category) ||
     !statuses.some((status) => status === value.status) || !text(value.recommendation) || !text(value.explanation) ||
     value.rule_id !== `weather.${value.category}` || typeof value.rule_version !== 'number' ||
@@ -93,7 +93,7 @@ function isWeatherAdvisories(value: unknown): value is WeatherAdvisories {
   const evaluatedAt = Date.parse(value.evaluated_at)
   const { advisories } = value
   return Date.parse(value.retrieved_at) <= evaluatedAt && Array.isArray(advisories) && advisories.length === advisoryCategories.length &&
-    advisories.every((entry, index) => advisory(entry, evaluatedAt) && entry.category === advisoryCategories[index])
+    advisories.every((entry, index) => isAdvisory(entry, evaluatedAt) && entry.category === advisoryCategories[index])
 }
 
 export function getWeatherAdvisories({ latitude, longitude }: Coordinates, options?: ReadOptions) {

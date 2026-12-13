@@ -11,8 +11,10 @@ import httpx
 from fastapi import HTTPException
 
 from .advisories import evaluate_advisories
-from .advisory_schemas import WeatherAdvisories
+from .advisory_schemas import Category, WeatherAdvisories
 from .geocoding import fetch_locations
+from .intelligence import evaluate_intelligence
+from .intelligence_schemas import WeatherIntelligence
 from .provider import DAILY_COUNT, HOURLY_COUNT, ProviderForecast, fetch_forecast
 from .schemas import (
     CacheFreshness, Coordinates, DailyConditions, ForecastSource, ForecastValidity, HourlyConditions,
@@ -127,6 +129,12 @@ class WeatherService:
     async def get_advisories(self, coordinates: Coordinates) -> WeatherAdvisories:
         forecast = await self.get_forecast(coordinates)
         return evaluate_advisories(forecast, datetime.now(timezone.utc))
+
+    async def get_intelligence(
+        self, coordinates: Coordinates, activity: Category, crop: str | None, stage: str | None,
+    ) -> WeatherIntelligence:
+        forecast = await self.get_forecast(coordinates)
+        return evaluate_intelligence(forecast, datetime.now(timezone.utc), activity, crop, stage)
 
     async def _shared_request(
         self, key: Key, requests: dict[Key, asyncio.Task[Value]], load: Callable[[], Awaitable[Value]],

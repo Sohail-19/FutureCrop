@@ -1,21 +1,20 @@
-import { useCallback, useId } from 'react'
+import { useId } from 'react'
 import { Link } from 'react-router'
-import type { ReadOptions } from '../../api/client'
-import { getFarm } from '../../api/profiles'
+import type { FarmProfile } from '../../api/profiles'
 import { farmProfilePath } from '../../auth/navigation'
-import type { AuthUser } from '../../auth/useAuth'
 import { Icon } from '../../components/Icon'
 import { ApiErrorState } from '../../components/shared/ApiErrorState'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Spinner } from '../../components/ui/Spinner'
-import { useApiRequest } from '../../hooks/useApiRequest'
+import type { useApiRequest } from '../../hooks/useApiRequest'
 import type { SelectedLocation } from './LocationSelector'
 
-export function SavedFarmLocation({ user, onSelect }: { user: AuthUser; onSelect: (location: SelectedLocation) => void }) {
+export type WeatherFarmRequest = ReturnType<typeof useApiRequest<FarmProfile | null>>
+
+export function SavedFarmLocation({ request, onSelect }: { request: WeatherFarmRequest; onSelect: (location: SelectedLocation) => void }) {
   const headingId = useId()
-  const request = useCallback((options: ReadOptions) => getFarm(() => user.getIdToken(), options), [user])
-  const { state, retry } = useApiRequest(request)
+  const { state, retry } = request
   const farm = state.status === 'success' ? state.data : null
   const location: SelectedLocation | null = farm?.coordinates ? {
     ...farm.coordinates,

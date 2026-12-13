@@ -13,6 +13,7 @@ import { reverseGeocodingTimeoutMs } from '../src/pages/weather/deviceLocation'
 import { completeTotal, describeWeather, forecastTimes, formatDirection, formatMetric, formatProbability } from '../src/pages/weather/weatherFormatting'
 import { deferred, errorEnvelope, jsonResponse, mockFetch, registryModules, sentinel } from './fixtures/api'
 import { advisoryFixture } from './fixtures/advisories'
+import { intelligenceFixture, intelligenceSelection } from './fixtures/intelligence'
 import { deviceCoordinates, mockDeviceCoordinates, reverseLocationFixture } from './fixtures/deviceLocation'
 import { sampleFarm } from './fixtures/profiles'
 import { exampleLocations, forecastFixture, weatherDashboardFixture } from './fixtures/weather'
@@ -57,6 +58,7 @@ function mockWeather(override?: (request: Request, url: URL) => Promise<Response
       return jsonResponse(forecastFixture(coordinates))
     }
     if (url.pathname.endsWith('/weather/advisories')) return jsonResponse(advisoryFixture(coordinates))
+    if (url.pathname.endsWith('/weather/intelligence')) return jsonResponse(intelligenceFixture(coordinates, intelligenceSelection(url)))
     throw new Error(`Unexpected test request: ${url.pathname}`)
   })
 }
@@ -133,7 +135,7 @@ test('keyboard selection of an ambiguous location loads and attributes the corre
   expect(within(hourly).getAllByRole('row')).toHaveLength(25)
   await user.click(within(hourly).getByRole('button', { name: '48 hours' }))
   expect(within(hourly).getAllByRole('row')).toHaveLength(49)
-  expect(requests).toHaveBeenCalledTimes(4)
+  expect(requests).toHaveBeenCalledTimes(5)
   expect(within(screen.getByRole('list', { name: 'Daily forecast entries' })).getAllByRole('listitem')).toHaveLength(7)
   const query = new URL(requests.mock.calls.find(([request]) => request.url.includes('/weather/forecast'))![0].url).searchParams
   expect(query.get('latitude')).toBe('26.81')
@@ -201,7 +203,7 @@ test('changing location cancels an older forecast, retries the new request and r
   await act(async () => { old.resolve(jsonResponse(forecastFixture({ latitude: 10, longitude: 80 }, 99))) })
   expect(within(current).getAllByText('Unavailable')).toHaveLength(3)
   expect(screen.queryByText('99 °C')).not.toBeInTheDocument()
-  expect(requests).toHaveBeenCalledTimes(6)
+  expect(requests).toHaveBeenCalledTimes(8)
 })
 
 test.each([
@@ -440,7 +442,7 @@ test('analysis controls preserve mixed and missing data without refetching', asy
   expect(et.getByRole('cell', { name: '2.7 mm' })).toBeVisible()
   await user.selectOptions(et.getByLabelText('ET₀ period'), 'hourly')
   expect(et.getByRole('cell', { name: '0.038 mm' })).toBeVisible()
-  expect(requests).toHaveBeenCalledTimes(3)
+  expect(requests).toHaveBeenCalledTimes(4)
 })
 
 test('precipitation totals distinguish complete dry forecasts from partial forecasts', () => {
@@ -638,4 +640,78 @@ test('expired advice is withheld and refreshing requests only the advisories', a
   await user.click(screen.getByRole('button', { name: 'Refresh advisories' }))
   expect(await screen.findByRole('list', { name: 'Activity advisories' })).toBeVisible()
   expect(requests.mock.calls.filter(([request]) => request.url.includes('/forecast'))).toHaveLength(1)
+})
+
+
+test('advanced panels show ranked windows, crop stages and forecast-only hazards without theme refetching', async () => {
+  const user = userEvent.setup()
+  const fetch = mockWeather()
+  renderWeather()
+  await enterCoordinates(user, '25', '80')
+  const panel = within(await screen.findByRole('region', { name: 'Weather planning and risks' }))
+  expect(await panel.findByRole('heading', { name: 'Strong wind or gusts' })).toBeVisible()
+  expect(panel.getByText('FutureCrop forecast screening. Check IMD for official warnings.')).toBeVisible()
+  await user.click(panel.getByText('Farming activity planner'))
+  const windows = await panel.findByRole('list', { name: 'Ranked activity windows' })
+  expect(within(windows).getByRole('heading', { name: /Window 1 · 3 h/ })).toBeVisible()
+  await user.selectOptions(panel.getByRole('combobox', { name: 'Farming activity' }), 'irrigation')
+  expect(await panel.findByRole('heading', { name: /Window 1 · 24 h/ })).toBeVisible()
+  await user.click(panel.getByText('Crop-specific weather guidance'))
+  await user.selectOptions(panel.getByRole('combobox', { name: 'Crop' }), 'potato')
+  await user.click(panel.getByText('Weather-based disease indicators'))
+  expect(await panel.findByRole('heading', { name: 'Potato late blight' })).toBeVisible()
+  await user.selectOptions(panel.getByRole('combobox', { name: 'Growth stage' }), 'tuber-bulking')
+  expect(await panel.findByRole('heading', { name: 'Potato · Tuber bulking' })).toBeVisible()
+  expect(panel.getByText('Weather cue for scouting')).toBeVisible()
+  const beforeTheme = fetch.mock.calls.length
+  await user.click(screen.getByRole('switch', { name: 'Dark mode' }))
+  expect(panel.getByRole('heading', { name: 'Potato · Tuber bulking' })).toBeVisible()
+  expect(fetch.mock.calls).toHaveLength(beforeTheme)
+  await user.selectOptions(panel.getByRole('combobox', { name: 'Crop' }), 'other')
+  expect(await panel.findByRole('heading', { name: 'General crop-weather guidance' })).toBeVisible()
+})
+
+
+test('saved crops require explicit selection and cannot survive switching accounts', async () => {
+  const user = userEvent.setup()
+  const fetch = mockWeather((request, url) => {
+    if (url.pathname.endsWith('/farm')) {
+      return Promise.resolve(jsonResponse(request.headers.get('Authorization') === 'Bearer fixture.farmer.token'
+        ? { ...sampleFarm, current_crops: ['Paddy', 'Private fixture crop note'] } : null))
+    }
+  })
+  const view = renderWeather(farmer)
+  await enterCoordinates(user, '25', '80')
+  const panel = within(await screen.findByRole('region', { name: 'Weather planning and risks' }))
+  await user.click(panel.getByText('Crop-specific weather guidance'))
+  const saved = await panel.findByRole('combobox', { name: 'Use a crop from my farm' })
+  const intelligenceRequests = () => fetch.mock.calls.map(([request]) => request).filter(({ url }) => url.includes('/intelligence'))
+  expect(intelligenceRequests().every(({ url }) => !new URL(url).searchParams.has('crop'))).toBe(true)
+  expect(within(saved).getByRole('option', { name: 'Rice' })).toBeVisible()
+  await user.selectOptions(saved, 'rice')
+  await waitFor(() => expect(new URL(intelligenceRequests().at(-1)!.url).searchParams.get('crop')).toBe('rice'))
+  expect(intelligenceRequests().every((request) => !request.headers.has('Authorization') && !request.url.includes('Private'))).toBe(true)
+  view.changeUser(otherFarmer)
+  const newPanel = within(await screen.findByRole('region', { name: 'Weather planning and risks' }))
+  await user.click(newPanel.getByText('Crop-specific weather guidance'))
+  expect(await newPanel.findByRole('heading', { name: 'General crop-weather guidance' })).toBeVisible()
+  expect(newPanel.getByRole('combobox', { name: 'Crop' })).toHaveValue('')
+  expect(newPanel.queryByRole('combobox', { name: 'Use a crop from my farm' })).not.toBeInTheDocument()
+})
+
+
+test('weather intelligence hides expired evidence and refreshes separately from the forecast', async () => {
+  const user = userEvent.setup()
+  let calls = 0
+  const fetch = mockWeather((_request, url) => url.pathname.endsWith('/intelligence')
+    ? Promise.resolve(jsonResponse(intelligenceFixture({ latitude: 25, longitude: 80 }, intelligenceSelection(url),
+      Date.now() - (++calls === 1 ? 600_000 : 0)))) : undefined)
+  renderWeather()
+  await enterCoordinates(user, '25', '80')
+  const panel = within(await screen.findByRole('region', { name: 'Weather planning and risks' }))
+  expect(await panel.findByText('Weather planning forecast expired')).toBeVisible()
+  expect(panel.queryByText('Strong wind or gusts')).not.toBeInTheDocument()
+  await user.click(panel.getByRole('button', { name: 'Refresh weather intelligence' }))
+  expect(await panel.findByRole('heading', { name: 'Strong wind or gusts' })).toBeVisible()
+  expect(fetch.mock.calls.filter(([request]) => request.url.includes('/forecast'))).toHaveLength(1)
 })

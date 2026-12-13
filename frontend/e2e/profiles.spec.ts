@@ -1,6 +1,7 @@
 import { sampleFarm, sampleFarmer } from '../tests/fixtures/profiles'
 import { forecastFixture } from '../tests/fixtures/weather'
 import { advisoryFixture } from '../tests/fixtures/advisories'
+import { intelligenceFixture, intelligenceSelection } from '../tests/fixtures/intelligence'
 import { mockBrowserSession } from './profileFixtures'
 import { expect, test, setAppearance } from './fixtures'
 import { apiOrigin, devOrigin } from './servers'
@@ -126,6 +127,15 @@ test('saved farm weather requires selection and clears on sign-out', async ({ pa
     requests.push('advisories')
     return route.fulfill({ headers, json: advisoryFixture(coordinates) })
   })
+  await page.route(apiOrigin + '/api/v1/weather/intelligence?*', (route) => {
+    expect(route.request().headers()).not.toHaveProperty('authorization')
+    const url = new URL(route.request().url())
+    const coordinates = { latitude: Number(url.searchParams.get('latitude')), longitude: Number(url.searchParams.get('longitude')) }
+    expect(coordinates).toEqual(sampleFarm.coordinates)
+    const selection = intelligenceSelection(url)
+    requests.push(selection.crop ? 'selected crop' : 'intelligence')
+    return route.fulfill({ headers, json: intelligenceFixture(coordinates, selection) })
+  })
 
   await page.goto('/weather')
   const saved = page.getByRole('button', { name: 'Use saved farm location' })
@@ -138,12 +148,19 @@ test('saved farm weather requires selection and clears on sign-out', async ({ pa
   await expect(advisories.getByRole('heading', { name: 'Irrigation' })).toBeVisible()
   await setAppearance(page.getByRole('switch', { name: 'Dark mode' }), 'dark')
   await expect(current).toContainText('Demo Village')
-  expect(requests.slice().sort()).toEqual(['advisories', 'farm', 'forecast'])
+  const intelligence = page.getByRole('region', { name: 'Weather planning and risks' })
+  await expect(intelligence.getByRole('heading', { name: 'Strong wind or gusts' })).toBeVisible()
+  expect(requests.slice().sort()).toEqual(['advisories', 'farm', 'forecast', 'intelligence'])
+  await intelligence.getByText('Crop-specific weather guidance').click()
+  await intelligence.getByRole('combobox', { name: 'Use a crop from my farm' }).selectOption('rice')
+  await expect(intelligence.getByRole('combobox', { name: 'Crop', exact: true })).toHaveValue('rice')
+  await expect.poll(() => requests.filter((entry) => entry === 'selected crop')).toHaveLength(1)
   await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click()
   await expect(page).toHaveURL(/\/weather$/)
   await expect(saved).toHaveCount(0)
   await expect(current).toHaveCount(0)
   await expect(advisories).toHaveCount(0)
+  await expect(intelligence).toHaveCount(0)
   await expect(page.getByText(/Demo Village|Demo Greenfield Farm/)).toHaveCount(0)
   await expect(page.getByRole('searchbox', { name: /Search Indian places/ })).toBeVisible()
 })

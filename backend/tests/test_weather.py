@@ -13,6 +13,8 @@ from app.core.config import ConfigurationError, load_settings
 from app.factory import create_app
 from app.modules.weather import provider, service
 from app.modules.weather.advisories import evaluate_advisories
+from app.modules.weather.advisory_schemas import Category
+from app.modules.weather.intelligence import evaluate_intelligence
 from app.modules.weather.schemas import Coordinates, WeatherForecast
 
 PATH = "/api/v1/weather/forecast"
@@ -613,3 +615,113 @@ def test_spraying_passes_only_as_a_check_against_label(screening_forecast, clock
     assert spraying.status == "caution"
     assert "product label" in spraying.recommendation
     assert all("safe" not in text.lower() for text in (spraying.recommendation, spraying.explanation))
+
+
+INTELLIGENCE = "/api/v1/weather/intelligence"
+
+
+def test_intelligence_reuses_the_public_forecast_cache_and_validates_selection(weather_client, clock):
+    requests = []
+
+    def upstream(request):
+        requests.append(request.url.path)
+        return httpx.Response(200, json=fixture_forecast(clock.now))
+
+    with weather_client(upstream) as api:
+        for bad in ({"latitude": "NaN"}, {"crop": "Private crop label"}, {"activity": "unknown"}):
+            assert_error(api.get(INTELLIGENCE, params={**REQUEST, **bad}), 422, "VALIDATION_ERROR")
+        assert requests == []
+        forecast = api.get(PATH, params=REQUEST).json()
+        response = api.get(INTELLIGENCE, params={**REQUEST, "crop": "wheat", "stage": "grain-filling", "activity": "sowing"})
+        generic = api.get(INTELLIGENCE, params={**REQUEST, "crop": "unlisted"})
+    assert response.status_code == generic.status_code == 200
+    assert requests == ["/v1/forecast"]
+    report = response.json()
+    assert report["cache"]["hit"] and report["retrieved_at"] == forecast["retrieved_at"]
+    assert response.headers["Cache-Control"] == "no-store"
+    assert report["crop_guidance"]["rule_id"] == "weather.crop.wheat.grain-filling"
+    assert report["planner"]["activity"] == "sowing"
+    assert generic.json()["crop_guidance"]["status"] == "general_weather"
+
+
+def test_intelligence_uses_safe_provider_errors(weather_client):
+    with weather_client(lambda _: httpx.Response(502, text=PRIVATE_MARKER)) as api:
+        assert_error(api.get(INTELLIGENCE, params=REQUEST), 502, "BAD_GATEWAY")
+
+
+def test_windows_rank_later_dry_hours_over_wet_hours_and_never_include_elapsed_time(screening_forecast, clock):
+    data = screening_forecast()
+    hours = tuple(hour.model_copy(update={"precipitation_mm": 1 if index < 6 else 0,
+                                          "relative_humidity_percent": None if index == 10 else 75})
+                  for index, hour in enumerate(data.hourly))
+    result = evaluate_intelligence(data.model_copy(update={"hourly": hours}), clock.now, Category.HARVESTING, None, None)
+    windows = result.planner.windows
+    assert result.forecast_hours == 46
+    assert result.planner.incomplete_windows > 0
+    assert windows[0].status == "potentially_favorable"
+    assert windows[0].period.start.isoformat() == "2026-07-16T22:00:00+05:30"
+    assert windows[0].period.end.isoformat() == "2026-07-17T01:00:00+05:30"
+    assert [window.rank for window in windows] == list(range(1, len(windows) + 1))
+    assert all(window.duration_hours == 3 and window.period.start >= clock.now for window in windows)
+    assert all(window.rule_id == "weather.harvesting" for window in windows)
+
+
+@pytest.mark.parametrize("crop,stage,status", [
+    ("rice", "flowering", "stage_guidance"), ("rice", "maturity", "stage_guidance"),
+    ("wheat", "grain-filling", "stage_guidance"), ("maize", "tasseling-silking", "stage_guidance"),
+    ("mustard", "flowering", "stage_guidance"), ("potato", "tuber-bulking", "stage_guidance"),
+    ("cotton", "square-boll-formation", "stage_guidance"), ("sugarcane", "cane-formation", "stage_guidance"),
+    ("wheat", "tuber-bulking", "general_weather"), ("wheat", None, "general_weather"),
+    ("unknown", "flowering", "general_weather"),
+])
+def test_crop_specific_guidance_only_runs_for_reviewed_crop_stage_pairs(screening_forecast, clock, crop, stage, status):
+    result = evaluate_intelligence(screening_forecast(precipitation_mm=0.5, temperature_c=36), clock.now,
+                                   Category.IRRIGATION, crop, stage)
+    assert result.crop_guidance.status == status
+    assert result.crop_guidance.sources and result.crop_guidance.period is not None
+    if status == "stage_guidance":
+        assert result.crop_guidance.rule_id == f"weather.crop.{crop}.{stage}"
+    else:
+        assert result.crop_guidance.rule_id == "weather.crop.general"
+
+
+def test_disease_screen_distinguishes_scouting_conditions_and_missing_inputs(screening_forecast, clock):
+    def assess(stage="tuber-initiation", **conditions):
+        report = evaluate_intelligence(screening_forecast(**conditions), clock.now, Category.HARVESTING, "potato", stage)
+        return report.disease_indicators[0]
+
+    conducive = assess(temperature_c=20, relative_humidity_percent=88, precipitation_mm=0.2)
+    assert conducive.status == "conditions_conducive"
+    assert conducive.disease == "late_blight" and conducive.sources
+    assert any(reading.unit == "h" and reading.value == 6 for reading in conducive.evidence)
+    assert any("Leaf wetness is unmeasured" in item for item in conducive.limitations)
+    assert assess(temperature_c=20, relative_humidity_percent=88, precipitation_mm=0).status == "screen_not_met"
+    for incomplete in (assess(temperature_c=None), assess(relative_humidity_percent=None), assess(stage=None)):
+        assert incomplete.status == "insufficient_data"
+        assert incomplete.missing_inputs
+
+
+@pytest.mark.parametrize("field,below,crossed,hazard", [
+    ("precipitation_mm", 2.687, 64.5 / 24, "heavy_precipitation"),
+    ("wind_speed_kmh", 29.9, 30, "strong_wind"), ("wind_gusts_kmh", 39.9, 40, "strong_wind"),
+    ("weather_code", 94, 95, "thunderstorms"), ("temperature_c", 39.9, 40, "high_temperature"),
+    ("temperature_c", 4.1, 4, "low_temperature"),
+])
+def test_hazard_boundaries_and_overlapping_forecast_intervals(screening_forecast, clock, field, below, crossed, hazard):
+    before = evaluate_intelligence(screening_forecast(**{field: below}), clock.now, Category.HARVESTING, None, None)
+    assert not any(alert.hazard == hazard for alert in before.hazards)
+    report = evaluate_intelligence(screening_forecast(**{field: crossed}), clock.now, Category.HARVESTING, None, None)
+    flagged = [alert for alert in report.hazards if alert.hazard == hazard]
+    assert len(flagged) == 1
+    assert flagged[0].evidence and flagged[0].sources
+    assert flagged[0].period.start >= clock.now
+
+
+def test_incomplete_and_expired_forecasts_do_not_produce_clear_results(screening_forecast, clock):
+    data = screening_forecast(precipitation_mm=None, weather_code=None)
+    partial = evaluate_intelligence(data, clock.now, Category.HARVESTING, "potato", "tuber-bulking")
+    assert partial.crop_guidance.status == partial.disease_indicators[0].status == "insufficient_data"
+    assert "heavy_precipitation" in partial.incomplete_hazards and "thunderstorms" in partial.incomplete_hazards
+    assert all(window.status == "insufficient_data" for window in partial.planner.windows)
+    expired = evaluate_intelligence(data, data.cache.expires_at, Category.HARVESTING, "potato", "tuber-bulking")
+    assert expired.forecast_hours == 0 and not expired.planner.windows and not expired.hazards
