@@ -1,0 +1,1933 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "id": "fao-et-reference",
+      "title": "Crop evapotranspiration: Guidelines for computing crop water requirements",
+      "publisher": "Food and Agriculture Organization of the United Nations",
+      "origin": "official_document",
+      "original_url": "https://www.fao.org/4/x0490e/x0490e00.htm",
+      "document_type": "manual",
+      "publication_year": 1998,
+      "revision": "FAO Irrigation and Drainage Paper 56",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "international"
+      },
+      "categories": [
+        "water_weather"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Publication carries an all-rights-reserved notice. Citation and original summary only."
+      },
+      "locators": [
+        {
+          "heading": "Chapter 1 – Introduction to evapotranspiration"
+        }
+      ],
+      "summary": {
+        "en": "Reference evapotranspiration describes atmospheric water demand over a reference surface. Crop demand needs additional crop and field context.",
+        "hi": "संदर्भ वाष्पोत्सर्जन संदर्भ सतह पर वायुमंडलीय जल माँग बताता है। फसल की जल माँग के लिए फसल और खेत का संदर्भ भी चाहिए।"
+      },
+      "limitations": [
+        "Use as a measurement definition. A modeled ET₀ in millimetres over a period does not establish actual irrigation depth."
+      ],
+      "review_status": "educational"
+    },
+    {
+      "id": "fao-ipm-principles",
+      "title": "Integrated Pest Management",
+      "publisher": "Food and Agriculture Organization of the United Nations",
+      "origin": "official_document",
+      "original_url": "https://www.fao.org/pest-and-pesticide-management/integrated-pest-management/en",
+      "document_type": "web_page",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "international"
+      },
+      "categories": [
+        "crop_health"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Citation and original factual summary only. Source-specific permission to copy or publish third-party material was not established."
+      },
+      "locators": [
+        {
+          "heading": "FAO’s work on integrated pest management"
+        }
+      ],
+      "summary": {
+        "en": "Integrated pest management combines prevention, monitoring and suitable controls while reducing risks to people and the environment.",
+        "hi": "समेकित कीट प्रबंधन रोकथाम, निगरानी और उचित नियंत्रण को जोड़ता है ताकि लोगों और पर्यावरण पर जोखिम कम हों।"
+      },
+      "limitations": [
+        "Educational framework. A crop-specific treatment or chemical decision requires current local and product-label evidence."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "pesticides",
+        "chemical_mixing"
+      ]
+    },
+    {
+      "id": "fao-small-farm-irrigation",
+      "title": "Irrigation Techniques for Small-scale Farmers",
+      "publisher": "Food and Agriculture Organization of the United Nations",
+      "origin": "official_document",
+      "original_url": "https://www.fao.org/4/i3765e/i3765e.pdf",
+      "document_type": "manual",
+      "publication_year": 2014,
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "international",
+        "regions": [
+          "Southern Africa"
+        ]
+      },
+      "categories": [
+        "water_weather"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": true,
+        "raw_redistribution": "conditional",
+        "public_passages": "conditional",
+        "basis": "The publication notice permits private study and research downloads with attribution and no implied endorsement. FutureCrop has not cleared public document or passage publication.",
+        "evidence_url": "https://www.fao.org/publications/about-fao-publishing/permissions/en"
+      },
+      "locators": [
+        {
+          "page": 2,
+          "heading": "Irrigation Techniques for Small-scale Farmers"
+        }
+      ],
+      "artifact_format": "pdf",
+      "expected_sha256": "c21b97a6aa46572e17d0d7840b8f1ece9d0a34ac11fc479f6b66eb1774c69f23",
+      "summary": {
+        "en": "Compare irrigation systems using water availability, soil, operating effort and cost.",
+        "hi": "सिंचाई प्रणालियों की तुलना पानी की उपलब्धता, मिट्टी, संचालन के श्रम और लागत के आधार पर करें।"
+      },
+      "limitations": [
+        "Examples are from Southern Africa. They are educational and provide no field-specific irrigation timing or volume."
+      ],
+      "review_status": "educational"
+    },
+    {
+      "id": "fao-small-farm-storage",
+      "title": "Appropriate Seed and Grain Storage Systems for Small-scale Farmers",
+      "publisher": "Food and Agriculture Organization of the United Nations",
+      "origin": "official_document",
+      "original_url": "https://www.fao.org/4/i3769e/i3769e.pdf",
+      "document_type": "manual",
+      "publication_year": 2014,
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "international",
+        "regions": [
+          "Southern Africa"
+        ]
+      },
+      "categories": [
+        "markets"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": true,
+        "raw_redistribution": "conditional",
+        "public_passages": "conditional",
+        "basis": "The publication notice permits private study and research downloads with attribution and no implied endorsement. FutureCrop has not cleared public document or passage publication.",
+        "evidence_url": "https://www.fao.org/publications/about-fao-publishing/permissions/en"
+      },
+      "locators": [
+        {
+          "page": 2,
+          "heading": "Appropriate Seed and Grain Storage Systems"
+        }
+      ],
+      "artifact_format": "pdf",
+      "expected_sha256": "3ad9afe73687d82fc08d22582dd617e3b80664029dbd91ea43abe52d79a430ed",
+      "summary": {
+        "en": "Check grain condition, dryness, cleanliness and pest exposure before choosing storage for seed or food grain.",
+        "hi": "बीज या खाद्यान्न रखने से पहले अनाज की दशा, सूखापन, सफाई और कीटों के जोखिम की जाँच करें।"
+      },
+      "limitations": [
+        "Southern Africa extension guide. Confirm local storage, transport, buyer and moisture requirements. Chemical treatment is outside the reviewed use."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "pesticides",
+        "chemical_mixing"
+      ]
+    },
+    {
+      "id": "fao-sustainable-soils",
+      "title": "Voluntary Guidelines for Sustainable Soil Management",
+      "publisher": "Food and Agriculture Organization of the United Nations",
+      "origin": "official_document",
+      "original_url": "https://www.fao.org/land-water/home/voluntary-guidelines-for-sustainable-soil-management/",
+      "document_type": "guideline",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "international"
+      },
+      "categories": [
+        "soil_nutrients",
+        "water_weather"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Citation and original factual summary only. Source-specific permission to copy or publish third-party material was not established."
+      },
+      "locators": [
+        {
+          "heading": "Voluntary Guidelines for Sustainable Soil Management"
+        }
+      ],
+      "summary": {
+        "en": "The guidelines provide a framework for protecting soil organic matter, limiting erosion and managing nutrient and water resources.",
+        "hi": "ये दिशानिर्देश मिट्टी के जैविक पदार्थ की रक्षा, कटाव कम करने और पोषक तत्व व पानी के प्रबंधन का ढाँचा देते हैं।"
+      },
+      "limitations": [
+        "Global principles. Test and adapt practices to local soils, slope, cropping system and field conditions."
+      ],
+      "review_status": "educational"
+    },
+    {
+      "id": "futurecrop-crop-reference",
+      "title": "Crop reference catalog",
+      "publisher": "FutureCrop",
+      "origin": "project_reference",
+      "document_type": "project_reference",
+      "verified_on": "2026-12-15",
+      "verification": "project_review",
+      "language": "en",
+      "geography": {
+        "scope": "state",
+        "countries": [
+          "IN"
+        ],
+        "states": [
+          "IN-TN",
+          "IN-PB",
+          "IN-HR"
+        ]
+      },
+      "crops": [
+        "rice",
+        "wheat",
+        "maize",
+        "mustard",
+        "potato",
+        "cotton",
+        "sugarcane"
+      ],
+      "categories": [
+        "cultivation"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Original public FutureCrop explanation can be cited and summarized. This does not grant rights to its third-party sources or data."
+      },
+      "locators": [
+        {
+          "heading": "REFERENCE_VERSION"
+        }
+      ],
+      "project_path": "backend/app/modules/crop/references.py",
+      "evidence_ids": [
+        "tnau-rice-crop",
+        "icar-rabi-haryana-delhi",
+        "tnau-maize-season",
+        "tnau-potato-cultivation",
+        "tnau-cotton-harvest",
+        "tnau-sugarcane-seasons",
+        "pau-november-wheat"
+      ],
+      "summary": {
+        "en": "Use the reviewed crop references for regional screening and keep measured suitability separate from statistical model output.",
+        "hi": "स्थानीय उपयुक्तता की प्रारंभिक जाँच के लिए समीक्षा किए गए फसल संदर्भ देखें। सांख्यिकीय मॉडल के परिणाम अलग रखें।"
+      },
+      "limitations": [
+        "Coverage is limited to the documented crop and region combinations. The cited subset does not independently confirm every catalog factor."
+      ],
+      "review_status": "educational"
+    },
+    {
+      "id": "futurecrop-fertilizer-boundary",
+      "title": "Fertilizer reference coverage",
+      "publisher": "FutureCrop",
+      "origin": "project_reference",
+      "document_type": "project_reference",
+      "verified_on": "2026-12-15",
+      "verification": "project_review",
+      "language": "en",
+      "geography": {
+        "scope": "state",
+        "countries": [
+          "IN"
+        ],
+        "states": [
+          "IN-TN",
+          "IN-PB",
+          "IN-HR"
+        ]
+      },
+      "crops": [
+        "rice",
+        "wheat",
+        "maize",
+        "mustard",
+        "potato",
+        "cotton",
+        "sugarcane"
+      ],
+      "categories": [
+        "soil_nutrients"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Original public FutureCrop explanation can be cited and summarized. This does not grant rights to its third-party sources or data."
+      },
+      "locators": [
+        {
+          "heading": "Fertilizer reference coverage"
+        }
+      ],
+      "project_path": "docs/CROP_SOIL_GUIDANCE.md",
+      "evidence_ids": [
+        "india-soil-health-faq",
+        "tnau-potato-cultivation"
+      ],
+      "summary": {
+        "en": "Crop, region, growth stage and compatible test readings determine which educational notes can be shown.",
+        "hi": "फसल, क्षेत्र, वृद्धि अवस्था और उपयुक्त परीक्षण परिणाम तय करते हैं कि कौन सी शैक्षणिक जानकारी दिखाई जा सकती है।"
+      },
+      "limitations": [
+        "The reference supplies no fertilizer quantity, product or mixture. The originating rules retain their exact regional conditions."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "fertilizer_dosage",
+        "chemical_mixing"
+      ]
+    },
+    {
+      "id": "futurecrop-market-calculators",
+      "title": "Market Insights and feature availability",
+      "publisher": "FutureCrop",
+      "origin": "project_reference",
+      "document_type": "project_reference",
+      "verified_on": "2026-12-15",
+      "verification": "project_review",
+      "language": "en",
+      "geography": {
+        "scope": "national",
+        "countries": [
+          "IN"
+        ]
+      },
+      "categories": [
+        "markets"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Original public FutureCrop explanation can be cited and summarized. This does not grant rights to its third-party sources or data."
+      },
+      "locators": [
+        {
+          "heading": "Market Insights and feature availability"
+        }
+      ],
+      "project_path": "docs/MARKET_DATA.md",
+      "evidence_ids": [
+        "india-agmarknet-network",
+        "india-enam-price-dashboard",
+        "iowa-grain-storage-costs"
+      ],
+      "summary": {
+        "en": "Compare a possible later price against storage, transport, handling and quantity loss using the farmer’s own assumptions.",
+        "hi": "संभावित बाद के भाव की तुलना किसान की अपनी भंडारण, परिवहन, हैंडलिंग और वजन घटने की धारणाओं से करें।"
+      },
+      "limitations": [
+        "Input assumptions, scenario outputs and unsupported model forecasts are not sourced market observations."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "financial_decisions"
+      ]
+    },
+    {
+      "id": "futurecrop-market-measurements",
+      "title": "Daily price measurements and freshness",
+      "publisher": "FutureCrop",
+      "origin": "project_reference",
+      "document_type": "project_reference",
+      "verified_on": "2026-12-15",
+      "verification": "project_review",
+      "language": "en",
+      "geography": {
+        "scope": "national",
+        "countries": [
+          "IN"
+        ]
+      },
+      "categories": [
+        "markets"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Original public FutureCrop explanation can be cited and summarized. This does not grant rights to its third-party sources or data."
+      },
+      "locators": [
+        {
+          "heading": "Daily price measurements and freshness"
+        }
+      ],
+      "project_path": "docs/MARKET_DATA.md",
+      "evidence_ids": [
+        "india-agmarknet-network",
+        "india-enam-price-dashboard"
+      ],
+      "summary": {
+        "en": "Minimum and maximum are the reported range. Modal price is the reported wholesale mode. Match the date, commodity, variety, market and verified unit before comparing prices.",
+        "hi": "न्यूनतम और अधिकतम रिपोर्ट की गई सीमा बताते हैं। प्रचलित भाव रिपोर्ट में दर्ज थोक बहुलक है। तुलना से पहले तारीख, जिंस, किस्म, मंडी और सत्यापित इकाई मिलाएँ।"
+      },
+      "limitations": [
+        "The exact daily feed can report an unknown denominator. An absent report can reflect missing data rather than a market closure."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "financial_decisions"
+      ]
+    },
+    {
+      "id": "futurecrop-potato-scouting-screen",
+      "title": "Potato late blight scouting indicator",
+      "publisher": "FutureCrop",
+      "origin": "project_reference",
+      "document_type": "project_reference",
+      "verified_on": "2026-12-15",
+      "verification": "project_review",
+      "language": "en",
+      "geography": {
+        "scope": "national",
+        "countries": [
+          "IN"
+        ]
+      },
+      "crops": [
+        "potato"
+      ],
+      "categories": [
+        "crop_health",
+        "water_weather"
+      ],
+      "growth_stages": [
+        "tuber-initiation",
+        "tuber-bulking"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Original public FutureCrop explanation can be cited and summarized. This does not grant rights to its third-party sources or data."
+      },
+      "locators": [
+        {
+          "heading": "Potato late blight scouting"
+        }
+      ],
+      "project_path": "docs/WEATHER_ADVISORIES.md",
+      "evidence_ids": [
+        "tnau-potato-scouting"
+      ],
+      "summary": {
+        "en": "Forecast-based damp conditions can prompt scouting at supported stages. Seek a local diagnosis for suspicious foliage.",
+        "hi": "समर्थित अवस्थाओं में नम मौसम का पूर्वानुमान निगरानी का संकेत देता है। संदिग्ध पत्तियों का स्थानीय विशेषज्ञ से निदान कराएँ।"
+      },
+      "limitations": [
+        "The app threshold is a local forecast indicator. It does not measure leaf wetness or confirm an infection."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "disease_treatment"
+      ]
+    },
+    {
+      "id": "futurecrop-scheme-assessment",
+      "title": "Scheme evidence and deterministic screening",
+      "publisher": "FutureCrop",
+      "origin": "project_reference",
+      "document_type": "project_reference",
+      "verified_on": "2026-12-15",
+      "verification": "project_review",
+      "language": "en",
+      "geography": {
+        "scope": "national",
+        "countries": [
+          "IN"
+        ]
+      },
+      "categories": [
+        "government_support"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Original public FutureCrop explanation can be cited and summarized. This does not grant rights to its third-party sources or data."
+      },
+      "locators": [
+        {
+          "heading": "Eligibility rule foundation"
+        }
+      ],
+      "project_path": "docs/GOVERNMENT_SCHEMES.md",
+      "evidence_ids": [
+        "india-pm-kisan-portal",
+        "india-soil-health-faq",
+        "rbi-kcc-directions"
+      ],
+      "summary": {
+        "en": "Published criteria are screened deterministically. Official checks, exclusions and application availability stay explicit.",
+        "hi": "प्रकाशित मानदंडों की नियम आधारित जाँच होती है। आधिकारिक पुष्टि, अपवाद और आवेदन उपलब्धता अलग दिखाई जाती हैं।"
+      },
+      "limitations": [
+        "Use the current scheme catalog and the assessment engine. The authority makes the decision. No private answers enter the corpus."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "government_eligibility"
+      ]
+    },
+    {
+      "id": "futurecrop-soil-methods",
+      "title": "Soil test definitions",
+      "publisher": "FutureCrop",
+      "origin": "project_reference",
+      "document_type": "project_reference",
+      "verified_on": "2026-12-15",
+      "verification": "project_review",
+      "language": "en",
+      "geography": {
+        "scope": "state",
+        "countries": [
+          "IN"
+        ],
+        "states": [
+          "IN-TN",
+          "IN-PB",
+          "IN-HR"
+        ]
+      },
+      "categories": [
+        "soil_nutrients"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Original public FutureCrop explanation can be cited and summarized. This does not grant rights to its third-party sources or data."
+      },
+      "locators": [
+        {
+          "heading": "Soil test definitions"
+        }
+      ],
+      "project_path": "docs/CROP_SOIL_GUIDANCE.md",
+      "evidence_ids": [
+        "india-soil-testing-methods",
+        "india-soil-health-faq"
+      ],
+      "summary": {
+        "en": "Match elemental units, lab extraction method and the usable pH context before comparing an N, P or K result.",
+        "hi": "एन, पी या के के परिणाम की तुलना से पहले तत्व आधारित इकाई, प्रयोगशाला विधि और पीएच का संदर्भ मिलाएँ।"
+      },
+      "limitations": [
+        "The broader laboratory guide and local interpretation take precedence. Unsourced unit conversions are excluded."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "fertilizer_dosage"
+      ]
+    },
+    {
+      "id": "futurecrop-weather-screens",
+      "title": "AgriWeather activity screening",
+      "publisher": "FutureCrop",
+      "origin": "project_reference",
+      "document_type": "project_reference",
+      "verified_on": "2026-12-15",
+      "verification": "project_review",
+      "language": "en",
+      "geography": {
+        "scope": "national",
+        "countries": [
+          "IN"
+        ]
+      },
+      "categories": [
+        "water_weather"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Original public FutureCrop explanation can be cited and summarized. This does not grant rights to its third-party sources or data."
+      },
+      "locators": [
+        {
+          "heading": "Rules"
+        }
+      ],
+      "project_path": "docs/WEATHER_ADVISORIES.md",
+      "evidence_ids": [
+        "imd-block-agromet",
+        "fao-et-reference"
+      ],
+      "summary": {
+        "en": "Use current forecast evidence and field checks when planning irrigation, sowing or harvest.",
+        "hi": "सिंचाई, बुवाई या कटाई की योजना बनाते समय नवीनतम पूर्वानुमान और खेत की जाँच को साथ में देखें।"
+      },
+      "limitations": [
+        "FutureCrop thresholds are software screening rules. Official warnings and product labels remain separate authoritative sources."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "pesticides",
+        "fertilizer_dosage",
+        "severe_weather"
+      ]
+    },
+    {
+      "id": "futurecrop-weather-stages",
+      "title": "Crop and stage weather guidance",
+      "publisher": "FutureCrop",
+      "origin": "project_reference",
+      "document_type": "project_reference",
+      "verified_on": "2026-12-15",
+      "verification": "project_review",
+      "language": "en",
+      "geography": {
+        "scope": "national",
+        "countries": [
+          "IN"
+        ]
+      },
+      "crops": [
+        "rice",
+        "wheat",
+        "maize",
+        "mustard",
+        "potato",
+        "cotton",
+        "sugarcane"
+      ],
+      "categories": [
+        "water_weather"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Original public FutureCrop explanation can be cited and summarized. This does not grant rights to its third-party sources or data."
+      },
+      "locators": [
+        {
+          "heading": "Crop and stage guidance"
+        }
+      ],
+      "project_path": "docs/WEATHER_ADVISORIES.md",
+      "evidence_ids": [
+        "tnau-rice-water",
+        "tnau-maize-irrigation",
+        "icar-mustard-irrigation-study"
+      ],
+      "summary": {
+        "en": "For a covered growth stage, use the stage and forecast together to decide which field checks are relevant.",
+        "hi": "कवर की गई वृद्धि अवस्था में उपयुक्त खेत जाँच तय करने के लिए फसल अवस्था और पूर्वानुमान को साथ देखें।"
+      },
+      "limitations": [
+        "Regional source applicability is narrower than app availability. No fixed damage or irrigation threshold follows from these checks."
+      ],
+      "review_status": "educational"
+    },
+    {
+      "id": "icar-kvk-extension",
+      "title": "Agricultural Extension Division",
+      "publisher": "Indian Council of Agricultural Research",
+      "origin": "official_document",
+      "original_url": "https://www.icar.gov.in/en/agricultural-extension-division/activities",
+      "document_type": "web_page",
+      "verified_on": "2026-12-15",
+      "verification": "indexed_publisher_extract",
+      "language": "en",
+      "geography": {
+        "scope": "national",
+        "countries": [
+          "IN"
+        ]
+      },
+      "categories": [
+        "cultivation",
+        "crop_health",
+        "soil_nutrients"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "ICAR website policy calls for permission before reproduction. This record retains a citation and an original scope summary.",
+        "evidence_url": "https://www.icar.gov.in/en/node/15449/"
+      },
+      "locators": [
+        {
+          "heading": "Activities"
+        }
+      ],
+      "summary": {
+        "en": "Seek local extension support for unresolved crop, soil or pest problems. ICAR’s district extension network provides demonstrations and local technology assessment.",
+        "hi": "फसल, मिट्टी या कीट की समस्या स्पष्ट न होने पर स्थानीय कृषि विस्तार सेवा से सलाह लें। आईसीएआर का जिला नेटवर्क प्रदर्शन और स्थानीय परीक्षण करता है।"
+      },
+      "limitations": [
+        "Use the current district directory for contacts and availability. The record does not infer access to a named clinic or guarantee a field visit."
+      ],
+      "review_status": "educational"
+    },
+    {
+      "id": "icar-mustard-irrigation-study",
+      "title": "Relative performance of drip irrigation in comparison to conventional methods of irrigation in Indian mustard (Brassica juncea) in south-west Haryana",
+      "publisher": "The Indian Journal of Agricultural Sciences",
+      "origin": "official_document",
+      "original_url": "https://epubs.icar.org.in/index.php/IJAgS/article/view/123417",
+      "document_type": "article",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "agro_climatic",
+        "countries": [
+          "IN"
+        ],
+        "states": [
+          "IN-HR"
+        ],
+        "regions": [
+          "South-west Haryana"
+        ]
+      },
+      "crops": [
+        "mustard"
+      ],
+      "categories": [
+        "water_weather"
+      ],
+      "seasons": [
+        "rabi"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Citation and original factual summary only. Source-specific permission to copy or publish third-party material was not established."
+      },
+      "locators": [
+        {
+          "heading": "Abstract"
+        }
+      ],
+      "summary": {
+        "en": "The study compares irrigation approaches for mustard under its south-west Haryana trial conditions.",
+        "hi": "यह अध्ययन दक्षिण-पश्चिम हरियाणा की परीक्षण परिस्थितियों में सरसों की सिंचाई विधियों की तुलना करता है।"
+      },
+      "limitations": [
+        "Experimental results depend on the trial conditions. Seek local guidance before applying a regime to another site."
+      ],
+      "review_status": "educational"
+    },
+    {
+      "id": "icar-rabi-haryana-delhi",
+      "title": "ICAR Rabi Agro-Advisory for Farmers",
+      "publisher": "Indian Council of Agricultural Research",
+      "origin": "official_document",
+      "original_url": "https://www.icar.gov.in/sites/default/files/2022-09/Rabi-Agro-Advisory-2021-22_0.pdf",
+      "document_type": "advisory",
+      "revision": "Rabi 2021–22",
+      "verified_on": "2026-12-15",
+      "verification": "indexed_publisher_extract",
+      "language": "en",
+      "geography": {
+        "scope": "state",
+        "countries": [
+          "IN"
+        ],
+        "states": [
+          "IN-HR",
+          "IN-DL"
+        ]
+      },
+      "crops": [
+        "wheat",
+        "mustard"
+      ],
+      "categories": [
+        "cultivation",
+        "soil_nutrients"
+      ],
+      "seasons": [
+        "rabi"
+      ],
+      "growth_stages": [
+        "sowing"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "ICAR website policy calls for permission before reproduction. This record retains a citation and an original scope summary.",
+        "evidence_url": "https://www.icar.gov.in/en/node/15449/"
+      },
+      "locators": [
+        {
+          "page": 126,
+          "heading": "HARYANA AND DELHI"
+        }
+      ],
+      "summary": {
+        "en": "The advisory distinguishes rabi planting and variety choices by crop and irrigation context in Haryana and Delhi.",
+        "hi": "हरियाणा और दिल्ली की रबी सलाह फसल और सिंचाई की स्थिति के अनुसार बुवाई और किस्म के विकल्प अलग करती है।"
+      },
+      "limitations": [
+        "Historical 2021–22 advisory. Confirm the current package with local extension. Chemical and fertilizer tables are outside the reviewed summary."
+      ],
+      "review_status": "review_required",
+      "safety": [
+        "pesticides",
+        "fertilizer_dosage"
+      ]
+    },
+    {
+      "id": "imd-block-agromet",
+      "title": "Agromet Advisory Services",
+      "publisher": "India Meteorological Department",
+      "origin": "official_document",
+      "original_url": "https://mausam.imd.gov.in/responsive/agromet_adv_ser_block_current_en.php",
+      "document_type": "portal",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "national",
+        "countries": [
+          "IN"
+        ]
+      },
+      "categories": [
+        "water_weather"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Citation and original factual summary only. Source-specific permission to copy or publish third-party material was not established."
+      },
+      "locators": [
+        {
+          "heading": "Agromet Advisory Services"
+        }
+      ],
+      "summary": {
+        "en": "Use the advisory for the correct locality and issue period. Check official warnings before severe-weather field operations.",
+        "hi": "सही क्षेत्र और जारी होने की अवधि की कृषि मौसम सलाह देखें। खतरनाक मौसम में खेत का काम करने से पहले आधिकारिक चेतावनी जाँचें।"
+      },
+      "limitations": [
+        "Portal citation only. Historical or copied pages do not establish the current forecast or warning."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "severe_weather"
+      ]
+    },
+    {
+      "id": "india-agmarknet-network",
+      "title": "Agricultural Marketing Information Network (AGMARKNET)",
+      "publisher": "Indian Economic Service",
+      "origin": "official_document",
+      "original_url": "https://ies.gov.in/arthapedia/concept/agricultural-marketing-information-network-agmarknet",
+      "document_type": "web_page",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "national",
+        "countries": [
+          "IN"
+        ]
+      },
+      "categories": [
+        "markets"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Citation and original factual summary only. Source-specific permission to copy or publish third-party material was not established."
+      },
+      "locators": [
+        {
+          "heading": "Prices and Arrivals"
+        }
+      ],
+      "summary": {
+        "en": "AGMARKNET reports market arrivals and minimum, modal and maximum prices. Consult the actual dated market report for the series and units.",
+        "hi": "एगमार्कनेट मंडी आवक और न्यूनतम, प्रचलित तथा अधिकतम भाव बताता है। सही शृंखला और इकाई के लिए तारीख वाली मंडी रिपोर्ट देखें।"
+      },
+      "limitations": [
+        "The overview establishes what is reported. Unit and reporting coverage must be verified for the exact feed or series."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "financial_decisions"
+      ]
+    },
+    {
+      "id": "india-enam-price-dashboard",
+      "title": "e-NAM Live Price Information",
+      "publisher": "National Agriculture Market",
+      "origin": "official_document",
+      "original_url": "https://www.enam.gov.in/web/dashboard/live_price",
+      "document_type": "portal",
+      "verified_on": "2026-12-15",
+      "verification": "indexed_publisher_extract",
+      "language": "en",
+      "geography": {
+        "scope": "national",
+        "countries": [
+          "IN"
+        ]
+      },
+      "categories": [
+        "markets"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Citation and original factual summary only. Source-specific permission to copy or publish third-party material was not established."
+      },
+      "locators": [
+        {
+          "heading": "e-NAM Live Price Information"
+        }
+      ],
+      "summary": {
+        "en": "Compare prices using the same APMC, commodity, reporting date and measurement basis.",
+        "hi": "भाव की तुलना करते समय समान मंडी, जिंस, रिपोर्ट की तारीख और माप का आधार देखें।"
+      },
+      "limitations": [
+        "Dashboard reference only. No live observations are held in this corpus. Reports are not offers or guarantees of realized prices."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "financial_decisions"
+      ]
+    },
+    {
+      "id": "india-pm-kisan-portal",
+      "title": "PM-Kisan Samman Nidhi",
+      "publisher": "Department of Agriculture and Farmers Welfare, Government of India",
+      "origin": "official_document",
+      "original_url": "https://pmkisan.gov.in/",
+      "document_type": "portal",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "national",
+        "countries": [
+          "IN"
+        ]
+      },
+      "categories": [
+        "government_support"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Citation and original factual summary only. Source-specific permission to copy or publish third-party material was not established."
+      },
+      "locators": [
+        {
+          "heading": "Farmers Corner"
+        }
+      ],
+      "summary": {
+        "en": "Use the official portal to find the farmer registration and status services. The authority determines eligibility and application outcomes.",
+        "hi": "किसान पंजीकरण और आवेदन की स्थिति के लिए आधिकारिक पोर्टल प्रयोग करें। पात्रता और आवेदन का निर्णय संबंधित प्राधिकरण करता है।"
+      },
+      "limitations": [
+        "The portal link alone does not establish an open application window. Public knowledge stores no application identifiers."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "government_eligibility"
+      ]
+    },
+    {
+      "id": "india-soil-health-faq",
+      "title": "Soil Health Card scheme: Frequently asked questions",
+      "publisher": "Department of Agriculture and Farmers Welfare, Government of India",
+      "origin": "official_document",
+      "original_url": "https://soilhealth.dac.gov.in/files/FAQ_Final_English.pdf",
+      "document_type": "faq",
+      "verified_on": "2026-12-15",
+      "verification": "indexed_publisher_extract",
+      "language": "en",
+      "geography": {
+        "scope": "national",
+        "countries": [
+          "IN"
+        ]
+      },
+      "categories": [
+        "soil_nutrients",
+        "government_support"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Citation and original factual summary only. Source-specific permission to copy or publish third-party material was not established."
+      },
+      "locators": [
+        {
+          "heading": "What is a Soil Health Card?"
+        }
+      ],
+      "summary": {
+        "en": "The card reports nutrient and soil properties, including pH, electrical conductivity and organic carbon. Ask the lab how the field was sampled and tested.",
+        "hi": "कार्ड में पोषक तत्व, पीएच, विद्युत चालकता और जैविक कार्बन दर्ज होते हैं। प्रयोगशाला से खेत की नमूना और जाँच विधि पूछें।"
+      },
+      "limitations": [
+        "The FAQ is an explanation of the scheme. Follow the current local laboratory protocol and card for field-specific interpretation."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "fertilizer_dosage"
+      ]
+    },
+    {
+      "id": "india-soil-testing-methods",
+      "title": "Methods Manual: Soil Testing in India",
+      "publisher": "Department of Agriculture and Cooperation, Government of India",
+      "origin": "official_document",
+      "original_url": "https://agriculture.uk.gov.in/files/Soil_Testing_Method_by_Govt_of_India.pdf",
+      "document_type": "manual",
+      "publication_year": 2011,
+      "revision": "January 2011",
+      "verified_on": "2026-12-15",
+      "verification": "indexed_publisher_extract",
+      "language": "en",
+      "geography": {
+        "scope": "national",
+        "countries": [
+          "IN"
+        ]
+      },
+      "categories": [
+        "soil_nutrients"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Citation and original factual summary only. Source-specific permission to copy or publish third-party material was not established."
+      },
+      "locators": [
+        {
+          "page": 34,
+          "heading": "Soil fertility ratings"
+        }
+      ],
+      "summary": {
+        "en": "To interpret a soil result, match the laboratory method, reporting basis and units. Regional interpretation can differ.",
+        "hi": "मिट्टी की जाँच समझने के लिए प्रयोगशाला की विधि, रिपोर्टिंग का आधार और इकाई मिलाएँ। स्थानीय व्याख्या अलग हो सकती है।"
+      },
+      "limitations": [
+        "National ratings are broad indicators. Apply local interpretation and keep elemental kg/ha separate from oxide equivalents and mg/kg."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "fertilizer_dosage"
+      ]
+    },
+    {
+      "id": "iowa-grain-storage-costs",
+      "title": "Cost of Storing Grain",
+      "publisher": "Iowa State University Extension and Outreach",
+      "origin": "official_document",
+      "original_url": "https://www.extension.iastate.edu/AGDM/crops/html/a2-33.html",
+      "document_type": "web_page",
+      "revision": "Ag Decision Maker file A2-33",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "national",
+        "countries": [
+          "US"
+        ],
+        "regions": [
+          "Iowa"
+        ]
+      },
+      "categories": [
+        "markets"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Citation and original factual summary only. Source-specific permission to copy or publish third-party material was not established."
+      },
+      "locators": [
+        {
+          "heading": "Cost of Storing Grain"
+        }
+      ],
+      "summary": {
+        "en": "Storage decisions can include drying, handling, shrinkage and forgone interest in addition to the storage charge.",
+        "hi": "भंडारण शुल्क के साथ सुखाने, हैंडलिंग, वजन घटने और पैसे के उपयोग में देरी की लागत भी जोड़ें।"
+      },
+      "limitations": [
+        "US grain economics example. Keep dollar and bushel examples, local costs and shrink factors out of Indian farm scenarios."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "financial_decisions"
+      ]
+    },
+    {
+      "id": "niphm-rice-ipm",
+      "title": "Integrated Pest Management Package for Rice",
+      "publisher": "National Institute of Plant Health Management",
+      "origin": "official_document",
+      "original_url": "https://niphm.gov.in/IPMPackages/Rice.pdf",
+      "document_type": "manual",
+      "publication_year": 2014,
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "national",
+        "countries": [
+          "IN"
+        ]
+      },
+      "crops": [
+        "rice"
+      ],
+      "categories": [
+        "crop_health"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Citation and original factual summary only. Source-specific permission to copy or publish third-party material was not established."
+      },
+      "locators": [
+        {
+          "page": 14,
+          "heading": "Pest Monitoring: Survey/Field Scouting"
+        }
+      ],
+      "summary": {
+        "en": "Scout the field regularly and record crop condition, observations and beneficial organisms before choosing a response.",
+        "hi": "खेत की नियमित निगरानी करें और कार्रवाई चुनने से पहले फसल की दशा, दिखे लक्षण तथा लाभकारी जीव दर्ज करें।"
+      },
+      "limitations": [
+        "Use for scouting only. Historical control tables, products, mixing and dose instructions require current independent review."
+      ],
+      "review_status": "review_required",
+      "safety": [
+        "pesticides",
+        "disease_treatment",
+        "chemical_mixing"
+      ]
+    },
+    {
+      "id": "pau-november-wheat",
+      "title": "Farm Operations for the Month of November",
+      "publisher": "Punjab Agricultural University",
+      "origin": "official_document",
+      "original_url": "https://pau.edu/content/extserv/fo/111e.pdf",
+      "document_type": "advisory",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "state",
+        "countries": [
+          "IN"
+        ],
+        "states": [
+          "IN-PB"
+        ]
+      },
+      "crops": [
+        "wheat"
+      ],
+      "categories": [
+        "cultivation",
+        "soil_nutrients"
+      ],
+      "seasons": [
+        "rabi"
+      ],
+      "growth_stages": [
+        "sowing"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Citation and original factual summary only. Source-specific permission to copy or publish third-party material was not established."
+      },
+      "locators": [
+        {
+          "page": 1,
+          "heading": "WHEAT"
+        }
+      ],
+      "summary": {
+        "en": "Punjab’s November bulletin distinguishes timely sowing, residue-managed fields, and rainfed or irrigated choices.",
+        "hi": "पंजाब की नवंबर सलाह समय पर बुवाई, पराली प्रबंधन वाले खेत और वर्षा आधारित या सिंचित विकल्पों में अंतर करती है।"
+      },
+      "limitations": [
+        "The consulted bulletin does not establish a current edition year. Confirm the current Punjab variety and sowing recommendations. Input rates are outside the review."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "fertilizer_dosage"
+      ]
+    },
+    {
+      "id": "pib-soil-health-hindi",
+      "title": "मृदा स्वास्थ्य कार्ड के एक दशक पूरा होने का जश्न",
+      "publisher": "Press Information Bureau, Government of India",
+      "origin": "official_document",
+      "original_url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2104471&lang=2&reg=48",
+      "document_type": "article",
+      "publication_date": "2025-02-18",
+      "publication_year": 2025,
+      "verified_on": "2026-12-15",
+      "language": "hi",
+      "geography": {
+        "scope": "national",
+        "countries": [
+          "IN"
+        ]
+      },
+      "categories": [
+        "soil_nutrients",
+        "government_support"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": true,
+        "raw_redistribution": "conditional",
+        "public_passages": "conditional",
+        "basis": "PIB permits accurate, attributed reuse of its own content and excludes third-party material. This whole page is for local research under the reviewed policy.",
+        "evidence_url": "https://www.pib.gov.in/content/102_2_Copyright-Policy.aspx?lang=1&reg=17"
+      },
+      "locators": [
+        {
+          "heading": "मृदा स्वास्थ्य कार्ड के एक दशक पूरा होने का जश्न"
+        }
+      ],
+      "artifact_format": "html",
+      "summary": {
+        "en": "This Hindi release gives national Soil Health Card context and explains the role of testing in nutrient planning.",
+        "hi": "यह हिंदी विज्ञप्ति मृदा स्वास्थ्य कार्ड की पृष्ठभूमि और पोषक तत्व प्रबंधन में मिट्टी की जाँच की भूमिका बताती है।"
+      },
+      "limitations": [
+        "Historical press release. Administrative totals and policy details can change."
+      ],
+      "review_status": "educational"
+    },
+    {
+      "id": "rbi-kcc-directions",
+      "title": "Reserve Bank of India [Commercial Banks - Kisan Credit Card (KCC) Scheme] Directions, 2026",
+      "publisher": "Reserve Bank of India",
+      "origin": "official_document",
+      "original_url": "https://rbi.org.in/ScriptS/BS_ViewMasDirections.aspx?id=13522",
+      "document_type": "guideline",
+      "publication_date": "2026-06-19",
+      "publication_year": 2026,
+      "revision": "RBI/FIDD/2026-27/402",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "national",
+        "countries": [
+          "IN"
+        ]
+      },
+      "categories": [
+        "government_support",
+        "markets"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Citation and original factual summary only. Source-specific permission to copy or publish third-party material was not established."
+      },
+      "locators": [
+        {
+          "heading": "Kisan Credit Card"
+        }
+      ],
+      "summary": {
+        "en": "Use the participating lender to confirm borrower assessment, documents and lending terms for the relevant Kisan Credit Card facility.",
+        "hi": "संबंधित किसान क्रेडिट कार्ड के दस्तावेज़, उधारकर्ता का आकलन और शर्तें भागीदार बैंक से जाँचें।"
+      },
+      "limitations": [
+        "These commercial-bank directions apply to loans sanctioned on or after 1 January 2027. Earlier sanctions remain governed by prior guidance until maturity or renewal. Check the current lender and applicable rules."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "government_eligibility",
+        "financial_decisions"
+      ]
+    },
+    {
+      "id": "tnau-contour-farming",
+      "title": "Soil & Water Conservation Techniques: Contour farming",
+      "publisher": "Tamil Nadu Agricultural University",
+      "origin": "official_document",
+      "original_url": "https://agritech.tnau.ac.in/agriculture/agri_majorareas_dryland_agromeasures_contour_farming.html",
+      "document_type": "web_page",
+      "verified_on": "2026-12-15",
+      "verification": "indexed_publisher_extract",
+      "language": "en",
+      "geography": {
+        "scope": "agro_climatic",
+        "countries": [
+          "IN"
+        ],
+        "regions": [
+          "Dryland slopes under locally verified conditions"
+        ]
+      },
+      "categories": [
+        "soil_nutrients",
+        "water_weather"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Publisher disclaimer describes informational use. Permission to redistribute text or images was not established.",
+        "evidence_url": "https://www.agritech.tnau.ac.in/disclaimer_en.html"
+      },
+      "locators": [
+        {
+          "heading": "Agronomic Measures - Contour farming"
+        }
+      ],
+      "summary": {
+        "en": "On sloping dryland, a contour-based layout can help manage runoff and erosion if it suits the site.",
+        "hi": "ढलानदार वर्षा आधारित खेत में स्थल के अनुकूल समोच्च लेआउट बहाव और कटाव के प्रबंधन में मदद कर सकता है।"
+      },
+      "limitations": [
+        "Incorrectly laid contours can worsen erosion. Seek local design advice based on slope, soil and rainfall."
+      ],
+      "review_status": "educational"
+    },
+    {
+      "id": "tnau-cotton-harvest",
+      "title": "Irrigated Cotton: Harvesting",
+      "publisher": "Tamil Nadu Agricultural University",
+      "origin": "official_document",
+      "original_url": "https://www.agritech.tnau.ac.in/agriculture/agri_cotton_harvesting.html",
+      "document_type": "web_page",
+      "revision": "Publisher page indicates an April 2023 update",
+      "verified_on": "2026-12-15",
+      "verification": "indexed_publisher_extract",
+      "language": "en",
+      "geography": {
+        "scope": "state",
+        "countries": [
+          "IN"
+        ],
+        "states": [
+          "IN-TN"
+        ]
+      },
+      "crops": [
+        "cotton"
+      ],
+      "categories": [
+        "cultivation",
+        "markets"
+      ],
+      "growth_stages": [
+        "harvest"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Publisher disclaimer describes informational use. Permission to redistribute text or images was not established.",
+        "evidence_url": "https://www.agritech.tnau.ac.in/disclaimer_en.html"
+      },
+      "locators": [
+        {
+          "heading": "Cotton Harvesting"
+        }
+      ],
+      "summary": {
+        "en": "Plan separate picking and drying steps. Keep harvested seed cotton clean and protect it from moisture.",
+        "hi": "कपास की चुनाई और सुखाने की योजना अलग रखें। चुनी हुई कपास को साफ और नमी से सुरक्षित रखें।"
+      },
+      "limitations": [
+        "Tamil Nadu irrigated cotton guidance. Check maturity, local drying conditions and buyer requirements."
+      ],
+      "review_status": "educational"
+    },
+    {
+      "id": "tnau-maize-irrigation",
+      "title": "Irrigation Management: Maize",
+      "publisher": "Tamil Nadu Agricultural University",
+      "origin": "official_document",
+      "original_url": "https://agritech.tnau.ac.in/agriculture/agri_irrigationmgt_maize.html",
+      "document_type": "web_page",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "state",
+        "countries": [
+          "IN"
+        ],
+        "states": [
+          "IN-TN"
+        ]
+      },
+      "crops": [
+        "maize"
+      ],
+      "categories": [
+        "water_weather"
+      ],
+      "growth_stages": [
+        "establishment",
+        "tasseling-silking"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Publisher disclaimer describes informational use. Permission to redistribute text or images was not established.",
+        "evidence_url": "https://www.agritech.tnau.ac.in/disclaimer_en.html"
+      },
+      "locators": [
+        {
+          "heading": "Maize"
+        }
+      ],
+      "summary": {
+        "en": "Consider soil type, moisture at establishment and flowering before planning an irrigation review.",
+        "hi": "मक्का की सिंचाई पर विचार करते समय मिट्टी का प्रकार, स्थापना की अवस्था और फूल आने के समय की नमी जाँचें।"
+      },
+      "limitations": [
+        "Irrigated Tamil Nadu guidance. Water amounts and intervals require field-specific review."
+      ],
+      "review_status": "educational"
+    },
+    {
+      "id": "tnau-maize-season",
+      "title": "Maize Season and Varieties",
+      "publisher": "Tamil Nadu Agricultural University",
+      "origin": "official_document",
+      "original_url": "https://agritech.tnau.ac.in/agriculture/millets_maize_season.html",
+      "document_type": "web_page",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "state",
+        "countries": [
+          "IN"
+        ],
+        "states": [
+          "IN-TN"
+        ]
+      },
+      "crops": [
+        "maize"
+      ],
+      "categories": [
+        "cultivation"
+      ],
+      "growth_stages": [
+        "sowing"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Publisher disclaimer describes informational use. Permission to redistribute text or images was not established.",
+        "evidence_url": "https://www.agritech.tnau.ac.in/disclaimer_en.html"
+      },
+      "locators": [
+        {
+          "heading": "Season and Varieties"
+        }
+      ],
+      "summary": {
+        "en": "Select a maize sowing window by the local growing season, district and production conditions.",
+        "hi": "मक्का की बुवाई का समय स्थानीय मौसम, जिले और खेती की परिस्थितियों के आधार पर चुनें।"
+      },
+      "limitations": [
+        "Regional calendars and named varieties require a current district check."
+      ],
+      "review_status": "educational"
+    },
+    {
+      "id": "tnau-nutrient-symptoms",
+      "title": "Nutrient Deficiency Symptoms of Plants",
+      "publisher": "Tamil Nadu Agricultural University",
+      "origin": "official_document",
+      "original_url": "https://agritech.tnau.ac.in/agriculture/agri_min_nutri_def_symptoms.html",
+      "document_type": "web_page",
+      "verified_on": "2026-12-15",
+      "verification": "indexed_publisher_extract",
+      "language": "en",
+      "geography": {
+        "scope": "unknown"
+      },
+      "categories": [
+        "soil_nutrients",
+        "crop_health"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Publisher disclaimer describes informational use. Permission to redistribute text or images was not established.",
+        "evidence_url": "https://www.agritech.tnau.ac.in/disclaimer_en.html"
+      },
+      "locators": [
+        {
+          "heading": "Nutrient Deficiency Symptoms of Plants"
+        }
+      ],
+      "summary": {
+        "en": "Note which leaves are affected and use visual symptoms alongside soil or plant testing.",
+        "hi": "देखें कि कौन सी पत्तियाँ प्रभावित हैं और दिख रहे लक्षणों की जाँच मिट्टी या पौधे के परीक्षण के साथ करें।"
+      },
+      "limitations": [
+        "Visual signs can overlap across nutrient problems and other stresses. The page provides no verified local diagnosis."
+      ],
+      "review_status": "educational"
+    },
+    {
+      "id": "tnau-potato-cultivation",
+      "title": "Vegetables: Potato",
+      "publisher": "Tamil Nadu Agricultural University",
+      "origin": "official_document",
+      "original_url": "https://agritech.tnau.ac.in/horticulture/horti_vegetables_potato.html",
+      "document_type": "web_page",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "state",
+        "countries": [
+          "IN"
+        ],
+        "states": [
+          "IN-TN"
+        ]
+      },
+      "crops": [
+        "potato"
+      ],
+      "categories": [
+        "cultivation",
+        "soil_nutrients",
+        "crop_health"
+      ],
+      "growth_stages": [
+        "planting",
+        "harvest"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Publisher disclaimer describes informational use. Permission to redistribute text or images was not established.",
+        "evidence_url": "https://www.agritech.tnau.ac.in/disclaimer_en.html"
+      },
+      "locators": [
+        {
+          "heading": "Season"
+        }
+      ],
+      "summary": {
+        "en": "The guide distinguishes hill and plains production. Compare the local season, soil drainage and rotation before planting.",
+        "hi": "इस मार्गदर्शिका में पहाड़ी और मैदानी खेती अलग है। रोपण से पहले स्थानीय मौसम, जल निकास और फसल चक्र देखें।"
+      },
+      "limitations": [
+        "Excludes archived chemical and fertilizer recommendations. Current registration and local plant health guidance require separate review."
+      ],
+      "review_status": "review_required",
+      "safety": [
+        "pesticides",
+        "fertilizer_dosage",
+        "disease_treatment"
+      ]
+    },
+    {
+      "id": "tnau-potato-scouting",
+      "title": "Potato crop protection guide",
+      "publisher": "Tamil Nadu Agricultural University",
+      "origin": "official_document",
+      "original_url": "https://agritech.tnau.ac.in/crop_protection/crop_pdf/potato.pdf",
+      "document_type": "manual",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "state",
+        "countries": [
+          "IN"
+        ],
+        "states": [
+          "IN-TN"
+        ]
+      },
+      "crops": [
+        "potato"
+      ],
+      "categories": [
+        "crop_health"
+      ],
+      "growth_stages": [
+        "tuber-initiation",
+        "tuber-bulking"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Publisher disclaimer describes informational use. Permission to redistribute text or images was not established.",
+        "evidence_url": "https://www.agritech.tnau.ac.in/disclaimer_en.html"
+      },
+      "locators": [
+        {
+          "page": 8,
+          "heading": "Late blight"
+        }
+      ],
+      "summary": {
+        "en": "Inspect suspicious foliage during damp conditions and ask a local crop specialist to confirm the cause.",
+        "hi": "नम परिस्थितियों में संदिग्ध पत्तियों की जाँच करें और कारण की पुष्टि के लिए स्थानीय फसल विशेषज्ञ से सलाह लें।"
+      },
+      "limitations": [
+        "Scouting helps decide when to seek assessment. Weather and visual symptoms alone do not confirm disease."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "disease_treatment"
+      ]
+    },
+    {
+      "id": "tnau-rice-crop",
+      "title": "Field Crops: Rice",
+      "publisher": "Tamil Nadu Agricultural University",
+      "origin": "official_document",
+      "original_url": "https://agritech.tnau.ac.in/agriculture/agri_cereals_rice.html",
+      "document_type": "web_page",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "state",
+        "countries": [
+          "IN"
+        ],
+        "states": [
+          "IN-TN"
+        ]
+      },
+      "crops": [
+        "rice"
+      ],
+      "categories": [
+        "cultivation"
+      ],
+      "growth_stages": [
+        "establishment"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Publisher disclaimer describes informational use. Permission to redistribute text or images was not established.",
+        "evidence_url": "https://www.agritech.tnau.ac.in/disclaimer_en.html"
+      },
+      "locators": [
+        {
+          "heading": "Rice"
+        }
+      ],
+      "summary": {
+        "en": "Choose the local rice season and establishment method before planning nursery work or preparing the main field.",
+        "hi": "नर्सरी और मुख्य खेत की तैयारी से पहले स्थानीय धान का मौसम और बुवाई या रोपाई की विधि चुनें।"
+      },
+      "limitations": [
+        "Tamil Nadu extension material. Check current district, variety, irrigation system and guidance before using a planting calendar."
+      ],
+      "review_status": "educational"
+    },
+    {
+      "id": "tnau-rice-water",
+      "title": "Water Management",
+      "publisher": "Tamil Nadu Agricultural University",
+      "origin": "official_document",
+      "original_url": "https://agritech.tnau.ac.in/expert_system/paddy/cultivationpractices3.html",
+      "document_type": "web_page",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "state",
+        "countries": [
+          "IN"
+        ],
+        "states": [
+          "IN-TN"
+        ]
+      },
+      "crops": [
+        "rice"
+      ],
+      "categories": [
+        "water_weather"
+      ],
+      "growth_stages": [
+        "establishment",
+        "flowering",
+        "maturity"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Publisher disclaimer describes informational use. Permission to redistribute text or images was not established.",
+        "evidence_url": "https://www.agritech.tnau.ac.in/disclaimer_en.html"
+      },
+      "locators": [
+        {
+          "heading": "Water Management"
+        }
+      ],
+      "summary": {
+        "en": "Rice water management changes with establishment method and crop stage. Before harvest, assess drainage and field access.",
+        "hi": "धान में पानी का प्रबंधन रोपाई या बुवाई की विधि और फसल अवस्था पर निर्भर है। कटाई से पहले निकास और खेत तक पहुँच जाँचें।"
+      },
+      "limitations": [
+        "Review the production system and field conditions before applying any local irrigation schedule."
+      ],
+      "review_status": "educational"
+    },
+    {
+      "id": "tnau-sugarcane-cultivation",
+      "title": "Expert System for Sugarcane: Cultivation Practices",
+      "publisher": "Tamil Nadu Agricultural University",
+      "origin": "official_document",
+      "original_url": "https://agritech.tnau.ac.in/expert_system/sugar/cultivationpractices.html",
+      "document_type": "web_page",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "state",
+        "countries": [
+          "IN"
+        ],
+        "states": [
+          "IN-TN"
+        ]
+      },
+      "crops": [
+        "sugarcane"
+      ],
+      "categories": [
+        "cultivation"
+      ],
+      "growth_stages": [
+        "land-preparation",
+        "planting"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Publisher disclaimer describes informational use. Permission to redistribute text or images was not established.",
+        "evidence_url": "https://www.agritech.tnau.ac.in/disclaimer_en.html"
+      },
+      "locators": [
+        {
+          "heading": "Land Preparation"
+        }
+      ],
+      "summary": {
+        "en": "Plan land preparation and layout for the chosen planting system and verify field drainage before planting.",
+        "hi": "चुनी गई रोपण विधि के अनुसार खेत की तैयारी और लेआउट तय करें तथा रोपण से पहले जल निकास जाँचें।"
+      },
+      "limitations": [
+        "Regional extension guide. Field layout and input management depend on field slope, irrigation and establishment method."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "fertilizer_dosage"
+      ]
+    },
+    {
+      "id": "tnau-sugarcane-seasons",
+      "title": "Season and Varieties: Sugarcane",
+      "publisher": "Tamil Nadu Agricultural University",
+      "origin": "official_document",
+      "original_url": "https://agritech.tnau.ac.in/agriculture/agri_seasonandvarieties_sugarcane.html",
+      "document_type": "web_page",
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "state",
+        "countries": [
+          "IN"
+        ],
+        "states": [
+          "IN-TN"
+        ]
+      },
+      "crops": [
+        "sugarcane"
+      ],
+      "categories": [
+        "cultivation"
+      ],
+      "growth_stages": [
+        "planting"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Publisher disclaimer describes informational use. Permission to redistribute text or images was not established.",
+        "evidence_url": "https://www.agritech.tnau.ac.in/disclaimer_en.html"
+      },
+      "locators": [
+        {
+          "heading": "Season and Varieties"
+        }
+      ],
+      "summary": {
+        "en": "The local planting season and variety choice depend on the production context, including whether the field is plant cane or ratoon.",
+        "hi": "गन्ने का स्थानीय रोपण समय और किस्म इस पर निर्भर करते हैं कि खेत में नई फसल लग रही है या पेड़ी रखी जा रही है।"
+      },
+      "limitations": [
+        "Do not apply Tamil Nadu planting calendars or variety lists nationally. Confirm the local mill and extension recommendations."
+      ],
+      "review_status": "educational"
+    }
+  ]
+}

@@ -116,3 +116,6 @@ Desktop.ini
 /auth/login.html
 /auth/signup.html
 /auth/loginScript.js
+
+# Offline agricultural source copies and acquisition receipts stay local.
+/backend/offline/agri_knowledge/.local/

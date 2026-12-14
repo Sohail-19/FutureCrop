@@ -37,7 +37,7 @@ Open `http://127.0.0.1:5173` and use the backend command below in a second termi
 | `/crop` | Crop Intelligence placeholder |
 | `/weather` | AgriWeather dashboard with location selection, local forecasts, and rainfall, wind, soil, and ET₀ analysis |
 | `/market` | Market Intelligence placeholder |
-| `/schemes` | Government Schemes Advisor placeholder |
+| `/schemes` | Government Schemes directory, eligibility screening, application guidance, and private bookmarks |
 | `/assistant` | AI Farming Assistant placeholder |
 | `/login`, `/register`, `/forgot-password` | Firebase email and password flows when configured |
 | `/account` | Protected account identity verified by the backend |

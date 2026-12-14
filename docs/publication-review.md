@@ -29,6 +29,10 @@ Bundles under `backend/offline/market_data_raw/` remain Git-ignored. The daily O
 
 Phase 8.2 keeps built snapshots under `backend/offline/market_store/` and CEDA inputs under the ignored raw acquisition directory. The owner confirmed personal download of the legacy CSV, which supports local reuse of its genuine records. The source identifier, measurement metadata and distribution rights remain unverified. The mixed-source inventory database carries the legacy publication hold. CEDA API access is non-commercial with logo and textual attribution requirements for visualizations. Confirm standalone redistribution and model publication before inclusion. A deployable snapshot requires matching source-specific permissions, a source and checksum manifest, and explicit owner approval. [Phase 8.2 rights and deployment plan](MARKET_DATA.md#source-rights-and-deployment)
 
+## Agricultural knowledge research copies
+
+The Phase 12.1 manifest registers original FutureCrop summaries, bibliographic metadata and publisher links. Whole publications and extracted passages require source-specific review before public use. Keep acquired FAO and PIB documents and their receipts in the ignored `backend/offline/agri_knowledge/.local/` directory. Restricted legacy datasets, model artifacts and mixed market snapshots remain under their existing holds and outside the shared knowledge corpus. [Acquisition and publication evidence](AGRICULTURAL_KNOWLEDGE.md#metadata-and-publication)
+
 ## Initial source boundary
 
 The root ignore rules preserve secret-file and generated-file protections. The dataset and catalog holds prevent distribution without documented source terms. Model and database holds cover artifact trust, data rights, and derived or synthetic content. Media, icon, and logo holds cover rights that the snapshot does not establish. Four exact source files are also held because they embed unresolved branding, testimonials, or performance claims. They stay available in the workspace as migration references. The remaining application source and documentation are includable.

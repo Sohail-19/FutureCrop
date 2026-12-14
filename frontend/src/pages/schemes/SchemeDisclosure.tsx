@@ -20,4 +20,3 @@ export function ClaimSources({ claim, sources }: { claim: Claim; sources: Scheme
     </a>)}
   </span>
 }
-
