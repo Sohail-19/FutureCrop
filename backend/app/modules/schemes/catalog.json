@@ -1,0 +1,2976 @@
+{
+  "schema_version": 1,
+  "catalog_version": "dec-2026-1",
+  "regions": [
+    {
+      "code": "BR",
+      "name": {
+        "en": "Bihar",
+        "hi": "बिहार"
+      }
+    },
+    {
+      "code": "HR",
+      "name": {
+        "en": "Haryana",
+        "hi": "हरियाणा"
+      }
+    },
+    {
+      "code": "MH",
+      "name": {
+        "en": "Maharashtra",
+        "hi": "महाराष्ट्र"
+      }
+    },
+    {
+      "code": "MP",
+      "name": {
+        "en": "Madhya Pradesh",
+        "hi": "मध्य प्रदेश"
+      }
+    }
+  ],
+  "schemes": [
+    {
+      "id": "agriculture-infrastructure-fund",
+      "official_name": "Financing Facility under the Agriculture Infrastructure Fund",
+      "name": {
+        "en": "Agriculture Infrastructure Fund (AIF)",
+        "hi": "कृषि अवसंरचना कोष (एआईएफ)"
+      },
+      "department": {
+        "en": "Department of Agriculture and Farmers Welfare",
+        "hi": "कृषि एवं किसान कल्याण विभाग"
+      },
+      "category": "infrastructure",
+      "scope": "central",
+      "states": [],
+      "coverage": "national",
+      "geography": {
+        "text": {
+          "en": "National scheme for eligible applicants in India.",
+          "hi": "भारत में पात्र आवेदकों के लिए राष्ट्रीय योजना।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "information_url": "https://agriinfra.dac.gov.in/Documents/Circular/91EE46A50D3941908F192725717E431B.pdf",
+      "description": {
+        "text": {
+          "en": "Financing support for eligible post-harvest and community farming infrastructure.",
+          "hi": "पात्र कटाई-पश्चात और सामुदायिक खेती की अवसंरचना के लिए वित्तीय सहायता।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "beneficiaries": [
+        {
+          "text": {
+            "en": "Eligible farmers and applicant entities including farmer producer organizations and other guideline-listed groups.",
+            "hi": "पात्र किसान, किसान उत्पादक संगठन और दिशानिर्देशों में सूचीबद्ध अन्य संस्थाएँ।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "benefits": [
+        {
+          "text": {
+            "en": "The September 2024 guidelines describe annual interest subvention of 3% on eligible loans up to ₹2 crore for up to seven years, subject to lender and scheme terms.",
+            "hi": "सितंबर 2024 के दिशानिर्देशों में पात्र ऋण पर ₹2 करोड़ तक सात वर्ष तक सालाना 3% ब्याज सहायता का प्रावधान है। बैंक और योजना की शर्तें लागू हैं।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "kind": "credit_facility"
+        }
+      ],
+      "eligibility": {
+        "required": [],
+        "alternatives": [],
+        "exclusions": [],
+        "official_checks": [
+          {
+            "text": {
+              "en": "The authority and lender verify applicant category, location, project and financing conditions.",
+              "hi": "संबंधित विभाग और ऋणदाता आवेदक श्रेणी, स्थान, परियोजना और ऋण शर्तें जाँचते हैं।"
+            },
+            "source_ids": [
+              "info"
+            ]
+          }
+        ],
+        "unknown_information": []
+      },
+      "explicit_exclusions": [],
+      "required_documents": [],
+      "conditional_documents": [
+        {
+          "text": {
+            "en": "Project report and lender documents.",
+            "hi": "परियोजना रिपोर्ट और ऋणदाता द्वारा निर्धारित दस्तावेज़।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "when": {
+            "en": "When required for an eligible project under the applicable guidance.",
+            "hi": "जब पात्र परियोजना के लिए लागू दिशानिर्देशों में माँगे जाएँ।"
+          }
+        }
+      ],
+      "application_steps": [
+        {
+          "text": {
+            "en": "Ask the department or lender whether the current application round accepts new proposals before preparing a submission.",
+            "hi": "आवेदन तैयार करने से पहले विभाग या बैंक से पूछें कि मौजूदा दौर में नए प्रस्ताव लिए जा रहे हैं या नहीं।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "status": "review_required",
+      "status_note": {
+        "text": {
+          "en": "The financing framework is documented. Current fresh intake requires official confirmation.",
+          "hi": "वित्तीय सहायता की रूपरेखा उपलब्ध है। नए आवेदन की वर्तमान स्थिति की सरकारी पुष्टि ज़रूरी है।"
+        },
+        "source_ids": [
+          "info",
+          "operation"
+        ]
+      },
+      "application_window": {
+        "status": "unverified",
+        "text": {
+          "en": "Fresh application availability has not been confirmed.",
+          "hi": "नए आवेदन की उपलब्धता की पुष्टि नहीं हुई है।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "last_verified": "2026-12-15",
+      "sources": [
+        {
+          "id": "info",
+          "title": "AIF scheme guidelines, September 2024",
+          "publisher": "Department of Agriculture and Farmers Welfare",
+          "url": "https://agriinfra.dac.gov.in/Documents/Circular/91EE46A50D3941908F192725717E431B.pdf",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15",
+          "guideline_version": "September 2024 scheme guidelines"
+        },
+        {
+          "id": "operation",
+          "title": "2026 update on agricultural and food processing investment",
+          "publisher": "Press Information Bureau, Government of India",
+          "url": "https://www.pib.gov.in/FactsheetDetails.aspx?ModuleId=16&NoteId=150838&id=150838&lang=2&reg=48",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15"
+        }
+      ],
+      "limitations": [
+        {
+          "text": {
+            "en": "The published loan-support terms are not confirmation of a current intake or a loan sanction.",
+            "hi": "प्रकाशित ऋण सहायता शर्तें वर्तमान आवेदन या ऋण मंज़ूरी की पुष्टि नहीं हैं।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bihar-kharif-diesel-subsidy",
+      "official_name": "डीजल खरीफ अनुदान (2026–27)",
+      "name": {
+        "en": "Bihar Kharif Diesel Irrigation Subsidy",
+        "hi": "बिहार खरीफ डीजल सिंचाई अनुदान"
+      },
+      "department": {
+        "en": "Department of Agriculture, Government of Bihar",
+        "hi": "कृषि विभाग, बिहार सरकार"
+      },
+      "category": "irrigation",
+      "scope": "state",
+      "states": [
+        "BR"
+      ],
+      "coverage": "selected_states",
+      "geography": {
+        "text": {
+          "en": "Notified districts and blocks in Bihar only.",
+          "hi": "केवल बिहार के अधिसूचित जिलों और प्रखंडों में।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "information_url": "https://dbtagriculture.bihar.gov.in/pmkisan/Diesel202324/ApplySubsidy.aspx",
+      "description": {
+        "text": {
+          "en": "Seasonal assistance for eligible diesel irrigation in notified areas of Bihar.",
+          "hi": "बिहार के अधिसूचित क्षेत्रों में पात्र डीजल सिंचाई के लिए मौसमी सहायता।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "beneficiaries": [
+        {
+          "text": {
+            "en": "The published round includes eligible own cultivators, sharecroppers, or applicants with both kinds of cultivation.",
+            "hi": "प्रकाशित दौर में पात्र स्वयं खेती करने वाले किसान, बटाईदार और दोनों तरह से खेती करने वाले आवेदक शामिल हैं।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "benefits": [
+        {
+          "text": {
+            "en": "The form estimates the subsidy from the eligible irrigated area. No new-season rate is stated.",
+            "hi": "फॉर्म पात्र सिंचित रकबे से अनुमानित अनुदान दिखाता है। नए मौसम की दर की पुष्टि नहीं है।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "kind": "subsidy"
+        }
+      ],
+      "eligibility": {
+        "required": [
+          {
+            "text": {
+              "en": "The relevant farm or plot is in Bihar.",
+              "hi": "संबंधित खेत या भूखंड बिहार में हो।"
+            },
+            "source_ids": [
+              "info"
+            ],
+            "field": "farm_state",
+            "operator": "one_of",
+            "operand": [
+              "BR"
+            ]
+          }
+        ],
+        "alternatives": [],
+        "exclusions": [],
+        "official_checks": [
+          {
+            "text": {
+              "en": "Check official district and block coverage and eligibility for the specific round.",
+              "hi": "संबंधित दौर की जिला व प्रखंड सूची और पात्रता की पुष्टि करें।"
+            },
+            "source_ids": [
+              "info"
+            ]
+          }
+        ],
+        "unknown_information": []
+      },
+      "explicit_exclusions": [],
+      "required_documents": [
+        {
+          "text": {
+            "en": "Acceptable computerized diesel receipt and state registration evidence for the applicable round.",
+            "hi": "संबंधित दौर की मान्य कंप्यूटरीकृत डीजल रसीद और राज्य पंजीकरण का प्रमाण।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "conditional_documents": [],
+      "application_steps": [
+        {
+          "text": {
+            "en": "For a submitted claim, use the 2026–27 status link. Ask the local agriculture office before starting a new claim.",
+            "hi": "जमा आवेदन के लिए 2026–27 की स्थिति देखें। नया दावा शुरू करने से पहले स्थानीय कृषि कार्यालय से पूछें।"
+          },
+          "source_ids": [
+            "info",
+            "tracking"
+          ]
+        }
+      ],
+      "status": "season_ended",
+      "status_note": {
+        "text": {
+          "en": "The published Kharif 2026–27 receipt period ended on 30 October 2026.",
+          "hi": "प्रकाशित खरीफ 2026–27 की डीजल रसीद की अवधि 30 अक्टूबर 2026 को समाप्त हुई।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "application_window": {
+        "status": "unverified",
+        "text": {
+          "en": "The diesel receipt cut-off does not establish whether late applications are accepted.",
+          "hi": "डीजल रसीद की अंतिम तारीख़ से देर से आवेदन स्वीकार होने की पुष्टि नहीं होती।"
+        },
+        "source_ids": [
+          "info",
+          "tracking"
+        ]
+      },
+      "last_verified": "2026-12-15",
+      "sources": [
+        {
+          "id": "info",
+          "title": "Bihar diesel subsidy 2026–27 official form and instructions",
+          "publisher": "Department of Agriculture, Government of Bihar",
+          "url": "https://dbtagriculture.bihar.gov.in/pmkisan/Diesel202324/ApplySubsidy.aspx",
+          "language": "hi",
+          "geography": "Notified areas of Bihar",
+          "verified_on": "2026-12-15",
+          "guideline_version": "Kharif 2026–27"
+        },
+        {
+          "id": "tracking",
+          "title": "Bihar diesel subsidy tracking for Kharif 2026–27",
+          "publisher": "Department of Agriculture, Government of Bihar",
+          "url": "https://dbtagriculture.bihar.gov.in/pmkisan/Diesel202324/Diesel2526status.aspx",
+          "language": "hi",
+          "geography": "Bihar",
+          "verified_on": "2026-12-15",
+          "guideline_version": "Kharif 2026–27"
+        }
+      ],
+      "limitations": [
+        {
+          "text": {
+            "en": "The scope is the documented Kharif round. A later round or a filing deadline is unverified.",
+            "hi": "यह जानकारी दर्ज खरीफ दौर की है। अगले दौर या आवेदन की अंतिम तारीख़ की पुष्टि नहीं है।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bihar-makhana-board-components",
+      "official_name": "राष्ट्रीय मखाना बोर्ड — बिहार में लागू घटक",
+      "name": {
+        "en": "National Makhana Board Components in Bihar",
+        "hi": "बिहार में राष्ट्रीय मखाना बोर्ड के घटक"
+      },
+      "department": {
+        "en": "Directorate of Horticulture, Government of Bihar",
+        "hi": "उद्यान निदेशालय, बिहार सरकार"
+      },
+      "category": "horticulture",
+      "scope": "state",
+      "states": [
+        "BR"
+      ],
+      "coverage": "selected_states",
+      "geography": {
+        "text": {
+          "en": "This Bihar-administered entry covers the components listed by the Bihar Directorate of Horticulture.",
+          "hi": "यह बिहार द्वारा संचालित रिकॉर्ड बिहार उद्यान निदेशालय के सूचीबद्ध घटकों के लिए है।"
+        },
+        "source_ids": [
+          "dashboard"
+        ]
+      },
+      "information_url": "https://horticulture.bihar.gov.in/HortMIS/MakhanaBoard/MB_Home.aspx",
+      "description": {
+        "text": {
+          "en": "Bihar access point for the national board's published makhana project components.",
+          "hi": "राष्ट्रीय मखाना बोर्ड के प्रकाशित परियोजना घटकों के लिए बिहार का आधिकारिक माध्यम।"
+        },
+        "source_ids": [
+          "info",
+          "dashboard"
+        ]
+      },
+      "beneficiaries": [
+        {
+          "text": {
+            "en": "Farmers, farmer producer organizations, processors and exporters for the components that admit their category.",
+            "hi": "जिन घटकों में अनुमति हो, उनके लिए किसान, किसान उत्पादक संगठन, प्रसंस्करणकर्ता और निर्यातक।"
+          },
+          "source_ids": [
+            "info",
+            "app"
+          ]
+        }
+      ],
+      "benefits": [
+        {
+          "text": {
+            "en": "Component-based assistance covers selected activities such as on-farm handling and processing facilities, subject to project review.",
+            "hi": "परियोजना की जाँच के बाद चुनिंदा कामों के लिए घटकवार सहायता, जैसे खेत पर संभाल और प्रसंस्करण इकाइयाँ।"
+          },
+          "source_ids": [
+            "info",
+            "app"
+          ],
+          "kind": "subsidy"
+        }
+      ],
+      "eligibility": {
+        "required": [],
+        "alternatives": [],
+        "exclusions": [],
+        "official_checks": [
+          {
+            "text": {
+              "en": "Check the component's permitted applicant type and technical and financial checklist.",
+              "hi": "घटक में मान्य आवेदक का प्रकार तथा तकनीकी और वित्तीय सूची देखें।"
+            },
+            "source_ids": [
+              "info",
+              "app"
+            ]
+          }
+        ],
+        "unknown_information": []
+      },
+      "explicit_exclusions": [],
+      "required_documents": [],
+      "conditional_documents": [
+        {
+          "text": {
+            "en": "Project report and component-specific evidence.",
+            "hi": "परियोजना रिपोर्ट और घटक का ज़रूरी प्रमाण।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "when": {
+            "en": "For the components whose official checklist requests them.",
+            "hi": "जहाँ घटक की आधिकारिक सूची में माँगे जाएँ।"
+          }
+        },
+        {
+          "text": {
+            "en": "Proof of event participation, payment and relevant activity, with registration evidence where required.",
+            "hi": "कार्यक्रम में भागीदारी, भुगतान और संबंधित गतिविधि का प्रमाण, तथा जहाँ ज़रूरी हो पंजीकरण का प्रमाण।"
+          },
+          "source_ids": [
+            "app"
+          ],
+          "when": {
+            "en": "For applicable trade fair or certification-related activities described on the portal.",
+            "hi": "पोर्टल में बताए लागू व्यापार मेले या प्रमाणन संबंधी कामों के लिए।"
+          }
+        }
+      ],
+      "application_steps": [
+        {
+          "text": {
+            "en": "Select a component on the Directorate page and review its official checklist. Use the official application page after confirming intake.",
+            "hi": "निदेशालय पेज पर घटक चुनकर उसकी आधिकारिक सूची देखें। आवेदन लिए जाने की पुष्टि के बाद आधिकारिक पेज इस्तेमाल करें।"
+          },
+          "source_ids": [
+            "info",
+            "app"
+          ]
+        }
+      ],
+      "status": "active",
+      "status_note": {
+        "text": {
+          "en": "The Directorate lists the component on its 2026–27 dashboard.",
+          "hi": "निदेशालय ने इस घटक को 2026–27 की सूची में रखा है।"
+        },
+        "source_ids": [
+          "dashboard"
+        ]
+      },
+      "application_window": {
+        "status": "unverified",
+        "text": {
+          "en": "An official form and application route are visible. A dated opening and closing notice was not verified.",
+          "hi": "आधिकारिक फॉर्म और आवेदन का रास्ता दिख रहा है। खुलने और बंद होने की तारीख़ वाली सूचना की पुष्टि नहीं है।"
+        },
+        "source_ids": [
+          "info",
+          "app"
+        ]
+      },
+      "last_verified": "2026-12-15",
+      "sources": [
+        {
+          "id": "info",
+          "title": "Bihar Directorate of Horticulture National Makhana Board page and project checklists",
+          "publisher": "Directorate of Horticulture, Government of Bihar",
+          "url": "https://horticulture.bihar.gov.in/HortMIS/MakhanaBoard/MB_Home.aspx",
+          "language": "multilingual",
+          "geography": "Bihar",
+          "verified_on": "2026-12-15",
+          "guideline_version": "2026–27 state implementation"
+        },
+        {
+          "id": "app",
+          "title": "National Makhana Board online application guidance in Bihar",
+          "publisher": "Directorate of Horticulture, Government of Bihar",
+          "url": "https://horticulture.bihar.gov.in/HortMIS/MakhanaBoard/MBOnlineApp.aspx",
+          "language": "hi",
+          "geography": "Bihar",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "id": "dashboard",
+          "title": "Bihar horticulture schemes implemented in 2026–27",
+          "publisher": "Directorate of Horticulture, Government of Bihar",
+          "url": "https://horticulture.bihar.gov.in/SchemeDashboard.aspx",
+          "language": "hi",
+          "geography": "Bihar",
+          "verified_on": "2026-12-15"
+        }
+      ],
+      "limitations": [
+        {
+          "text": {
+            "en": "This record covers the Bihar implementation of a national board. Assistance and applicant categories vary by component.",
+            "hi": "यह राष्ट्रीय बोर्ड के बिहार कार्यान्वयन का रिकॉर्ड है। सहायता और आवेदक श्रेणी घटक के अनुसार बदलती हैं।"
+          },
+          "source_ids": [
+            "info",
+            "app",
+            "dashboard"
+          ]
+        }
+      ],
+      "application_url": "https://horticulture.bihar.gov.in/HortMIS/MakhanaBoard/MBOnlineApp.aspx"
+    },
+    {
+      "id": "bihar-mango-development",
+      "official_name": "मुख्यमंत्री बागवानी मिशन अन्तर्गत आम विकास योजना",
+      "name": {
+        "en": "Bihar Mango Development Scheme",
+        "hi": "बिहार आम विकास योजना"
+      },
+      "department": {
+        "en": "Directorate of Horticulture, Government of Bihar",
+        "hi": "उद्यान निदेशालय, बिहार सरकार"
+      },
+      "category": "horticulture",
+      "scope": "state",
+      "states": [
+        "BR"
+      ],
+      "coverage": "selected_states",
+      "geography": {
+        "text": {
+          "en": "Applies in Bihar.",
+          "hi": "बिहार में लागू।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "information_url": "https://horticulture.bihar.gov.in/MainSite/Documents/SOP/1.4_2024-07-19.pdf#page=1",
+      "description": {
+        "text": {
+          "en": "Supports planting and maintenance for the approved mango development cohort.",
+          "hi": "स्वीकृत आम विकास समूह में पौधरोपण और बाग़ की देखभाल के लिए सहायता।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "beneficiaries": [
+        {
+          "text": {
+            "en": "Bihar farmers in the 2024–25 planting cohort for maintenance assistance in 2026–27.",
+            "hi": "2026–27 की रखरखाव सहायता के लिए बिहार के 2024–25 में पौधे लगाने वाले स्वीकृत किसान।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "benefits": [
+        {
+          "text": {
+            "en": "The second maintenance instalment is ₹6,000 per hectare in 2026–27 for verified plots with 90% plant survival under the instructions.",
+            "hi": "निर्देशों के अनुसार सत्यापित खेत में 90% पौधे जीवित होने पर 2026–27 की दूसरी रखरखाव किस्त ₹6,000 प्रति हेक्टेयर है।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "kind": "fixed_payment",
+          "amount": 6000,
+          "unit": "INR",
+          "basis": "per_hectare"
+        }
+      ],
+      "eligibility": {
+        "required": [
+          {
+            "text": {
+              "en": "The relevant farm or plot is in Bihar.",
+              "hi": "संबंधित खेत या भूखंड बिहार में हो।"
+            },
+            "source_ids": [
+              "info"
+            ],
+            "field": "farm_state",
+            "operator": "one_of",
+            "operand": [
+              "BR"
+            ]
+          }
+        ],
+        "alternatives": [],
+        "exclusions": [],
+        "official_checks": [
+          {
+            "text": {
+              "en": "The Block Horticulture Officer verifies the prior planting and survival requirement.",
+              "hi": "प्रखंड उद्यान पदाधिकारी पुराने पौधरोपण और पौधों के जीवित रहने की शर्त की जाँच करते हैं।"
+            },
+            "source_ids": [
+              "info"
+            ]
+          }
+        ],
+        "unknown_information": []
+      },
+      "explicit_exclusions": [],
+      "required_documents": [
+        {
+          "text": {
+            "en": "Land ownership or the accepted revenue or land record specified in the instructions.",
+            "hi": "निर्देशों में बताया भूमि स्वामित्व प्रमाण या मान्य राजस्व अथवा भूमि अभिलेख।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "conditional_documents": [],
+      "application_steps": [
+        {
+          "text": {
+            "en": "Existing participants should ask their Block Horticulture Officer about inspection and the maintenance instalment.",
+            "hi": "मौजूदा लाभार्थी निरीक्षण और रखरखाव किस्त के लिए प्रखंड उद्यान पदाधिकारी से संपर्क करें।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "status": "active",
+      "status_note": {
+        "text": {
+          "en": "Instructions cover maintenance of the earlier planting cohort in 2026–27.",
+          "hi": "निर्देश पहले से स्वीकृत पौधरोपण की 2026–27 में देखभाल पर लागू हैं।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "application_window": {
+        "status": "closed",
+        "text": {
+          "en": "This record covers a prior planting cohort. Fresh planting applications are outside the verified round.",
+          "hi": "यह रिकॉर्ड पुराने पौधरोपण समूह का है। नए पौधरोपण का आवेदन इस सत्यापित दौर में शामिल नहीं है।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "last_verified": "2026-12-15",
+      "sources": [
+        {
+          "id": "info",
+          "title": "Mango Development Scheme implementation instructions, FY 2024–25 to 2026–27",
+          "publisher": "Directorate of Horticulture, Government of Bihar",
+          "url": "https://horticulture.bihar.gov.in/MainSite/Documents/SOP/1.4_2024-07-19.pdf#page=1",
+          "language": "hi",
+          "geography": "Bihar",
+          "verified_on": "2026-12-15",
+          "guideline_version": "Fourth Agriculture Road Map, 2024–25 to 2026–27"
+        }
+      ],
+      "limitations": [
+        {
+          "text": {
+            "en": "The 2026–27 assistance described here concerns already planted orchards.",
+            "hi": "यहाँ बताई 2026–27 की सहायता पहले से लगाए गए बाग़ों के लिए है।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "effective_until": "2027-03-31"
+    },
+    {
+      "id": "haryana-bhavantar-bharpayee",
+      "official_name": "Bhavantar Bharpayee Yojana in Haryana State",
+      "name": {
+        "en": "Bhavantar Bharpayee Yojana (Haryana)",
+        "hi": "भावांतर भरपाई योजना (हरियाणा)"
+      },
+      "department": {
+        "en": "Directorate of Horticulture, Haryana",
+        "hi": "उद्यान निदेशालय, हरियाणा"
+      },
+      "category": "crop_support",
+      "scope": "state",
+      "states": [
+        "HR"
+      ],
+      "coverage": "selected_states",
+      "geography": {
+        "text": {
+          "en": "Applies in Haryana.",
+          "hi": "हरियाणा में लागू।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "information_url": "https://cdnbbsr.s3waas.gov.in/s386e78499eeb33fb9cac16b7555b50767/uploads/2026/03/20260320967023201.pdf#page=38",
+      "description": {
+        "text": {
+          "en": "Price-related support for eligible producers of listed horticulture crops when wholesale prices are low.",
+          "hi": "थोक भाव कम होने पर सूचीबद्ध बागवानी फसलों के पात्र उत्पादकों के लिए भाव संबंधी सहायता।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "beneficiaries": [
+        {
+          "text": {
+            "en": "Haryana growers of listed produce, such as potato and onion, subject to the applicable crop rules.",
+            "hi": "आलू और प्याज़ जैसी सूचीबद्ध उपज उगाने वाले हरियाणा के किसान, लागू फसल नियमों के अनुसार।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "benefits": [
+        {
+          "text": {
+            "en": "Eligible support is determined under the notified crop terms. The state budget is not an individual entitlement.",
+            "hi": "पात्र सहायता अधिसूचित फसल की शर्तों से तय होती है। राज्य का बजट किसी व्यक्ति की देय राशि नहीं है।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "kind": "subsidy"
+        }
+      ],
+      "eligibility": {
+        "required": [
+          {
+            "text": {
+              "en": "The relevant farm or plot is in Haryana.",
+              "hi": "संबंधित खेत या भूखंड हरियाणा में हो।"
+            },
+            "source_ids": [
+              "info"
+            ],
+            "field": "farm_state",
+            "operator": "one_of",
+            "operand": [
+              "HR"
+            ]
+          }
+        ],
+        "alternatives": [],
+        "exclusions": [],
+        "official_checks": [
+          {
+            "text": {
+              "en": "Confirm the current crop list, applicable price criterion and any registration or sale-evidence requirement with the Directorate.",
+              "hi": "मौजूदा फसल सूची, लागू भाव मानक और पंजीकरण या बिक्री प्रमाण की शर्तें उद्यान निदेशालय से पूछें।"
+            },
+            "source_ids": [
+              "info",
+              "department"
+            ]
+          }
+        ],
+        "unknown_information": [
+          {
+            "text": {
+              "en": "The current crop circular and official document checklist were not verified.",
+              "hi": "मौजूदा फसल परिपत्र और दस्तावेज़ों की सरकारी सूची की पुष्टि नहीं हुई है।"
+            },
+            "source_ids": [
+              "info",
+              "department"
+            ]
+          }
+        ]
+      },
+      "explicit_exclusions": [],
+      "required_documents": [],
+      "conditional_documents": [],
+      "application_steps": [
+        {
+          "text": {
+            "en": "Contact the Haryana horticulture office about the current crop-period notice before relying on the scheme for a sale.",
+            "hi": "बिक्री के लिए योजना पर निर्भर होने से पहले हरियाणा उद्यान कार्यालय से फसल अवधि की मौजूदा सूचना लें।"
+          },
+          "source_ids": [
+            "info",
+            "department"
+          ]
+        }
+      ],
+      "status": "active",
+      "status_note": {
+        "text": {
+          "en": "Haryana's official 2026–27 estimates include the scheme and an area target.",
+          "hi": "हरियाणा के आधिकारिक 2026–27 बजट अनुमान में योजना और रकबे का लक्ष्य शामिल है।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "application_window": {
+        "status": "unverified",
+        "text": {
+          "en": "A current registration window and dedicated application destination could not be verified.",
+          "hi": "मौजूदा पंजीकरण अवधि और अलग आवेदन पेज की पुष्टि नहीं हुई है।"
+        },
+        "source_ids": [
+          "info",
+          "department"
+        ]
+      },
+      "last_verified": "2026-12-15",
+      "sources": [
+        {
+          "id": "info",
+          "title": "Haryana budget estimates 2026–27, Bhavantar Bharpayee Yojana section",
+          "publisher": "Finance Department, Government of Haryana",
+          "url": "https://cdnbbsr.s3waas.gov.in/s386e78499eeb33fb9cac16b7555b50767/uploads/2026/03/20260320967023201.pdf#page=38",
+          "language": "en",
+          "geography": "Haryana",
+          "verified_on": "2026-12-15",
+          "guideline_version": "BE 2026–27, code 1-10-2401-51-190-99-51"
+        },
+        {
+          "id": "department",
+          "title": "Directorate of Horticulture, Haryana",
+          "publisher": "Directorate of Horticulture, Haryana",
+          "url": "https://hortharyana.gov.in/en/FT_Sirsa",
+          "language": "en",
+          "geography": "Haryana",
+          "verified_on": "2026-12-15"
+        }
+      ],
+      "limitations": [
+        {
+          "text": {
+            "en": "The budget supports operation but does not establish a claim amount, current cut-off or documents.",
+            "hi": "बजट से योजना चलने का प्रमाण मिलता है। दावे की राशि, मौजूदा अंतिम तारीख़ या दस्तावेज़ उससे तय नहीं होते।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kisan-credit-card",
+      "official_name": "Kisan Credit Card Scheme",
+      "name": {
+        "en": "Kisan Credit Card (KCC)",
+        "hi": "किसान क्रेडिट कार्ड (केसीसी)"
+      },
+      "department": {
+        "en": "Reserve Bank of India and participating banks",
+        "hi": "भारतीय रिज़र्व बैंक और भाग लेने वाले बैंक"
+      },
+      "category": "credit",
+      "scope": "central",
+      "states": [],
+      "coverage": "national",
+      "geography": {
+        "text": {
+          "en": "National scheme for eligible applicants in India.",
+          "hi": "भारत में पात्र आवेदकों के लिए राष्ट्रीय योजना।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "information_url": "https://rbi.org.in/ScriptS/BS_ViewMasDirections.aspx?id=13522",
+      "description": {
+        "text": {
+          "en": "Bank credit for qualifying farm working capital and eligible related requirements.",
+          "hi": "खेती की कार्यशील पूँजी और पात्र संबंधित ज़रूरतों के लिए बैंक ऋण।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "beneficiaries": [
+        {
+          "text": {
+            "en": "Includes owner-cultivators, qualifying tenants, oral lessees and sharecroppers, and eligible farmer groups.",
+            "hi": "मालिक किसान, पात्र पट्टेदार, मौखिक पट्टेदार, बटाईदार और पात्र किसान समूह शामिल हो सकते हैं।"
+          },
+          "source_ids": [
+            "info",
+            "cooperative"
+          ]
+        }
+      ],
+      "benefits": [
+        {
+          "text": {
+            "en": "The bank assesses the credit limit and loan conditions for the applicant.",
+            "hi": "बैंक आवेदक की ऋण सीमा और ऋण की शर्तें तय करता है।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "kind": "credit_facility"
+        }
+      ],
+      "eligibility": {
+        "required": [],
+        "alternatives": [
+          [
+            {
+              "text": {
+                "en": "Owner-cultivator route.",
+                "hi": "मालिक-काश्तकार की श्रेणी।"
+              },
+              "source_ids": [
+                "info"
+              ],
+              "field": "land_tenure",
+              "operator": "one_of",
+              "operand": [
+                "owner"
+              ]
+            },
+            {
+              "text": {
+                "en": "Verified non-owner cultivation route.",
+                "hi": "मान्य प्रमाण वाले गैर-मालिक काश्तकार की श्रेणी।"
+              },
+              "source_ids": [
+                "info"
+              ],
+              "field": "land_tenure",
+              "operator": "one_of",
+              "operand": [
+                "tenant",
+                "oral-lessee",
+                "sharecropper"
+              ]
+            },
+            {
+              "text": {
+                "en": "Eligible farmer group route.",
+                "hi": "पात्र किसान स्वयं सहायता या संयुक्त देयता समूह की श्रेणी।"
+              },
+              "source_ids": [
+                "info"
+              ],
+              "field": "farmer_category",
+              "operator": "one_of",
+              "operand": [
+                "farmer-self-help-group",
+                "farmer-joint-liability-group"
+              ]
+            }
+          ]
+        ],
+        "exclusions": [],
+        "official_checks": [
+          {
+            "text": {
+              "en": "The bank verifies the applicant group, activity, land or cultivation evidence and credit assessment.",
+              "hi": "बैंक आवेदक की श्रेणी, गतिविधि, भूमि या खेती के प्रमाण और ऋण आकलन की जाँच करता है।"
+            },
+            "source_ids": [
+              "info",
+              "cooperative"
+            ]
+          }
+        ],
+        "unknown_information": [
+          {
+            "text": {
+              "en": "A single cross-bank document list or universal credit limit is unavailable.",
+              "hi": "सभी बैंकों के लिए एक ही दस्तावेज़ सूची या ऋण सीमा उपलब्ध नहीं है।"
+            },
+            "source_ids": [
+              "info",
+              "cooperative"
+            ]
+          }
+        ]
+      },
+      "explicit_exclusions": [],
+      "required_documents": [],
+      "conditional_documents": [
+        {
+          "text": {
+            "en": "Cultivation or tenancy proof accepted by the bank.",
+            "hi": "बैंक द्वारा मान्य खेती या पट्टेदारी का प्रमाण।"
+          },
+          "source_ids": [
+            "info",
+            "cooperative"
+          ],
+          "when": {
+            "en": "For tenant, oral lease or sharecropping applications as required by the bank.",
+            "hi": "पट्टेदार, मौखिक पट्टेदार या बटाईदार के आवेदन में बैंक की माँग के अनुसार।"
+          }
+        }
+      ],
+      "application_steps": [
+        {
+          "text": {
+            "en": "Contact a participating bank and ask for its KCC process and current document checklist.",
+            "hi": "भाग लेने वाले बैंक से केसीसी आवेदन की प्रक्रिया और दस्तावेज़ों की मौजूदा सूची पूछें।"
+          },
+          "source_ids": [
+            "info",
+            "cooperative"
+          ]
+        }
+      ],
+      "status": "active",
+      "status_note": {
+        "text": {
+          "en": "RBI published updated KCC directions for participating bank classes in 2026.",
+          "hi": "रिज़र्व बैंक ने 2026 में भाग लेने वाली बैंक श्रेणियों के लिए नए केसीसी निर्देश प्रकाशित किए हैं।"
+        },
+        "source_ids": [
+          "info",
+          "cooperative"
+        ]
+      },
+      "application_window": {
+        "status": "local_schedule",
+        "text": {
+          "en": "Ask the selected participating bank about its application channel.",
+          "hi": "आवेदन का माध्यम चुने हुए भागीदार बैंक से पता करें।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "last_verified": "2026-12-15",
+      "sources": [
+        {
+          "id": "info",
+          "title": "RBI Commercial Banks – Kisan Credit Card Scheme Directions, 2026",
+          "publisher": "Reserve Bank of India",
+          "url": "https://rbi.org.in/ScriptS/BS_ViewMasDirections.aspx?id=13522",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15",
+          "guideline_version": "Commercial Banks Directions, 2026"
+        },
+        {
+          "id": "cooperative",
+          "title": "RBI Rural Co-operative Banks – Kisan Credit Card Scheme Directions, 2026",
+          "publisher": "Reserve Bank of India",
+          "url": "https://rbi.org.in/scripts/BS_ViewMasDirections.aspx?id=13525",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15",
+          "guideline_version": "Rural Co-operative Banks Directions, 2026"
+        }
+      ],
+      "limitations": [
+        {
+          "text": {
+            "en": "Loan terms and acceptance are determined by the lender under the applicable RBI directions.",
+            "hi": "ऋण की शर्तें और स्वीकृति लागू रिज़र्व बैंक निर्देशों के अनुसार ऋणदाता तय करता है।"
+          },
+          "source_ids": [
+            "info",
+            "cooperative"
+          ]
+        },
+        {
+          "text": {
+            "en": "The structured alternatives describe crop cultivation credit. Related agricultural activities follow the applicable bank directions.",
+            "hi": "दिए गए विकल्प फसल की खेती के ऋण के लिए हैं। खेती से जुड़ी दूसरी गतिविधियों पर लागू बैंक निर्देश अलग से देखें।"
+          },
+          "source_ids": [
+            "info",
+            "cooperative"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "madhya-pradesh-balram-tal",
+      "official_name": "प्रधानमंत्री कृषि सिंचाई योजनान्तर्गत बलराम ताल",
+      "name": {
+        "en": "Balram Tal Farm Pond Component",
+        "hi": "बलराम ताल खेत-तालाब घटक"
+      },
+      "department": {
+        "en": "Department of Farmer Welfare and Agricultural Development, Madhya Pradesh",
+        "hi": "किसान कल्याण तथा कृषि विकास विभाग, मध्य प्रदेश"
+      },
+      "category": "irrigation",
+      "scope": "state",
+      "states": [
+        "MP"
+      ],
+      "coverage": "selected_states",
+      "geography": {
+        "text": {
+          "en": "Applies in Madhya Pradesh.",
+          "hi": "मध्य प्रदेश में लागू।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "information_url": "https://cmhelpline.mp.gov.in/KnowYourEntitleDetail.aspx?Schemeid=92&pointvalue=0&status=BySchemeFor",
+      "description": {
+        "text": {
+          "en": "Madhya Pradesh farm-pond construction assistance linked to micro-irrigation.",
+          "hi": "मध्य प्रदेश में सूक्ष्म सिंचाई से जुड़ा खेत-तालाब निर्माण अनुदान।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "beneficiaries": [
+        {
+          "text": {
+            "en": "Madhya Pradesh cultivators whose proposed pond and micro-irrigation meet official requirements.",
+            "hi": "मध्य प्रदेश के किसान जिनका प्रस्तावित तालाब और सूक्ष्म सिंचाई सरकारी नियमों के अनुरूप हो।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "benefits": [
+        {
+          "text": {
+            "en": "Support is a share of eligible cost, with category-specific caps stated by the department.",
+            "hi": "पात्र लागत के एक हिस्से पर सहायता मिलती है। अधिकतम सीमा किसान श्रेणी के अनुसार विभाग तय करता है।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "kind": "subsidy"
+        }
+      ],
+      "eligibility": {
+        "required": [
+          {
+            "text": {
+              "en": "The relevant farm or plot is in Madhya Pradesh.",
+              "hi": "संबंधित खेत या भूखंड मध्य प्रदेश में हो।"
+            },
+            "source_ids": [
+              "info"
+            ],
+            "field": "farm_state",
+            "operator": "one_of",
+            "operand": [
+              "MP"
+            ]
+          }
+        ],
+        "alternatives": [],
+        "exclusions": [],
+        "official_checks": [
+          {
+            "text": {
+              "en": "The component requires the specified drip or sprinkler arrangement along with the farm pond.",
+              "hi": "इस घटक में खेत-तालाब के साथ निर्धारित ड्रिप या स्प्रिंकलर व्यवस्था ज़रूरी है।"
+            },
+            "source_ids": [
+              "info"
+            ]
+          }
+        ],
+        "unknown_information": []
+      },
+      "explicit_exclusions": [],
+      "required_documents": [],
+      "conditional_documents": [],
+      "application_steps": [
+        {
+          "text": {
+            "en": "Ask the Assistant Soil Conservation Officer about the round and the current official application channel.",
+            "hi": "सहायक भूमि संरक्षण अधिकारी से मौजूदा दौर और आधिकारिक आवेदन माध्यम पूछें।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "status": "active",
+      "status_note": {
+        "text": {
+          "en": "The state lists the component and names the reviewing soil conservation office.",
+          "hi": "राज्य ने घटक और जाँच करने वाले भूमि संरक्षण कार्यालय की जानकारी दी है।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "application_window": {
+        "status": "unverified",
+        "text": {
+          "en": "Confirm the current round and official portal destination with the district office.",
+          "hi": "मौजूदा दौर और आधिकारिक पोर्टल की पुष्टि जिला कार्यालय से करें।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "last_verified": "2026-12-15",
+      "sources": [
+        {
+          "id": "info",
+          "title": "MP CM Helpline scheme detail for Balram Tal",
+          "publisher": "Government of Madhya Pradesh",
+          "url": "https://cmhelpline.mp.gov.in/KnowYourEntitleDetail.aspx?Schemeid=92&pointvalue=0&status=BySchemeFor",
+          "language": "hi",
+          "geography": "Madhya Pradesh",
+          "verified_on": "2026-12-15"
+        }
+      ],
+      "limitations": [
+        {
+          "text": {
+            "en": "The existing scheme description does not confirm a current intake or district allocation.",
+            "hi": "मौजूदा योजना विवरण से नए आवेदन या जिले के आवंटन की पुष्टि नहीं होती।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "madhya-pradesh-kisan-kalyan",
+      "official_name": "मुख्यमंत्री किसान कल्याण योजना",
+      "name": {
+        "en": "Mukhyamantri Kisan Kalyan Yojana",
+        "hi": "मुख्यमंत्री किसान कल्याण योजना"
+      },
+      "department": {
+        "en": "Revenue Department, Government of Madhya Pradesh",
+        "hi": "राजस्व विभाग, मध्य प्रदेश सरकार"
+      },
+      "category": "income_support",
+      "scope": "state",
+      "states": [
+        "MP"
+      ],
+      "coverage": "selected_states",
+      "geography": {
+        "text": {
+          "en": "Applies in Madhya Pradesh.",
+          "hi": "मध्य प्रदेश में लागू।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "information_url": "https://cmhelpline.mp.gov.in/KnowYourEntitleDetail.aspx?Schemeid=606&pointvalue=606&status=BySchemeID",
+      "description": {
+        "text": {
+          "en": "State income support for eligible Madhya Pradesh landholding farmers under PM-KISAN eligibility conditions.",
+          "hi": "पीएम-किसान की पात्रता शर्तों के तहत मध्य प्रदेश के पात्र भूमिधारी किसानों को राज्य आय सहायता।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "beneficiaries": [
+        {
+          "text": {
+            "en": "Eligible Madhya Pradesh landholding farmers.",
+            "hi": "मध्य प्रदेश के पात्र भूमिधारी किसान।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "benefits": [
+        {
+          "text": {
+            "en": "The state lists ₹6,000 per year in three equal instalments, separate from central PM-KISAN support.",
+            "hi": "राज्य के अनुसार सालाना ₹6,000 तीन बराबर किस्तों में हैं। यह केंद्र की पीएम-किसान सहायता से अलग है।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "kind": "fixed_payment",
+          "amount": 6000,
+          "unit": "INR",
+          "basis": "per_year"
+        }
+      ],
+      "eligibility": {
+        "required": [
+          {
+            "text": {
+              "en": "The relevant farm or plot is in Madhya Pradesh.",
+              "hi": "संबंधित खेत या भूखंड मध्य प्रदेश में हो।"
+            },
+            "source_ids": [
+              "info"
+            ],
+            "field": "farm_state",
+            "operator": "one_of",
+            "operand": [
+              "MP"
+            ]
+          },
+          {
+            "text": {
+              "en": "The applicant is a landholding farmer under the adopted criteria.",
+              "hi": "अपनाई गई शर्तों के अनुसार आवेदक भूमिधारी किसान हो।"
+            },
+            "source_ids": [
+              "info"
+            ],
+            "field": "land_tenure",
+            "operator": "one_of",
+            "operand": [
+              "owner"
+            ]
+          }
+        ],
+        "alternatives": [],
+        "exclusions": [],
+        "official_checks": [
+          {
+            "text": {
+              "en": "The revenue authority checks land records and the PM-KISAN eligibility conditions adopted by the state.",
+              "hi": "राजस्व विभाग भूमि अभिलेख और राज्य द्वारा अपनाई गई पीएम-किसान पात्रता शर्तें जाँचता है।"
+            },
+            "source_ids": [
+              "info"
+            ]
+          }
+        ],
+        "unknown_information": []
+      },
+      "explicit_exclusions": [
+        {
+          "text": {
+            "en": "High-economic-status landholders listed under the applicable official exclusions are excluded.",
+            "hi": "लागू सरकारी अपवर्जनों में सूचीबद्ध उच्च आर्थिक स्थिति वाले भूमिधारक शामिल नहीं हैं।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "required_documents": [],
+      "conditional_documents": [],
+      "application_steps": [
+        {
+          "text": {
+            "en": "Contact the concerned Patwari or tehsil office. Use the official revenue portal for scheme status.",
+            "hi": "संबंधित पटवारी या तहसील कार्यालय से संपर्क करें। स्थिति के लिए सरकारी राजस्व पोर्टल देखें।"
+          },
+          "source_ids": [
+            "info",
+            "tracking"
+          ]
+        }
+      ],
+      "status": "active",
+      "status_note": {
+        "text": {
+          "en": "State scheme details and tracking services are published.",
+          "hi": "राज्य की योजना का विवरण और स्थिति देखने की सेवा प्रकाशित है।"
+        },
+        "source_ids": [
+          "info",
+          "tracking"
+        ]
+      },
+      "application_window": {
+        "status": "local_schedule",
+        "text": {
+          "en": "Ask the Patwari or tehsil office about current processing and submission.",
+          "hi": "मौजूदा प्रक्रिया और आवेदन जमा करने की जानकारी पटवारी या तहसील कार्यालय से लें।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "last_verified": "2026-12-15",
+      "sources": [
+        {
+          "id": "info",
+          "title": "MP CM Helpline scheme detail for Mukhyamantri Kisan Kalyan Yojana",
+          "publisher": "Government of Madhya Pradesh",
+          "url": "https://cmhelpline.mp.gov.in/KnowYourEntitleDetail.aspx?Schemeid=606&pointvalue=606&status=BySchemeID",
+          "language": "hi",
+          "geography": "Madhya Pradesh",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "id": "tracking",
+          "title": "MP Smart Application for Revenue Administration scheme services",
+          "publisher": "Government of Madhya Pradesh",
+          "url": "https://saara.mp.gov.in/",
+          "language": "multilingual",
+          "geography": "Madhya Pradesh",
+          "verified_on": "2026-12-15"
+        }
+      ],
+      "limitations": [
+        {
+          "text": {
+            "en": "The beneficiary detail applies the official exclusions. The central and state payments are separate.",
+            "hi": "लाभार्थी पर सरकारी अपवर्जन लागू होते हैं। केंद्र और राज्य के भुगतान अलग हैं।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "maharashtra-bhausaheb-fundkar-orchards",
+      "official_name": "Bhausaheb Fundkar Phalbaag Lagvad Yojana",
+      "name": {
+        "en": "Bhausaheb Fundkar Orchard Plantation Scheme",
+        "hi": "भाऊसाहेब फुंडकर फल बागान योजना"
+      },
+      "department": {
+        "en": "Department of Agriculture, Government of Maharashtra",
+        "hi": "कृषि विभाग, महाराष्ट्र सरकार"
+      },
+      "category": "horticulture",
+      "scope": "state",
+      "states": [
+        "MH"
+      ],
+      "coverage": "selected_states",
+      "geography": {
+        "text": {
+          "en": "Applies in Maharashtra.",
+          "hi": "महाराष्ट्र में लागू।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "information_url": "https://mahadbt.maharashtra.gov.in/Farmer/SchemeData/SchemeData?str=E9DDFA703C38E51AD8FABF0B538FA508",
+      "description": {
+        "text": {
+          "en": "Helps eligible individual farmers establish approved orchards.",
+          "hi": "पात्र व्यक्तिगत किसानों को स्वीकृत फल बागान लगाने में सहायता।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "beneficiaries": [
+        {
+          "text": {
+            "en": "Individual farmers with eligible holdings, including qualifying forest-rights holders.",
+            "hi": "पात्र जोत वाले व्यक्तिगत किसान, जिनमें शर्तें पूरी करने वाले वन अधिकार पट्टाधारक भी शामिल हैं।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "benefits": [
+        {
+          "text": {
+            "en": "The official component details determine orchard and drip installation support.",
+            "hi": "बागान और ड्रिप लगाने की सहायता आधिकारिक घटक विवरण से तय होती है।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "kind": "subsidy"
+        }
+      ],
+      "eligibility": {
+        "required": [
+          {
+            "text": {
+              "en": "The relevant farm or plot is in Maharashtra.",
+              "hi": "संबंधित खेत या भूखंड महाराष्ट्र में हो।"
+            },
+            "source_ids": [
+              "info"
+            ],
+            "field": "farm_state",
+            "operator": "one_of",
+            "operand": [
+              "MH"
+            ]
+          }
+        ],
+        "alternatives": [],
+        "exclusions": [],
+        "official_checks": [
+          {
+            "text": {
+              "en": "Check regional plot limits, forest or land rights, crop and mandatory drip installation with the authority.",
+              "hi": "क्षेत्रवार भूखंड सीमा, वन या भूमि अधिकार, फसल और अनिवार्य ड्रिप की पुष्टि संबंधित विभाग से करें।"
+            },
+            "source_ids": [
+              "info"
+            ]
+          }
+        ],
+        "unknown_information": []
+      },
+      "explicit_exclusions": [
+        {
+          "text": {
+            "en": "The component excludes institutional beneficiaries.",
+            "hi": "इस घटक में संस्थागत लाभार्थी शामिल नहीं हैं।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "required_documents": [
+        {
+          "text": {
+            "en": "Applicable land extracts and undertaking as listed by MahaDBT.",
+            "hi": "महाडीबीटी में बताए लागू भूमि अभिलेख और हमीपत्र।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "conditional_documents": [
+        {
+          "text": {
+            "en": "Co-owner or tenant consent as applicable.",
+            "hi": "लागू होने पर सह-खातेदार या काश्तकार का सहमति पत्र।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "when": {
+            "en": "For joint holdings or where a tenant is recorded in the land extract.",
+            "hi": "संयुक्त जोत या भूमि अभिलेख में काश्तकार का नाम दर्ज होने पर।"
+          }
+        }
+      ],
+      "application_steps": [
+        {
+          "text": {
+            "en": "Check the scheme in the official farmer portal and ask the agriculture office about the current round before planting.",
+            "hi": "आधिकारिक किसान पोर्टल पर योजना देखें और पौधे लगाने से पहले कृषि कार्यालय से मौजूदा दौर की जानकारी लें।"
+          },
+          "source_ids": [
+            "info",
+            "app"
+          ]
+        }
+      ],
+      "status": "active",
+      "status_note": {
+        "text": {
+          "en": "The Maharashtra farmer portal lists this orchard scheme.",
+          "hi": "महाराष्ट्र किसान पोर्टल इस बागान योजना को सूचीबद्ध करता है।"
+        },
+        "source_ids": [
+          "info",
+          "app"
+        ]
+      },
+      "application_window": {
+        "status": "unverified",
+        "text": {
+          "en": "The state portal gives reopening guidance but does not establish a verified dated intake for this record.",
+          "hi": "राज्य पोर्टल दोबारा आवेदन शुरू होने की जानकारी देता है, लेकिन इस रिकॉर्ड के लिए तारीख़ों की पुष्टि नहीं है।"
+        },
+        "source_ids": [
+          "info",
+          "app"
+        ]
+      },
+      "last_verified": "2026-12-15",
+      "sources": [
+        {
+          "id": "info",
+          "title": "MahaDBT Bhausaheb Fundkar orchard scheme conditions",
+          "publisher": "Department of Agriculture, Government of Maharashtra",
+          "url": "https://mahadbt.maharashtra.gov.in/Farmer/SchemeData/SchemeData?str=E9DDFA703C38E51AD8FABF0B538FA508",
+          "language": "multilingual",
+          "geography": "Maharashtra",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "id": "app",
+          "title": "MahaDBT official farmer portal and AgriStack guidance",
+          "publisher": "Department of Agriculture, Government of Maharashtra",
+          "url": "https://mahadbt.maharashtra.gov.in/farmer/Agrilogin/Agrilogin",
+          "language": "multilingual",
+          "geography": "Maharashtra",
+          "verified_on": "2026-12-15"
+        }
+      ],
+      "limitations": [
+        {
+          "text": {
+            "en": "The department checks area funded under other schemes and the eligible remaining area.",
+            "hi": "विभाग दूसरी योजनाओं से सहायता पाए रकबे और बचे हुए पात्र रकबे की जाँच करता है।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "application_url": "https://mahadbt.maharashtra.gov.in/farmer/Agrilogin/Agrilogin"
+    },
+    {
+      "id": "maharashtra-state-farm-mechanization",
+      "official_name": "State Agriculture Mechanization Scheme",
+      "name": {
+        "en": "Maharashtra State Agriculture Mechanization Scheme",
+        "hi": "महाराष्ट्र राज्य कृषि यंत्रीकरण योजना"
+      },
+      "department": {
+        "en": "Department of Agriculture, Government of Maharashtra",
+        "hi": "कृषि विभाग, महाराष्ट्र सरकार"
+      },
+      "category": "mechanization",
+      "scope": "state",
+      "states": [
+        "MH"
+      ],
+      "coverage": "selected_states",
+      "geography": {
+        "text": {
+          "en": "Applies in Maharashtra.",
+          "hi": "महाराष्ट्र में लागू।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "information_url": "https://mahadbt.maharashtra.gov.in/Farmer/SchemeData/SchemeData?str=E9DDFA703C38E51A147B39AD4D6A9082",
+      "description": {
+        "text": {
+          "en": "Maharashtra assistance for specified agricultural machinery or implements.",
+          "hi": "महाराष्ट्र में निर्धारित कृषि मशीन या उपकरण के लिए सहायता।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "beneficiaries": [
+        {
+          "text": {
+            "en": "Eligible Maharashtra farmers with records and qualifying equipment needs.",
+            "hi": "मान्य अभिलेख और पात्र उपकरण की ज़रूरत वाले महाराष्ट्र के किसान।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "benefits": [
+        {
+          "text": {
+            "en": "The component and applicable benefit table determine assistance for the approved equipment.",
+            "hi": "स्वीकृत उपकरण की सहायता उसके घटक और लागू लाभ तालिका से तय होती है।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "kind": "subsidy"
+        }
+      ],
+      "eligibility": {
+        "required": [
+          {
+            "text": {
+              "en": "The relevant farm or plot is in Maharashtra.",
+              "hi": "संबंधित खेत या भूखंड महाराष्ट्र में हो।"
+            },
+            "source_ids": [
+              "info"
+            ],
+            "field": "farm_state",
+            "operator": "one_of",
+            "operand": [
+              "MH"
+            ]
+          }
+        ],
+        "alternatives": [],
+        "exclusions": [],
+        "official_checks": [
+          {
+            "text": {
+              "en": "Check component eligibility, prior assistance and approval before equipment purchase.",
+              "hi": "उपकरण खरीदने से पहले घटक की पात्रता, पहले मिला लाभ और पूर्व स्वीकृति जाँचें।"
+            },
+            "source_ids": [
+              "info"
+            ]
+          }
+        ],
+        "unknown_information": []
+      },
+      "explicit_exclusions": [
+        {
+          "text": {
+            "en": "Repeat assistance for the same implement within the ten-year period is barred by the published component rules.",
+            "hi": "प्रकाशित नियमों के अनुसार उसी उपकरण के लिए दस वर्ष के भीतर दोबारा सहायता नहीं मिलती।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "required_documents": [
+        {
+          "text": {
+            "en": "Applicable identification and 7/12 and 8-A land extracts, implement quotation, and prescribed pre-approval papers.",
+            "hi": "लागू पहचान दस्तावेज़, 7/12 और 8-अ भूमि अभिलेख, उपकरण का मूल्य-प्रस्ताव और निर्धारित पूर्व-स्वीकृति पत्र।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "conditional_documents": [
+        {
+          "text": {
+            "en": "Category certificate.",
+            "hi": "श्रेणी प्रमाणपत्र।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "when": {
+            "en": "For applicants claiming the respective notified Scheduled Caste or Scheduled Tribe category.",
+            "hi": "संबंधित अधिसूचित अनुसूचित जाति या जनजाति की श्रेणी में आवेदन करने पर।"
+          }
+        },
+        {
+          "text": {
+            "en": "Proof of the relevant family-owned tractor.",
+            "hi": "परिवार के संबंधित ट्रैक्टर का प्रमाण।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "when": {
+            "en": "For a tractor-driven implement where that tractor is the qualifying equipment.",
+            "hi": "जब ट्रैक्टर से चलने वाले उपकरण की पात्रता उस ट्रैक्टर पर निर्भर हो।"
+          }
+        }
+      ],
+      "application_steps": [
+        {
+          "text": {
+            "en": "Use the official MahaDBT farmer portal to check the component and follow its current official process.",
+            "hi": "घटक की स्थिति देखने और मौजूदा प्रक्रिया के लिए आधिकारिक महाडीबीटी किसान पोर्टल इस्तेमाल करें।"
+          },
+          "source_ids": [
+            "info",
+            "app"
+          ]
+        }
+      ],
+      "status": "active",
+      "status_note": {
+        "text": {
+          "en": "The Maharashtra farmer portal lists this state scheme.",
+          "hi": "महाराष्ट्र किसान पोर्टल इस राज्य योजना को सूचीबद्ध करता है।"
+        },
+        "source_ids": [
+          "info",
+          "app"
+        ]
+      },
+      "application_window": {
+        "status": "unverified",
+        "text": {
+          "en": "The shared official portal is available. Confirm current component intake before applying.",
+          "hi": "साझा आधिकारिक पोर्टल उपलब्ध है। आवेदन से पहले घटक में नए आवेदन की पुष्टि करें।"
+        },
+        "source_ids": [
+          "info",
+          "app"
+        ]
+      },
+      "last_verified": "2026-12-15",
+      "sources": [
+        {
+          "id": "info",
+          "title": "MahaDBT State Agriculture Mechanization component rules",
+          "publisher": "Department of Agriculture, Government of Maharashtra",
+          "url": "https://mahadbt.maharashtra.gov.in/Farmer/SchemeData/SchemeData?str=E9DDFA703C38E51A147B39AD4D6A9082",
+          "language": "multilingual",
+          "geography": "Maharashtra",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "id": "app",
+          "title": "MahaDBT official farmer portal and AgriStack guidance",
+          "publisher": "Department of Agriculture, Government of Maharashtra",
+          "url": "https://mahadbt.maharashtra.gov.in/farmer/Agrilogin/Agrilogin",
+          "language": "multilingual",
+          "geography": "Maharashtra",
+          "verified_on": "2026-12-15"
+        }
+      ],
+      "limitations": [
+        {
+          "text": {
+            "en": "Rates and supported machinery can vary by component and notification.",
+            "hi": "दरें और पात्र मशीनें घटक और अधिसूचना के अनुसार बदल सकती हैं।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "application_url": "https://mahadbt.maharashtra.gov.in/farmer/Agrilogin/Agrilogin"
+    },
+    {
+      "id": "per-drop-more-crop",
+      "official_name": "Per Drop More Crop under PM-RKVY",
+      "name": {
+        "en": "Per Drop More Crop (PDMC)",
+        "hi": "प्रति बूंद अधिक फसल (पीडीएमसी)"
+      },
+      "department": {
+        "en": "Department of Agriculture and Farmers Welfare",
+        "hi": "कृषि एवं किसान कल्याण विभाग"
+      },
+      "category": "irrigation",
+      "scope": "central",
+      "states": [],
+      "coverage": "notified_areas",
+      "geography": {
+        "text": {
+          "en": "Central framework, with state implementation and local availability.",
+          "hi": "केंद्रीय रूपरेखा, राज्य के कार्यान्वयन और स्थानीय उपलब्धता के अनुसार।"
+        },
+        "source_ids": [
+          "info",
+          "framework"
+        ]
+      },
+      "information_url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2297651&lang=1&reg=48",
+      "description": {
+        "text": {
+          "en": "Supports micro-irrigation to improve farm water-use efficiency.",
+          "hi": "खेती में पानी का बेहतर उपयोग करने के लिए सूक्ष्म सिंचाई में सहायता।"
+        },
+        "source_ids": [
+          "info",
+          "framework"
+        ]
+      },
+      "beneficiaries": [
+        {
+          "text": {
+            "en": "Farmers whose drip or sprinkler project fits the state implementation rules.",
+            "hi": "जिन किसानों की ड्रिप या स्प्रिंकलर परियोजना राज्य के नियमों के अनुरूप हो।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "benefits": [
+        {
+          "text": {
+            "en": "55% of indicative unit cost for small and marginal farmers, subject to applicable rules.",
+            "hi": "लागू नियमों के तहत छोटे और सीमांत किसानों के लिए सांकेतिक इकाई लागत का 55%।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "kind": "percentage_subsidy",
+          "amount": 55,
+          "unit": "percent",
+          "basis": "indicative_unit_cost"
+        },
+        {
+          "text": {
+            "en": "45% of indicative unit cost for other farmers, subject to applicable rules.",
+            "hi": "लागू नियमों के तहत अन्य किसानों के लिए सांकेतिक इकाई लागत का 45%।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "kind": "percentage_subsidy",
+          "amount": 45,
+          "unit": "percent",
+          "basis": "indicative_unit_cost"
+        }
+      ],
+      "eligibility": {
+        "required": [],
+        "alternatives": [],
+        "exclusions": [],
+        "official_checks": [
+          {
+            "text": {
+              "en": "Confirm farmer category, applicable area, technical eligibility and benchmark cost with the state agency.",
+              "hi": "किसान श्रेणी, लागू क्षेत्र, तकनीकी पात्रता और मानक लागत की पुष्टि राज्य एजेंसी से करें।"
+            },
+            "source_ids": [
+              "info"
+            ]
+          }
+        ],
+        "unknown_information": []
+      },
+      "explicit_exclusions": [],
+      "required_documents": [],
+      "conditional_documents": [],
+      "application_steps": [
+        {
+          "text": {
+            "en": "Ask the state agriculture or horticulture department for the micro-irrigation component and its current procedure.",
+            "hi": "राज्य के कृषि या उद्यान विभाग से सूक्ष्म सिंचाई घटक और उसकी मौजूदा प्रक्रिया पूछें।"
+          },
+          "source_ids": [
+            "info",
+            "framework"
+          ]
+        }
+      ],
+      "status": "active",
+      "status_note": {
+        "text": {
+          "en": "The 2026 government update identifies PDMC as operational under PM-RKVY.",
+          "hi": "2026 की सरकारी जानकारी में पीडीएमसी को पीएम-आरकेवीवाई के अंतर्गत चालू बताया गया है।"
+        },
+        "source_ids": [
+          "info",
+          "framework"
+        ]
+      },
+      "application_window": {
+        "status": "local_schedule",
+        "text": {
+          "en": "Check the state implementing department for intake and local components.",
+          "hi": "आवेदन और स्थानीय घटकों की जानकारी राज्य के कार्यान्वयन विभाग से लें।"
+        },
+        "source_ids": [
+          "info",
+          "framework"
+        ]
+      },
+      "last_verified": "2026-12-15",
+      "sources": [
+        {
+          "id": "info",
+          "title": "2026 parliamentary update on Per Drop More Crop and micro-irrigation",
+          "publisher": "Press Information Bureau, Government of India",
+          "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2297651&lang=1&reg=48",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "id": "framework",
+          "title": "PM-RKVY components and restructuring",
+          "publisher": "Press Information Bureau, Government of India",
+          "url": "https://www.pib.gov.in/PressNoteDetails.aspx?ModuleId=3&NoteId=159757&id=159757&lang=1&reg=46",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15",
+          "published_on": "2026-08-29"
+        }
+      ],
+      "limitations": [
+        {
+          "text": {
+            "en": "The percentages refer to indicative unit cost. The state may apply separate ceilings or top-ups.",
+            "hi": "प्रतिशत सांकेतिक इकाई लागत पर हैं। राज्य की अलग सीमा या अतिरिक्त सहायता हो सकती है।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pm-fasal-bima",
+      "official_name": "Pradhan Mantri Fasal Bima Yojana (PMFBY)",
+      "name": {
+        "en": "PM Fasal Bima Yojana (PMFBY)",
+        "hi": "प्रधानमंत्री फसल बीमा योजना (पीएमएफबीवाई)"
+      },
+      "department": {
+        "en": "Department of Agriculture and Farmers Welfare",
+        "hi": "कृषि एवं किसान कल्याण विभाग"
+      },
+      "category": "insurance",
+      "scope": "central",
+      "states": [],
+      "coverage": "notified_areas",
+      "geography": {
+        "text": {
+          "en": "India, only for crops and areas notified by participating authorities.",
+          "hi": "भारत में केवल भाग लेने वाले प्राधिकरणों की अधिसूचित फसलों और क्षेत्रों के लिए।"
+        },
+        "source_ids": [
+          "updates"
+        ]
+      },
+      "information_url": "https://www.pib.gov.in/PressNoteDetails.aspx?ModuleId=3&NoteId=159760&lang=3&reg=3",
+      "description": {
+        "text": {
+          "en": "Crop insurance against defined losses for notified crops and areas.",
+          "hi": "अधिसूचित फसलों और क्षेत्रों में तय तरह के नुकसान के लिए फसल बीमा।"
+        },
+        "source_ids": [
+          "info",
+          "updates"
+        ]
+      },
+      "beneficiaries": [
+        {
+          "text": {
+            "en": "Cultivators of notified crops, including eligible tenants and sharecroppers with accepted proof.",
+            "hi": "अधिसूचित फसल उगाने वाले किसान, मान्य प्रमाण वाले पात्र पट्टेदार और बटाईदार भी।"
+          },
+          "source_ids": [
+            "rules",
+            "updates"
+          ]
+        }
+      ],
+      "benefits": [
+        {
+          "text": {
+            "en": "Claims depend on insured crop, covered event, applicable notification and assessment.",
+            "hi": "दावा बीमित फसल, कवर किए गए नुकसान, अधिसूचना और आकलन पर निर्भर है।"
+          },
+          "source_ids": [
+            "info",
+            "updates"
+          ],
+          "kind": "insurance_coverage"
+        }
+      ],
+      "eligibility": {
+        "required": [],
+        "alternatives": [],
+        "exclusions": [],
+        "official_checks": [
+          {
+            "text": {
+              "en": "Verify the notified crop, locality, season and insurable interest with the official insurer or agency.",
+              "hi": "अधिसूचित फसल, स्थान, मौसम और बीमा योग्य हित की पुष्टि बीमा कंपनी या सरकारी एजेंसी से करें।"
+            },
+            "source_ids": [
+              "updates",
+              "rules"
+            ]
+          }
+        ],
+        "unknown_information": []
+      },
+      "explicit_exclusions": [
+        {
+          "text": {
+            "en": "Crops and areas outside the applicable notification are outside this cover.",
+            "hi": "लागू अधिसूचना से बाहर की फसल या जगह इस बीमा में शामिल नहीं है।"
+          },
+          "source_ids": [
+            "info",
+            "rules"
+          ]
+        }
+      ],
+      "required_documents": [],
+      "conditional_documents": [
+        {
+          "text": {
+            "en": "Evidence of tenancy, crop or cultivation accepted by the state.",
+            "hi": "राज्य द्वारा मान्य पट्टेदारी, फसल या खेती का प्रमाण।"
+          },
+          "source_ids": [
+            "rules"
+          ],
+          "when": {
+            "en": "Where the farmer does not use an ownership record as evidence.",
+            "hi": "जब किसान भूमि स्वामित्व अभिलेख को प्रमाण के रूप में नहीं देता।"
+          }
+        }
+      ],
+      "application_steps": [
+        {
+          "text": {
+            "en": "Check the current notification on the National Crop Insurance Portal and use the enrollment channel it designates.",
+            "hi": "राष्ट्रीय फसल बीमा पोर्टल पर मौजूदा अधिसूचना देखें और उसी में बताया गया पंजीकरण माध्यम अपनाएँ।"
+          },
+          "source_ids": [
+            "portal",
+            "updates"
+          ]
+        }
+      ],
+      "status": "active",
+      "status_note": {
+        "text": {
+          "en": "Current national implementation is evidenced for 2026–27.",
+          "hi": "2026–27 में राष्ट्रीय स्तर पर योजना के कार्यान्वयन का प्रमाण उपलब्ध है।"
+        },
+        "source_ids": [
+          "info",
+          "updates"
+        ]
+      },
+      "application_window": {
+        "status": "local_schedule",
+        "text": {
+          "en": "Enrollment follows the applicable state, crop and season notification.",
+          "hi": "पंजीकरण की अवधि राज्य, फसल और मौसम की अधिसूचना से तय होती है।"
+        },
+        "source_ids": [
+          "updates",
+          "portal"
+        ]
+      },
+      "last_verified": "2026-12-15",
+      "sources": [
+        {
+          "id": "info",
+          "title": "PMFBY implementation and crop-loss coverage",
+          "publisher": "Press Information Bureau, Government of India",
+          "url": "https://www.pib.gov.in/PressNoteDetails.aspx?ModuleId=3&NoteId=159760&lang=3&reg=3",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15",
+          "guideline_version": "2026 implementation note"
+        },
+        {
+          "id": "rules",
+          "title": "National Crop Insurance Portal, 2023 Operational Guidelines of PMFBY",
+          "publisher": "Department of Agriculture and Farmers Welfare",
+          "url": "https://pmfby.gov.in/downloads",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15",
+          "guideline_version": "Operational Guidelines 2023, section 3 (farmer coverage)"
+        },
+        {
+          "id": "updates",
+          "title": "2026 national implementation and state participation update",
+          "publisher": "Press Information Bureau, Government of India",
+          "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2304549&lang=1&reg=48",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "id": "portal",
+          "title": "National Crop Insurance Portal",
+          "publisher": "Department of Agriculture and Farmers Welfare",
+          "url": "https://pmfby.gov.in/",
+          "language": "multilingual",
+          "geography": "India",
+          "verified_on": "2026-12-15"
+        }
+      ],
+      "limitations": [
+        {
+          "text": {
+            "en": "A national announcement cannot establish availability for a particular district or deadline.",
+            "hi": "राष्ट्रीय घोषणा से किसी जिले में उपलब्धता या अंतिम तारीख़ तय नहीं होती।"
+          },
+          "source_ids": [
+            "updates"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pm-kisan",
+      "official_name": "Pradhan Mantri Kisan Samman Nidhi (PM-KISAN)",
+      "name": {
+        "en": "PM-KISAN Samman Nidhi",
+        "hi": "पीएम-किसान सम्मान निधि"
+      },
+      "department": {
+        "en": "Department of Agriculture and Farmers Welfare",
+        "hi": "कृषि एवं किसान कल्याण विभाग"
+      },
+      "category": "income_support",
+      "scope": "central",
+      "states": [],
+      "coverage": "national",
+      "geography": {
+        "text": {
+          "en": "National scheme for eligible applicants in India.",
+          "hi": "भारत में पात्र आवेदकों के लिए राष्ट्रीय योजना।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "information_url": "https://www.pmkisan.gov.in/",
+      "description": {
+        "text": {
+          "en": "Income support for eligible landholding farmer families.",
+          "hi": "पात्र भूमिधारी किसान परिवारों के लिए आय सहायता।"
+        },
+        "source_ids": [
+          "info",
+          "rules"
+        ]
+      },
+      "beneficiaries": [
+        {
+          "text": {
+            "en": "Landholding farmer families, subject to official exclusions.",
+            "hi": "सरकारी अपवर्जन लागू होने के बाद पात्र भूमिधारी किसान परिवार।"
+          },
+          "source_ids": [
+            "rules"
+          ]
+        }
+      ],
+      "benefits": [
+        {
+          "text": {
+            "en": "₹6,000 per eligible family per year, paid in three equal instalments.",
+            "hi": "पात्र परिवार को सालाना ₹6,000, तीन बराबर किस्तों में।"
+          },
+          "source_ids": [
+            "info",
+            "continuation"
+          ],
+          "kind": "fixed_payment",
+          "amount": 6000,
+          "unit": "INR",
+          "basis": "per_year"
+        }
+      ],
+      "eligibility": {
+        "required": [
+          {
+            "text": {
+              "en": "The farmer family holds cultivable land in official records.",
+              "hi": "किसान परिवार के नाम खेती योग्य भूमि सरकारी अभिलेख में दर्ज हो।"
+            },
+            "source_ids": [
+              "rules"
+            ],
+            "field": "land_tenure",
+            "operator": "one_of",
+            "operand": [
+              "owner"
+            ]
+          }
+        ],
+        "alternatives": [],
+        "exclusions": [
+          {
+            "text": {
+              "en": "A family member paid income tax in the last assessment year.",
+              "hi": "पिछले निर्धारण वर्ष में परिवार के किसी सदस्य ने आयकर दिया हो।"
+            },
+            "source_ids": [
+              "rules"
+            ],
+            "field": "income_taxpayer",
+            "operator": "equals",
+            "operand": true
+          }
+        ],
+        "official_checks": [
+          {
+            "text": {
+              "en": "The State or UT verifies the family, recorded land and all official exclusion categories.",
+              "hi": "राज्य या केंद्रशासित प्रदेश परिवार, भूमि अभिलेख और सभी सरकारी अपवर्जनों की जाँच करता है।"
+            },
+            "source_ids": [
+              "rules"
+            ]
+          }
+        ],
+        "unknown_information": []
+      },
+      "explicit_exclusions": [
+        {
+          "text": {
+            "en": "Institutional landholders are excluded.",
+            "hi": "संस्थागत भूमिधारक शामिल नहीं हैं।"
+          },
+          "source_ids": [
+            "rules"
+          ]
+        },
+        {
+          "text": {
+            "en": "Specified public-office holders, certain service or pension categories and named practising professions are excluded, subject to the guideline exceptions.",
+            "hi": "निर्दिष्ट पदाधिकारी, सेवा या पेंशन की कुछ श्रेणियाँ और सूचीबद्ध पेशेवर शामिल नहीं हैं। दिशानिर्देशों में दिए अपवाद लागू हैं।"
+          },
+          "source_ids": [
+            "rules"
+          ]
+        }
+      ],
+      "required_documents": [
+        {
+          "text": {
+            "en": "Land record and identification or payment documentation requested by the official registration process.",
+            "hi": "आधिकारिक पंजीकरण में माँगे गए भूमि अभिलेख, पहचान और भुगतान संबंधी दस्तावेज़।"
+          },
+          "source_ids": [
+            "rules"
+          ]
+        }
+      ],
+      "conditional_documents": [],
+      "application_steps": [
+        {
+          "text": {
+            "en": "Open Farmers Corner on the official portal and use New Farmer Registration, or ask the designated local office for help.",
+            "hi": "आधिकारिक पोर्टल के किसान कॉर्नर में नया किसान पंजीकरण चुनें या नामित स्थानीय कार्यालय से मदद लें।"
+          },
+          "source_ids": [
+            "info",
+            "rules",
+            "registration"
+          ]
+        }
+      ],
+      "status": "active",
+      "status_note": {
+        "text": {
+          "en": "Cabinet continuation covers financial years 2026–27 through 2030–31.",
+          "hi": "मंत्रिमंडल ने वित्त वर्ष 2026–27 से 2030–31 तक योजना जारी रखने को मंज़ूरी दी है।"
+        },
+        "source_ids": [
+          "continuation"
+        ]
+      },
+      "application_window": {
+        "status": "unverified",
+        "text": {
+          "en": "The portal advertises new farmer registration. FutureCrop has not verified a dated application window.",
+          "hi": "पोर्टल पर नए किसान का पंजीकरण उपलब्ध बताया गया है। FutureCrop ने आवेदन की तारीख़ों की पुष्टि नहीं की है।"
+        },
+        "source_ids": [
+          "info",
+          "registration"
+        ]
+      },
+      "last_verified": "2026-12-15",
+      "sources": [
+        {
+          "id": "info",
+          "title": "PM-KISAN scheme portal",
+          "publisher": "Department of Agriculture and Farmers Welfare",
+          "url": "https://www.pmkisan.gov.in/",
+          "language": "multilingual",
+          "geography": "India",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "id": "rules",
+          "title": "Revised PM-KISAN operational guidelines",
+          "publisher": "Department of Agriculture and Farmers Welfare",
+          "url": "https://www.pmkisan.gov.in/Documents/RevisedPM-KISANOperationalGuidelines%28English%29.pdf",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15",
+          "guideline_version": "Revised operational guidelines"
+        },
+        {
+          "id": "continuation",
+          "title": "Cabinet approval for PM-KISAN from 2026–27 to 2030–31",
+          "publisher": "Press Information Bureau, Government of India",
+          "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2292460&lang=1&reg=6",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15",
+          "published_on": "2026-07-31"
+        },
+        {
+          "id": "registration",
+          "title": "PM-KISAN New Farmer Registration",
+          "publisher": "Department of Agriculture and Farmers Welfare",
+          "url": "https://www.pmkisan.gov.in/RegistrationFormupdated.aspx",
+          "language": "multilingual",
+          "geography": "India",
+          "verified_on": "2026-12-15"
+        }
+      ],
+      "limitations": [
+        {
+          "text": {
+            "en": "Registration and individual payments depend on government verification.",
+            "hi": "पंजीकरण और व्यक्तिगत भुगतान सरकारी सत्यापन पर निर्भर हैं।"
+          },
+          "source_ids": [
+            "rules"
+          ]
+        }
+      ],
+      "effective_from": "2026-04-01",
+      "effective_until": "2031-03-31",
+      "application_url": "https://www.pmkisan.gov.in/RegistrationFormupdated.aspx"
+    },
+    {
+      "id": "pm-kisan-maandhan",
+      "official_name": "Pradhan Mantri Kisan Maandhan Yojana (PM-KMY)",
+      "name": {
+        "en": "PM Kisan Maandhan Yojana",
+        "hi": "प्रधानमंत्री किसान मानधन योजना"
+      },
+      "department": {
+        "en": "Department of Agriculture and Farmers Welfare",
+        "hi": "कृषि एवं किसान कल्याण विभाग"
+      },
+      "category": "pension",
+      "scope": "central",
+      "states": [],
+      "coverage": "national",
+      "geography": {
+        "text": {
+          "en": "National scheme for eligible applicants in India.",
+          "hi": "भारत में पात्र आवेदकों के लिए राष्ट्रीय योजना।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "information_url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2309204&lang=1&reg=6",
+      "description": {
+        "text": {
+          "en": "Voluntary contributory pension for eligible small and marginal landholding farmers.",
+          "hi": "पात्र लघु और सीमांत भूमिधारी किसानों के लिए स्वैच्छिक अंशदायी पेंशन।"
+        },
+        "source_ids": [
+          "info",
+          "rules"
+        ]
+      },
+      "beneficiaries": [
+        {
+          "text": {
+            "en": "Small and marginal landholding farmers in the eligible entry-age range.",
+            "hi": "प्रवेश की पात्र आयु वाले लघु और सीमांत भूमिधारी किसान।"
+          },
+          "source_ids": [
+            "rules"
+          ]
+        }
+      ],
+      "benefits": [
+        {
+          "text": {
+            "en": "Minimum assured pension under the scheme: ₹3,000 per month after age 60, subject to scheme conditions and contributions.",
+            "hi": "योजना की शर्तें और अंशदान पूरे होने पर 60 वर्ष की आयु के बाद न्यूनतम ₹3,000 मासिक पेंशन।"
+          },
+          "source_ids": [
+            "info",
+            "rules"
+          ],
+          "kind": "fixed_payment",
+          "amount": 3000,
+          "unit": "INR",
+          "basis": "per_month"
+        }
+      ],
+      "eligibility": {
+        "required": [
+          {
+            "text": {
+              "en": "Entry age is at least 18 years.",
+              "hi": "प्रवेश की आयु कम से कम 18 वर्ष हो।"
+            },
+            "source_ids": [
+              "rules"
+            ],
+            "field": "age_years",
+            "operator": "at_least",
+            "operand": 18
+          },
+          {
+            "text": {
+              "en": "Entry age is at most 40 years.",
+              "hi": "प्रवेश की आयु अधिकतम 40 वर्ष हो।"
+            },
+            "source_ids": [
+              "rules"
+            ],
+            "field": "age_years",
+            "operator": "at_most",
+            "operand": 40
+          },
+          {
+            "text": {
+              "en": "Cultivable holding is up to two hectares in the relevant official records.",
+              "hi": "संबंधित सरकारी अभिलेख में खेती योग्य जोत दो हेक्टेयर तक हो।"
+            },
+            "source_ids": [
+              "rules"
+            ],
+            "field": "landholding_hectares",
+            "operator": "at_most",
+            "operand": 2
+          },
+          {
+            "text": {
+              "en": "The applicant is a landholding farmer.",
+              "hi": "आवेदक भूमिधारी किसान हो।"
+            },
+            "source_ids": [
+              "rules"
+            ],
+            "field": "land_tenure",
+            "operator": "one_of",
+            "operand": [
+              "owner"
+            ]
+          }
+        ],
+        "alternatives": [],
+        "exclusions": [],
+        "official_checks": [
+          {
+            "text": {
+              "en": "Confirm cultivable holding in the relevant state records, exclusions and the contribution schedule at enrollment.",
+              "hi": "नामांकन के समय राज्य अभिलेख में खेती योग्य जोत, अपवर्जन और अंशदान की दर की पुष्टि करें।"
+            },
+            "source_ids": [
+              "info",
+              "rules"
+            ]
+          }
+        ],
+        "unknown_information": []
+      },
+      "explicit_exclusions": [
+        {
+          "text": {
+            "en": "Specified statutory social security participation and other exclusion categories apply.",
+            "hi": "निर्दिष्ट वैधानिक सामाजिक सुरक्षा योजनाओं में शामिल लोगों और अन्य सूचीबद्ध श्रेणियों पर अपवर्जन लागू हैं।"
+          },
+          "source_ids": [
+            "rules"
+          ]
+        }
+      ],
+      "required_documents": [
+        {
+          "text": {
+            "en": "Identity and bank-payment documents requested by the CSC, for use only in the official process.",
+            "hi": "सीएससी द्वारा माँगे गए पहचान और बैंक भुगतान दस्तावेज़, केवल आधिकारिक प्रक्रिया के लिए।"
+          },
+          "source_ids": [
+            "rules"
+          ]
+        }
+      ],
+      "conditional_documents": [],
+      "application_steps": [
+        {
+          "text": {
+            "en": "Ask a Common Service Centre (CSC) about PM-KMY enrollment and the monthly contribution applicable at your entry age.",
+            "hi": "कॉमन सर्विस सेंटर (सीएससी) से पीएम-केएमवाई नामांकन और प्रवेश आयु के अनुसार मासिक अंशदान की जानकारी लें।"
+          },
+          "source_ids": [
+            "rules"
+          ]
+        }
+      ],
+      "status": "active",
+      "status_note": {
+        "text": {
+          "en": "Government implementation and enrollment totals were reported in 2026.",
+          "hi": "2026 में सरकार ने योजना के कार्यान्वयन और नामांकन की जानकारी जारी की।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "application_window": {
+        "status": "unverified",
+        "text": {
+          "en": "The official FAQ identifies CSC enrollment. Current service availability should be checked with the CSC.",
+          "hi": "सरकारी प्रश्नोत्तरी में सीएससी से नामांकन बताया गया है। मौजूदा उपलब्धता सीएससी से पूछें।"
+        },
+        "source_ids": [
+          "rules"
+        ]
+      },
+      "last_verified": "2026-12-15",
+      "sources": [
+        {
+          "id": "info",
+          "title": "PM-KMY 2026 implementation update",
+          "publisher": "Press Information Bureau, Government of India",
+          "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2309204&lang=1&reg=6",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "id": "rules",
+          "title": "PM-KMY official eligibility and enrollment FAQ",
+          "publisher": "Press Information Bureau, Government of India",
+          "url": "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2022/jan/doc20221185101.pdf",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15",
+          "guideline_version": "2022 official FAQ"
+        }
+      ],
+      "limitations": [
+        {
+          "text": {
+            "en": "The stated payment is a pension after 60 under the scheme conditions. Contribution varies with entry age.",
+            "hi": "बताई गई राशि योजना की शर्तों पर 60 वर्ष के बाद की पेंशन है। अंशदान प्रवेश आयु के अनुसार बदलता है।"
+          },
+          "source_ids": [
+            "info",
+            "rules"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pm-kusum",
+      "official_name": "Pradhan Mantri Kisan Urja Suraksha evam Utthaan Mahabhiyan (PM-KUSUM)",
+      "name": {
+        "en": "PM-KUSUM",
+        "hi": "पीएम-कुसुम"
+      },
+      "department": {
+        "en": "Ministry of New and Renewable Energy",
+        "hi": "नवीन और नवीकरणीय ऊर्जा मंत्रालय"
+      },
+      "category": "energy",
+      "scope": "central",
+      "states": [],
+      "coverage": "notified_areas",
+      "geography": {
+        "text": {
+          "en": "India, implemented subject to state and component-specific approvals.",
+          "hi": "भारत में राज्य और घटक की मंज़ूरी के अनुसार लागू।"
+        },
+        "source_ids": [
+          "info",
+          "closure"
+        ]
+      },
+      "information_url": "https://apipmk.mnre.gov.in/api/Master_Document_Landing/SliderImage?docid=208&docspid=41",
+      "description": {
+        "text": {
+          "en": "Solar energy support for agricultural pumps and eligible decentralized projects under component-specific rules.",
+          "hi": "घटक के नियमों के अनुसार कृषि पंपों और पात्र विकेंद्रीकृत परियोजनाओं के लिए सौर ऊर्जा सहायता।"
+        },
+        "source_ids": [
+          "info",
+          "closure"
+        ]
+      },
+      "beneficiaries": [
+        {
+          "text": {
+            "en": "Existing eligible projects covered by MNRE and state implementation orders.",
+            "hi": "मंत्रालय और राज्य के कार्यान्वयन आदेशों में शामिल मौजूदा पात्र परियोजनाएँ।"
+          },
+          "source_ids": [
+            "info",
+            "earlier"
+          ]
+        }
+      ],
+      "benefits": [
+        {
+          "text": {
+            "en": "Support and milestones depend on the component and the applicable sanction. No current subsidy quote is provided here.",
+            "hi": "सहायता और समयसीमा घटक और लागू मंज़ूरी पर निर्भर हैं। यहाँ मौजूदा अनुदान दर नहीं दी गई है।"
+          },
+          "source_ids": [
+            "info",
+            "closure"
+          ],
+          "kind": "subsidy"
+        }
+      ],
+      "eligibility": {
+        "required": [],
+        "alternatives": [],
+        "exclusions": [],
+        "official_checks": [
+          {
+            "text": {
+              "en": "The state agency verifies the component, earlier approvals and applicable project milestone.",
+              "hi": "राज्य एजेंसी लागू घटक, पिछली मंज़ूरी और परियोजना की समयसीमा की जाँच करती है।"
+            },
+            "source_ids": [
+              "info",
+              "closure",
+              "earlier"
+            ]
+          }
+        ],
+        "unknown_information": []
+      },
+      "explicit_exclusions": [],
+      "required_documents": [],
+      "conditional_documents": [],
+      "application_steps": [
+        {
+          "text": {
+            "en": "Ask the state implementing agency for a current notification before applying or making any payment.",
+            "hi": "आवेदन या कोई भुगतान करने से पहले राज्य कार्यान्वयन एजेंसी से मौजूदा अधिसूचना माँगें।"
+          },
+          "source_ids": [
+            "info",
+            "closure"
+          ]
+        }
+      ],
+      "status": "review_required",
+      "status_note": {
+        "text": {
+          "en": "Current memoranda concern eligible existing projects and do not establish a fresh intake.",
+          "hi": "वर्तमान ज्ञापन पात्र मौजूदा परियोजनाओं पर हैं। उनसे नए आवेदन शुरू होने की पुष्टि नहीं होती।"
+        },
+        "source_ids": [
+          "info",
+          "closure",
+          "earlier"
+        ]
+      },
+      "application_window": {
+        "status": "unverified",
+        "text": {
+          "en": "A new farmer application window was not verified.",
+          "hi": "किसानों के नए आवेदन की अवधि की पुष्टि नहीं हुई है।"
+        },
+        "source_ids": [
+          "info",
+          "closure"
+        ]
+      },
+      "last_verified": "2026-12-15",
+      "sources": [
+        {
+          "id": "info",
+          "title": "MNRE clarification on completion of eligible PM-KUSUM projects",
+          "publisher": "Ministry of New and Renewable Energy",
+          "url": "https://apipmk.mnre.gov.in/api/Master_Document_Landing/SliderImage?docid=208&docspid=41",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "id": "closure",
+          "title": "MNRE update covering the 25 November 2026 PM-KUSUM financial closure memorandum",
+          "publisher": "Ministry of New and Renewable Energy",
+          "url": "https://mnre.gov.in/static/uploads/2026/12/489e528f9cdb91c1248287fe7312fee4.pdf#page=5",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "id": "earlier",
+          "title": "MNRE extension for specified projects with eligible prior agreements",
+          "publisher": "Ministry of New and Renewable Energy",
+          "url": "https://apipmk.mnre.gov.in/api/Master_Document_Landing/SliderImage?docid=202&docspid=41",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15",
+          "published_on": "2026-05-25"
+        }
+      ],
+      "limitations": [
+        {
+          "text": {
+            "en": "An extension for financial closure or project completion does not imply that new farmer applications are accepted.",
+            "hi": "वित्तीय समापन या परियोजना पूरी करने की अवधि बढ़ने से नए किसान आवेदन स्वीकार होने की पुष्टि नहीं होती।"
+          },
+          "source_ids": [
+            "info",
+            "closure"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "soil-health-card",
+      "official_name": "Soil Health Card (SHC)",
+      "name": {
+        "en": "Soil Health Card",
+        "hi": "मृदा स्वास्थ्य कार्ड"
+      },
+      "department": {
+        "en": "Department of Agriculture and Farmers Welfare",
+        "hi": "कृषि एवं किसान कल्याण विभाग"
+      },
+      "category": "soil_health",
+      "scope": "central",
+      "states": [],
+      "coverage": "national",
+      "geography": {
+        "text": {
+          "en": "National scheme for eligible applicants in India.",
+          "hi": "भारत में पात्र आवेदकों के लिए राष्ट्रीय योजना।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "information_url": "https://soilhealth.dac.gov.in/files/FAQ_Final_English.pdf",
+      "description": {
+        "text": {
+          "en": "A soil-test report with nutrient and fertilizer guidance for the sampled field.",
+          "hi": "जिस खेत से नमूना लिया गया है, उसकी मिट्टी की जाँच और पोषक तत्व व उर्वरक संबंधी सलाह।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      },
+      "beneficiaries": [
+        {
+          "text": {
+            "en": "Farmers whose field samples are collected or tested through the local program.",
+            "hi": "स्थानीय कार्यक्रम के तहत जिन किसानों के खेत से नमूना लिया या जाँचा जाता है।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        }
+      ],
+      "benefits": [
+        {
+          "text": {
+            "en": "A soil health report based on up to the 12 standard parameters described in the FAQ.",
+            "hi": "प्रश्नोत्तरी में बताए गए 12 तय मानकों पर आधारित मृदा स्वास्थ्य रिपोर्ट।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "kind": "nonfinancial"
+        }
+      ],
+      "eligibility": {
+        "required": [],
+        "alternatives": [],
+        "exclusions": [],
+        "official_checks": [
+          {
+            "text": {
+              "en": "The local department administers sample collection, testing and delivery of results.",
+              "hi": "नमूना लेना, जाँच और परिणाम देना स्थानीय विभाग के माध्यम से होता है।"
+            },
+            "source_ids": [
+              "info"
+            ]
+          }
+        ],
+        "unknown_information": []
+      },
+      "explicit_exclusions": [],
+      "required_documents": [],
+      "conditional_documents": [],
+      "application_steps": [
+        {
+          "text": {
+            "en": "Contact the local agriculture office or a designated soil-testing laboratory about the process for your field.",
+            "hi": "अपने खेत की मिट्टी की जाँच की प्रक्रिया स्थानीय कृषि कार्यालय या नामित प्रयोगशाला से पूछें।"
+          },
+          "source_ids": [
+            "info",
+            "operation"
+          ]
+        }
+      ],
+      "status": "active",
+      "status_note": {
+        "text": {
+          "en": "The 2026 ministry announcement confirms ongoing soil card delivery.",
+          "hi": "2026 की मंत्रालय घोषणा मृदा कार्ड सेवा जारी होने की पुष्टि करती है।"
+        },
+        "source_ids": [
+          "operation"
+        ]
+      },
+      "application_window": {
+        "status": "no_direct_application",
+        "text": {
+          "en": "This is a local testing and advisory service. Ask about sampling or laboratory access.",
+          "hi": "यह स्थानीय जाँच और सलाह की सेवा है। नमूना लेने या प्रयोगशाला की सुविधा के बारे में पूछें।"
+        },
+        "source_ids": [
+          "info",
+          "operation"
+        ]
+      },
+      "last_verified": "2026-12-15",
+      "sources": [
+        {
+          "id": "info",
+          "title": "Soil Health Card official FAQ",
+          "publisher": "Department of Agriculture and Farmers Welfare",
+          "url": "https://soilhealth.dac.gov.in/files/FAQ_Final_English.pdf",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15"
+        },
+        {
+          "id": "operation",
+          "title": "World Soil Day 2026 and Soil Health Entrepreneurs initiative",
+          "publisher": "Press Information Bureau, Government of India",
+          "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2346017&lang=1&reg=48",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15",
+          "published_on": "2026-12-05"
+        }
+      ],
+      "limitations": [
+        {
+          "text": {
+            "en": "Sampling access varies by location. The service gives field-specific guidance.",
+            "hi": "नमूना लेने की सुविधा जगह के अनुसार बदलती है। सलाह जाँचे गए खेत के लिए होती है।"
+          },
+          "source_ids": [
+            "info",
+            "operation"
+          ]
+        }
+      ]
+    }
+  ]
+}

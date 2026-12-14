@@ -271,3 +271,16 @@ Each surface has its own loading and failure state. The Dashboard retains its mo
 ## Reproduce the checks
 
 Run `uv run pytest -q` from `backend/` to exercise application failures with test-only routes. Run `npm test -- tests/api.test.ts` from `frontend/` after activating Node 24 and running `npm ci` for the isolated mocked Fetch checks. Run `npm test` for the full Vitest suite. See the [testing guide](TESTING.md).
+
+## Government Schemes catalog
+
+These public read-only routes extend the Planned Government Schemes Advisor module. They need no bearer token and return both `en` and `hi` text. The catalog is bundled data and does not query administering authorities at runtime. [Catalog methodology and coverage](GOVERNMENT_SCHEMES.md)
+
+| GET path under `/api/v1/schemes` | Contract |
+| --- | --- |
+| `/catalog` | Bilingual case-normalized token search via `q` (maximum 120 characters), plus optional `scope` (`central` or `state`), `state` (uppercase catalog code), `category`, and reviewed program `status`. Filters combine with AND. A state filter selects records explicitly covering that state. Search for central schemes separately. The page returns `catalog_version`, `items`, `total`, `limit` and `offset`, sorted by stable scheme ID. `limit` defaults to 10 and accepts 1–25. `offset` defaults to 0 and accepts 0–1000. No matches return an empty page. |
+| `/catalog/{scheme_id}` | A complete `scheme` and computed `freshness`, including bilingual claims, eligibility rule data, document guidance, official links, per-claim source IDs and source metadata. An unknown valid ID returns 404. |
+| `/filters` | Catalog-backed scopes, categories, program statuses, and bilingual state codes, with the catalog version. |
+| `/data/status` | Health of this catalog only. Returns 200 with `available`, `missing` or `invalid`, schema and catalog versions when loaded, record count, covered states, earliest and latest verification dates, review-required count, and bilingual attribution and limitations. |
+
+Catalog lists, details and filters return the shared 503 envelope for missing or invalid local data. Invalid request parameters use the shared 422 response. The source dates record actual verification. The response calculation uses India time and does not alter the recorded dates. Use `freshness.application_status` for the effective window state. Dates and approval still require official confirmation. [Review policy](GOVERNMENT_SCHEMES.md#catalog-service-and-review-policy)

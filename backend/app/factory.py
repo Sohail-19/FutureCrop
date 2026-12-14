@@ -17,6 +17,7 @@ from .modules.market.forecasts import ForecastRegistry, ForecastService
 from .modules.market.provider import create_ogd_client
 from .modules.market.repository import MarketRepository
 from .modules.market.service import MarketService
+from .modules.schemes.service import SchemeCatalog
 from .modules.system.router import router as system_router
 from .modules.weather.service import WeatherService, create_weather_client
 
@@ -82,6 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     application.state.settings = config
     application.state.firebase_auth = None
+    application.state.scheme_catalog = SchemeCatalog.load()
     application.include_router(system_router)
     application.include_router(api_router)
     return application

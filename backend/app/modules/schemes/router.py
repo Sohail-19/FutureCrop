@@ -1,4 +1,66 @@
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, Path, Query, Request
+
+from ...core.errors import ErrorResponse
 from ..schemas import ModuleId
 from ..status import create_status_router
+from .schemas import CatalogPage, Category, DataStatus, Filters, SchemeDetail, SchemeStatus, Scope
+from .service import CatalogUnavailable, SchemeCatalog
 
 router = create_status_router(ModuleId.SCHEMES)
+
+UNAVAILABLE = {503: {"model": ErrorResponse, "description": "Scheme catalog unavailable"}}
+
+
+def _service(request: Request) -> SchemeCatalog:
+    return request.app.state.scheme_catalog
+
+
+def _available(service: Annotated[SchemeCatalog, Depends(_service)]) -> SchemeCatalog:
+    try:
+        service.require_available()
+    except CatalogUnavailable:
+        raise HTTPException(status_code=503) from None
+    return service
+
+
+Service = Annotated[SchemeCatalog, Depends(_service)]
+AvailableService = Annotated[SchemeCatalog, Depends(_available)]
+
+
+@router.get("/catalog", response_model=CatalogPage, responses=UNAVAILABLE)
+def list_schemes(
+    service: AvailableService,
+    q: Annotated[str, Query(max_length=120)] = "",
+    scope: Scope | None = None,
+    state: Annotated[str | None, Query(pattern=r"^[A-Z]{2}$")] = None,
+    category: Category | None = None,
+    status: SchemeStatus | None = None,
+    limit: Annotated[int, Query(ge=1, le=25)] = 10,
+    offset: Annotated[int, Query(ge=0, le=1000)] = 0,
+) -> CatalogPage:
+    return service.search(query=q, scope=scope, state=state, category=category, status=status, limit=limit, offset=offset)
+
+
+@router.get("/catalog/{scheme_id}", response_model=SchemeDetail, responses={
+    **UNAVAILABLE, 404: {"model": ErrorResponse, "description": "Scheme identifier not found"},
+})
+def get_scheme(
+    scheme_id: Annotated[str, Path(pattern=r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$", max_length=72)],
+    service: AvailableService,
+) -> SchemeDetail:
+    result = service.detail(scheme_id)
+    if result is None:
+        raise HTTPException(status_code=404)
+    return result
+
+
+@router.get("/filters", response_model=Filters, responses=UNAVAILABLE)
+def get_filters(service: AvailableService) -> Filters:
+    return service.filters()
+
+
+@router.get("/data/status", response_model=DataStatus)
+def get_data_status(service: Service) -> DataStatus:
+    return service.status()
