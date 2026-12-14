@@ -259,5 +259,6 @@
   "soil_phosphorus_mg_kg": "फॉस्फोरस (mg/kg)",
   "soil_potassium_mg_kg": "पोटैशियम (mg/kg)",
   "soil_ph": "मिट्टी का pH",
-  "loading_crop_dashboard": "फसल डैशबोर्ड खुल रहा है…"
+  "loading_crop_dashboard": "फसल डैशबोर्ड खुल रहा है…",
+  "loading_market_dashboard": "मंडी जानकारी लोड हो रही है"
 }

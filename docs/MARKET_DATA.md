@@ -265,3 +265,15 @@ curl -fsS -H 'Content-Type: application/json' \
 ```
 
 Expect 21 evaluated research entries globally and zero currently forecastable, a forecast blocked by the release and stale evidence gates, descriptive seasonality, and a `forecast_unavailable` decision. The decision request above supplies no costs or quantity. To verify stand-alone calculator arithmetic, enter a personal quote explicitly marked INR/quintal, quantity and all waiting costs and losses. This yields only the applicable arithmetic until an eligible price and interval exist. The mixed snapshot receives HTTP 503 on the production seasonality route. [API contracts](API_CONTRACTS.md#market-forecasting-and-decision-support)
+
+## Market dashboard verification
+
+The Market Intelligence dashboard at `/market` reads the official daily feed and the separately configured historical snapshot. Open it with the usual frontend development server and the backend configured as described in [Phase 8.3](#phase-83-market-api). Set the owner-controlled OGD key only in the backend. For development-only history, bind the backend to loopback with proxy headers disabled and use the approved local snapshot settings. Keep the mixed research database out of public deployments.
+
+1. Open Latest mandi prices. Check a report's observation date, page retrieval time, and source. Reported minimum, modal, and maximum values describe the same wholesale report. Missing provider units are visibly unverified.
+2. Pick a state and check that the district and downstream controls use the page's observed combinations. Apply the filters, browse pages and change the sort order. The total comes from the provider. Sorting and daily filter discovery are scoped to the provider page.
+3. Inspect a report. A history link appears only after an exact compatible series lookup. To verify local history independently, search for the reported labels `Potato` and `Agra`, select the Desi/FAQ series in Uttar Pradesh, and choose a date range. The chart and accessible table use the current report page. Coverage statistics describe the complete date window. Gaps remain gaps.
+4. Switch to Hindi and Dark mode, then resize the browser. The selected report and historical series should remain in place without additional market requests. The daily table changes to cards at narrow widths.
+5. For a blocked or unconfigured deployment, verify that the historical unavailable state appears and chart requests are withheld. Forecast readiness remains informational.
+
+The automated market fixtures are isolated from Data.gov.in. The Playwright backend explicitly disables the daily key and configured market artifacts. [API contracts](API_CONTRACTS.md#market-intelligence-data)

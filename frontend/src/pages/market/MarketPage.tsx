@@ -1,0 +1,83 @@
+import { useState } from 'react'
+import { getMarketStatus } from '../../api/market'
+import type { MarketStatus, SeriesSummary } from '../../api/market'
+import { ApiErrorState } from '../../components/shared/ApiErrorState'
+import { Badge } from '../../components/ui/Badge'
+import { Card } from '../../components/ui/Card'
+import { Spinner } from '../../components/ui/Spinner'
+import { useApiRequest } from '../../hooks/useApiRequest'
+import { useLocale } from '../../i18n/useLocale'
+import type { ModuleNavigationItem } from '../../navigation/modules'
+import { BackToDashboard } from '../BackToDashboard'
+import { ModulePageIntro } from '../ModulePageIntro'
+import { DailyMarket } from './DailyMarket'
+import { HistoryMarket } from './HistoryMarket'
+import { MarketSources } from './MarketParts'
+import { marketDate, marketNumber } from './marketFormat'
+import './marketLocale'
+import './market.css'
+
+function Availability({ status }: { status: MarketStatus }) {
+  const { t, locale } = useLocale('market')
+  const snapshot = status.snapshot
+  return <div className="grid gap-3">
+    <h2 id="market-availability" className="font-bold">{t('availability')}</h2>
+    <div className="market-availability">
+      <Card surface="glass">
+        <p className="market-status-label">{t('official_feed')}</p>
+        <Badge variant={status.provider === 'responding' ? 'success' : status.provider === 'configured' ? 'info' : 'warning'}>
+          {t('provider_' + status.provider)}
+        </Badge>
+        {status.latest_provider_observation_date && <p className="market-status-detail">{t('latest_reporting_date')} · <time
+          dateTime={status.latest_provider_observation_date}>{marketDate(status.latest_provider_observation_date, locale)}</time></p>}
+      </Card>
+      <Card surface="glass">
+        <p className="market-status-label">{t('historical_snapshot')}</p>
+        <Badge variant={status.snapshot_state === 'public' ? 'success' : 'info'}>{t('snapshot_' + status.snapshot_state)}</Badge>
+        {snapshot?.first_observation_date && snapshot.last_observation_date && <p className="market-status-detail">
+          {t('snapshot_dates', { first: marketDate(snapshot.first_observation_date, locale), last: marketDate(snapshot.last_observation_date, locale) })}
+        </p>}
+        {snapshot && <p className="market-status-detail">{t('verified_snapshot_counts', {
+          verified: marketNumber(snapshot.verified_unit_observations, locale), total: marketNumber(snapshot.observation_count, locale),
+        })}</p>}
+      </Card>
+      <Card surface="glass">
+        <p className="market-status-label">{t('forecast_readiness')}</p>
+        <Badge variant="warning">{t('forecast_' + status.forecasting)}</Badge>
+        <p className="market-status-detail">{t('forecast_detail')}</p>
+      </Card>
+    </div>
+  </div>
+}
+
+export function MarketPage({ module }: { module: ModuleNavigationItem }) {
+  const { t } = useLocale('market')
+  const { state, retry } = useApiRequest(getMarketStatus)
+  const [historySeries, setHistorySeries] = useState<SeriesSummary | null>(null)
+  const status = state.status === 'success' ? state.data : undefined
+  const historyAvailable = !!status?.snapshot && (status.snapshot_state === 'local_only' || status.snapshot_state === 'public')
+
+  return <div data-domain="market" className="min-w-0">
+    <BackToDashboard />
+    <ModulePageIntro module={module} description={t('overview_description')} summary={t('overview_scope')} />
+    <div className="market-workspace">
+      <section aria-label={t('availability')}>
+        {state.status === 'loading' ? <Card><Spinner label={t('loading_status')} /></Card> :
+          state.status === 'error' ? <Card><ApiErrorState heading={t('status_error')} error={state.error} onRetry={retry}
+            retryLabel={t('retry')} /></Card> : <Availability status={state.data} />}
+      </section>
+      <DailyMarket providerUnconfigured={status?.provider === 'unconfigured'}
+        canCheckHistory={historyAvailable} onHistory={setHistorySeries} />
+      <HistoryMarket status={status} loading={state.status === 'loading'} selected={historySeries} onSelect={setHistorySeries} />
+      <section aria-labelledby="market-sources">
+        <Card header={<h2 id="market-sources" className="font-bold">{t('sources_title')}</h2>}>
+          <div className="grid gap-3">
+            <p className="text-sm text-muted">{t('observation_note')}</p>
+            <p className="text-sm text-muted">{t('measure_note')}</p>
+            {status?.snapshot && <MarketSources sources={status.snapshot.sources} />}
+          </div>
+        </Card>
+      </section>
+    </div>
+  </div>
+}

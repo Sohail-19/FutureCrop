@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { i18n } from './index'
 
-type Namespace = 'common' | 'weather' | 'advisory' | 'crop'
+type Namespace = 'common' | 'weather' | 'advisory' | 'crop' | 'market'
 
 export function useLocale(namespace: Namespace = 'common') {
   const { t } = useTranslation(namespace, { i18n })

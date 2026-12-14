@@ -259,5 +259,6 @@
   "soil_phosphorus_mg_kg": "Phosphorus (mg/kg)",
   "soil_potassium_mg_kg": "Potassium (mg/kg)",
   "soil_ph": "Soil pH",
-  "loading_crop_dashboard": "Loading crop dashboard…"
+  "loading_crop_dashboard": "Loading crop dashboard…",
+  "loading_market_dashboard": "Loading Market Intelligence"
 }

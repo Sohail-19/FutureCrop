@@ -1,0 +1,213 @@
+.market-workspace {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.market-availability,
+.market-filter-grid,
+.market-metrics,
+.market-price-grid,
+.market-observation-grid {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+}
+
+.market-status-label {
+  margin-block-end: .45rem;
+  color: var(--fc-muted);
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.market-status-detail {
+  margin-block-start: .5rem;
+  overflow-wrap: anywhere;
+  color: var(--fc-muted);
+  font-size: .875rem;
+}
+
+.market-observation-grid {
+  align-items: start;
+}
+
+.market-observation-grid > section:first-child {
+  min-width: 0;
+  container: market-prices / inline-size;
+}
+
+.market-card-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.market-card-heading > * {
+  min-width: 0;
+}
+
+.market-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .875rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.market-table th,
+.market-table td {
+  padding: .65rem .35rem;
+  border-bottom: 1px solid var(--fc-line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.market-table thead {
+  color: var(--fc-muted);
+}
+
+.market-table tbody th > span {
+  display: block;
+  margin-block-start: .16rem;
+  color: var(--fc-muted);
+  font-weight: 400;
+}
+
+.market-daily-table-wrap {
+  display: none;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.market-daily-table :is(th, td):nth-child(n+3):nth-child(-n+5) {
+  overflow-wrap: normal;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.market-daily-cards {
+  display: grid;
+  gap: .75rem;
+}
+
+.market-row {
+  display: grid;
+  gap: .65rem;
+  border: 1px solid var(--fc-line);
+  border-radius: var(--radius-control);
+  padding: .75rem;
+}
+
+.market-price-grid,
+.market-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+}
+
+.market-price-grid > div,
+.market-metrics > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-radius: var(--radius-control);
+  padding: .5rem .65rem;
+  background: var(--fc-elevated);
+}
+
+.market-price-grid > div:nth-child(2) {
+  background: var(--fc-success-soft);
+}
+
+.market-price-grid dt,
+.market-metrics dt {
+  color: var(--fc-muted);
+  font-size: .75rem;
+}
+
+.market-price-grid dd,
+.market-metrics dd {
+  font-variant-numeric: tabular-nums;
+  font-size: .94rem;
+  font-weight: 700;
+}
+
+.market-date-form {
+  display: grid;
+  gap: .65rem;
+  align-items: start;
+}
+
+.market-chart {
+  min-width: 0;
+  height: clamp(13rem, 32vw, 20rem);
+}
+
+.market-history-table {
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+
+.market-history-table th:first-child {
+  width: 32%;
+}
+
+.market-workspace h2[tabindex="-1"] {
+  scroll-margin-block-start: 10rem;
+}
+
+@media (min-width: 26rem) {
+  .market-price-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 38rem) {
+  .market-availability {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .market-date-form,
+  .market-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .market-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 68rem) {
+  .market-workspace h2[tabindex="-1"] {
+    scroll-margin-block-start: 6rem;
+  }
+
+  .market-filter-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .market-date-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  }
+}
+
+@media (min-width: 80rem) {
+  .market-observation-grid {
+    grid-template-columns: minmax(0, 2.4fr) minmax(16rem, 1fr);
+  }
+
+  .market-detail .market-price-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container market-prices (min-width: 40rem) {
+  .market-daily-table-wrap {
+    display: block;
+  }
+
+  .market-daily-cards {
+    display: none;
+  }
+}
