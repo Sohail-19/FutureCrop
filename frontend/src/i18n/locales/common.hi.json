@@ -260,5 +260,6 @@
   "soil_potassium_mg_kg": "पोटैशियम (mg/kg)",
   "soil_ph": "मिट्टी का pH",
   "loading_crop_dashboard": "फसल डैशबोर्ड खुल रहा है…",
-  "loading_market_dashboard": "मंडी जानकारी लोड हो रही है"
+  "loading_market_dashboard": "मंडी जानकारी लोड हो रही है",
+  "loading_schemes_dashboard": "सरकारी योजना सलाहकार लोड हो रहा है"
 }

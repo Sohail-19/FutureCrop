@@ -8,9 +8,10 @@ from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 
+from .assessment import GROUP_ORDER, Assessment, AssessmentGroup, EligibilityFacts, Recommendations, assess_scheme
 from .schemas import (
-    Catalog, CatalogPage, Category, DataStatus, Filters, Freshness, LocalizedText, Scheme, SchemeDetail, SchemeStatus,
-    SchemeSummary, Scope,
+    Catalog, CatalogPage, Category, ConditionField, DataStatus, Filters, Freshness, LocalizedText, Scheme,
+    SchemeDetail, SchemeStatus, SchemeSummary, Scope, WindowStatus,
 )
 
 CATALOG_PATH = Path(__file__).with_name("catalog.json")
@@ -64,6 +65,16 @@ def _freshness(scheme: Scheme, today: date) -> Freshness:
     )
 
 
+def _assessment_fields(scheme: Scheme) -> tuple[ConditionField, ...]:
+    rules = scheme.eligibility
+    conditions = (*rules.required, *(row for group in rules.alternatives for row in group), *rules.exclusions)
+    return tuple(dict.fromkeys(row.field for row in conditions if row.field != "scheme_specific"))
+
+
+def _detail(scheme: Scheme, today: date) -> SchemeDetail:
+    return SchemeDetail(scheme=scheme, freshness=_freshness(scheme, today), assessment_fields=_assessment_fields(scheme))
+
+
 class SchemeCatalog:
     def __init__(self, catalog: Catalog | None, state: Literal["available", "missing", "invalid"]) -> None:
         self._catalog = catalog
@@ -113,25 +124,42 @@ class SchemeCatalog:
             attribution=ATTRIBUTION, coverage_note=COVERAGE_NOTE, authority_notice=AUTHORITY_NOTICE,
         )
 
-    def filters(self) -> Filters:
+    def filters(self, *, today: date | None = None) -> Filters:
         catalog = self._require_catalog()
+        checked = today or _today()
         return Filters(
             catalog_version=catalog.catalog_version, states=catalog.regions,
             scopes=tuple(sorted({scheme.scope for scheme in self._schemes.values()})),
             categories=tuple(sorted({scheme.category for scheme in self._schemes.values()})),
             statuses=tuple(sorted({scheme.status for scheme in self._schemes.values()})),
+            application_statuses=tuple(sorted({_freshness(scheme, checked).application_status for scheme in self._schemes.values()})),
+            assessment_fields=tuple(sorted({field for scheme in self._schemes.values() for field in _assessment_fields(scheme)})),
         )
 
     def detail(self, scheme_id: str, *, today: date | None = None) -> SchemeDetail | None:
         """Return attributed evidence and review state for an exact public identifier."""
         self._require_catalog()
         scheme = self._schemes.get(scheme_id)
-        return SchemeDetail(scheme=scheme, freshness=_freshness(scheme, today or _today())) if scheme else None
+        return _detail(scheme, today or _today()) if scheme else None
+
+    def assess(self, scheme_id: str, facts: EligibilityFacts, *, today: date | None = None) -> Assessment | None:
+        catalog = self._require_catalog()
+        detail = self.detail(scheme_id, today=today)
+        return assess_scheme(detail, facts, catalog.catalog_version) if detail else None
+
+    def recommendations(self, facts: EligibilityFacts, *, today: date | None = None) -> Recommendations:
+        catalog = self._require_catalog()
+        checked = today or _today()
+        results = tuple(assess_scheme(_detail(scheme, checked), facts, catalog.catalog_version) for scheme in self._schemes.values())
+        return Recommendations(catalog_version=catalog.catalog_version, groups=tuple(
+            AssessmentGroup(state=state, items=tuple(result for result in results if result.state == state))
+            for state in GROUP_ORDER
+        ))
 
     def search(
         self, *, query: str = "", scope: Scope | None = None, state: str | None = None,
         category: Category | None = None, status: SchemeStatus | None = None, limit: int = 10, offset: int = 0,
-        today: date | None = None,
+        application_status: WindowStatus | None = None, today: date | None = None,
     ) -> CatalogPage:
         catalog = self._require_catalog()
         if not 1 <= limit <= 25 or not 0 <= offset <= 1000:
@@ -145,6 +173,7 @@ class SchemeCatalog:
             and (state is None or state in scheme.states)
             and (category is None or category == scheme.category)
             and (status is None or status == scheme.status)
+            and (application_status is None or application_status == _freshness(scheme, checked).application_status)
             and all(term in self._search[scheme.id] for term in terms)
         ]
         return CatalogPage(
@@ -152,6 +181,7 @@ class SchemeCatalog:
             items=tuple(SchemeSummary(
                 id=row.id, name=row.name, department=row.department, scope=row.scope, category=row.category,
                 status=row.status, coverage=row.coverage, states=row.states, description=row.description,
+                primary_benefit=row.benefits[0], primary_beneficiary=row.beneficiaries[0],
                 last_verified=row.last_verified, information_url=row.information_url, freshness=_freshness(row, checked),
             ) for row in matches[offset:offset + limit]),
         )

@@ -253,6 +253,8 @@ class SchemeSummary(CatalogModel):
     coverage: Literal["national", "notified_areas", "selected_states"]
     states: tuple[StateCode, ...]
     description: Claim
+    primary_benefit: Benefit
+    primary_beneficiary: Claim
     last_verified: date
     information_url: OfficialURL
     freshness: Freshness
@@ -261,6 +263,7 @@ class SchemeSummary(CatalogModel):
 class SchemeDetail(CatalogModel):
     scheme: Scheme
     freshness: Freshness
+    assessment_fields: tuple[ConditionField, ...] = ()
 
 
 class CatalogPage(CatalogModel):
@@ -277,6 +280,8 @@ class Filters(CatalogModel):
     states: tuple[Region, ...]
     categories: tuple[Category, ...]
     statuses: tuple[SchemeStatus, ...]
+    application_statuses: tuple[WindowStatus, ...]
+    assessment_fields: tuple[ConditionField, ...]
 
 
 class DataStatus(CatalogModel):

@@ -14,7 +14,11 @@ export async function mockBrowserSession(page: Page, signedIn: boolean) {
         observe(onUser) {
           observer = onUser
           observer(${signedIn ? "{ uid: 'browser-fixture', getIdToken: async () => 'browser.fixture.token' }" : 'null'})
-          return () => { observer = undefined }
+          const switchUser = (event) => onUser(event.detail ? {
+            uid: event.detail, getIdToken: async () => 'browser.fixture.token'
+          } : null)
+          window.addEventListener('fixture-auth-change', switchUser)
+          return () => { observer = undefined; window.removeEventListener('fixture-auth-change', switchUser) }
         },
         async logout() { observer?.(null) }
       }

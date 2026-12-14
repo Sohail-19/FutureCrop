@@ -284,3 +284,14 @@ These public read-only routes extend the Planned Government Schemes Advisor modu
 | `/data/status` | Health of this catalog only. Returns 200 with `available`, `missing` or `invalid`, schema and catalog versions when loaded, record count, covered states, earliest and latest verification dates, review-required count, and bilingual attribution and limitations. |
 
 Catalog lists, details and filters return the shared 503 envelope for missing or invalid local data. Invalid request parameters use the shared 422 response. The source dates record actual verification. The response calculation uses India time and does not alter the recorded dates. Use `freshness.application_status` for the effective window state. Dates and approval still require official confirmation. [Review policy](GOVERNMENT_SCHEMES.md#catalog-service-and-review-policy)
+
+The optional `application_status` filter compares the effective application state, including the freshness rules. The filter response exposes only states currently present in the catalog as `application_statuses`. Catalog cards include the primary benefit and beneficiary description. Detail and filter responses expose `assessment_fields` for the individual scheme and for the directory-wide screening form respectively.
+
+### Transient scheme screening
+
+| POST path under `/api/v1/schemes` | Contract |
+| --- | --- |
+| `/eligibility` | Accepts `{"scheme_id":"pm-kisan","facts":{"land_tenure":"owner","income_taxpayer":false}}`. Returns one assessment. An unknown valid ID returns 404. |
+| `/recommendations` | Accepts `{"facts":{...}}` and returns the same assessment objects grouped by outcome in stable scheme ID order within each group. An empty facts object is allowed. |
+
+Both endpoints are public, require no bearer token, and return `Cache-Control: no-store` on success. The configured-origin CORS policy permits `POST` and `Content-Type` for these exact paths. Facts are optional, with unknowns omitted or set to `null`. Landholding uses an object with numeric `amount` and `unit` of `ha`, `acre`, or `m2`. The response contains no submitted fact values. It provides bilingual condition texts and sources, role, alternative group, condition state, missing field names, verification date, effective application state and limitations. There are no approvals, scores, profile reads or writes, or external provider requests in this service. [Outcome and review policy](GOVERNMENT_SCHEMES.md#eligibility-rule-foundation)

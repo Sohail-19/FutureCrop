@@ -11,6 +11,7 @@ from .errors import REQUEST_ID_HEADER, log_unexpected_error, unexpected_error_re
 PUBLIC_POST_PATHS = frozenset({
     "/api/v1/crop/suitability", "/api/v1/crop/soil-health", "/api/v1/crop/fertilizer-advice",
     "/api/v1/market/decision",
+    "/api/v1/schemes/eligibility", "/api/v1/schemes/recommendations",
 })
 
 

@@ -1,16 +1,18 @@
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Path, Query, Request
+from fastapi import Depends, HTTPException, Path, Query, Request, Response
 
 from ...core.errors import ErrorResponse
 from ..schemas import ModuleId
 from ..status import create_status_router
-from .schemas import CatalogPage, Category, DataStatus, Filters, SchemeDetail, SchemeStatus, Scope
+from .assessment import Assessment, AssessmentRequest, RecommendationRequest, Recommendations
+from .schemas import CatalogPage, Category, DataStatus, Filters, SchemeDetail, SchemeStatus, Scope, WindowStatus
 from .service import CatalogUnavailable, SchemeCatalog
 
 router = create_status_router(ModuleId.SCHEMES)
 
 UNAVAILABLE = {503: {"model": ErrorResponse, "description": "Scheme catalog unavailable"}}
+DETAIL_ERRORS = {**UNAVAILABLE, 404: {"model": ErrorResponse, "description": "Scheme identifier not found"}}
 
 
 def _service(request: Request) -> SchemeCatalog:
@@ -37,15 +39,15 @@ def list_schemes(
     state: Annotated[str | None, Query(pattern=r"^[A-Z]{2}$")] = None,
     category: Category | None = None,
     status: SchemeStatus | None = None,
+    application_status: WindowStatus | None = None,
     limit: Annotated[int, Query(ge=1, le=25)] = 10,
     offset: Annotated[int, Query(ge=0, le=1000)] = 0,
 ) -> CatalogPage:
-    return service.search(query=q, scope=scope, state=state, category=category, status=status, limit=limit, offset=offset)
+    return service.search(query=q, scope=scope, state=state, category=category, status=status,
+                          application_status=application_status, limit=limit, offset=offset)
 
 
-@router.get("/catalog/{scheme_id}", response_model=SchemeDetail, responses={
-    **UNAVAILABLE, 404: {"model": ErrorResponse, "description": "Scheme identifier not found"},
-})
+@router.get("/catalog/{scheme_id}", response_model=SchemeDetail, responses=DETAIL_ERRORS)
 def get_scheme(
     scheme_id: Annotated[str, Path(pattern=r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$", max_length=72)],
     service: AvailableService,
@@ -64,3 +66,18 @@ def get_filters(service: AvailableService) -> Filters:
 @router.get("/data/status", response_model=DataStatus)
 def get_data_status(service: Service) -> DataStatus:
     return service.status()
+
+
+@router.post("/eligibility", response_model=Assessment, responses=DETAIL_ERRORS)
+def check_eligibility(body: AssessmentRequest, service: AvailableService, response: Response) -> Assessment:
+    result = service.assess(body.scheme_id, body.facts)
+    if result is None:
+        raise HTTPException(status_code=404)
+    response.headers["Cache-Control"] = "no-store"
+    return result
+
+
+@router.post("/recommendations", response_model=Recommendations, responses=UNAVAILABLE)
+def recommend_schemes(body: RecommendationRequest, service: AvailableService, response: Response) -> Recommendations:
+    response.headers["Cache-Control"] = "no-store"
+    return service.recommendations(body.facts)

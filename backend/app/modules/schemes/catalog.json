@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": "dec-2026-1",
+  "catalog_version": "dec-2026-2",
   "regions": [
     {
       "code": "BR",
@@ -928,6 +928,7 @@
             "hi": "मालिक किसान, पात्र पट्टेदार, मौखिक पट्टेदार, बटाईदार और पात्र किसान समूह शामिल हो सकते हैं।"
           },
           "source_ids": [
+            "extant-circular",
             "info",
             "cooperative"
           ]
@@ -955,6 +956,7 @@
                 "hi": "मालिक-काश्तकार की श्रेणी।"
               },
               "source_ids": [
+                "extant-circular",
                 "info"
               ],
               "field": "land_tenure",
@@ -969,6 +971,7 @@
                 "hi": "मान्य प्रमाण वाले गैर-मालिक काश्तकार की श्रेणी।"
               },
               "source_ids": [
+                "extant-circular",
                 "info"
               ],
               "field": "land_tenure",
@@ -985,6 +988,7 @@
                 "hi": "पात्र किसान स्वयं सहायता या संयुक्त देयता समूह की श्रेणी।"
               },
               "source_ids": [
+                "extant-circular",
                 "info"
               ],
               "field": "farmer_category",
@@ -1055,12 +1059,13 @@
       "status": "active",
       "status_note": {
         "text": {
-          "en": "RBI published updated KCC directions for participating bank classes in 2026.",
-          "hi": "रिज़र्व बैंक ने 2026 में भाग लेने वाली बैंक श्रेणियों के लिए नए केसीसी निर्देश प्रकाशित किए हैं।"
+          "en": "RBI's newer directions apply to loans sanctioned from 1 January 2027. The existing circular remains relevant to earlier sanctions.",
+          "hi": "रिज़र्व बैंक के नए निर्देश 1 जनवरी 2027 से मंज़ूर ऋणों पर लागू हैं। इससे पहले मंज़ूर ऋणों के लिए मौजूदा परिपत्र लागू रहता है।"
         },
         "source_ids": [
           "info",
-          "cooperative"
+          "cooperative",
+          "extant-circular"
         ]
       },
       "application_window": {
@@ -1083,7 +1088,8 @@
           "language": "en",
           "geography": "India",
           "verified_on": "2026-12-15",
-          "guideline_version": "Commercial Banks Directions, 2026"
+          "guideline_version": "Commercial Banks Directions, 2026",
+          "effective_on": "2027-01-01"
         },
         {
           "id": "cooperative",
@@ -1093,7 +1099,19 @@
           "language": "en",
           "geography": "India",
           "verified_on": "2026-12-15",
-          "guideline_version": "Rural Co-operative Banks Directions, 2026"
+          "guideline_version": "Rural Co-operative Banks Directions, 2026",
+          "effective_on": "2027-01-01"
+        },
+        {
+          "id": "extant-circular",
+          "title": "RBI Master Circular on the Kisan Credit Card Scheme, section 4",
+          "publisher": "Reserve Bank of India",
+          "url": "https://www.rbi.org.in/commonman/Upload/English/Notification/PDFs/10MCKCC0407189D000371DE014EBB8EBAB1015C765689.pdf#page=2",
+          "language": "en",
+          "geography": "India",
+          "verified_on": "2026-12-15",
+          "published_on": "2018-07-04",
+          "guideline_version": "July 2018 Master Circular, section 4"
         }
       ],
       "limitations": [
@@ -2570,6 +2588,15 @@
             },
             "source_ids": [
               "info",
+              "rules"
+            ]
+          },
+          {
+            "text": {
+              "en": "The authority checks that the applicant is listed in the relevant state or UT land records as of 1 August 2019.",
+              "hi": "संबंधित विभाग जाँचता है कि आवेदक का नाम 1 अगस्त 2019 को राज्य या केंद्रशासित प्रदेश के भूमि अभिलेख में दर्ज था।"
+            },
+            "source_ids": [
               "rules"
             ]
           }

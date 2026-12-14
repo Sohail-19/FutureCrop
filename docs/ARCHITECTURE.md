@@ -103,7 +103,7 @@ sequenceDiagram
 ```
 
 - Public read-only weather, crop, market, and scheme capabilities may be accessible without login where appropriate. Limit request cost and provider usage even for public endpoints.
-- Private farmer and farm profiles, saved schemes, chat history, and personalized data require authentication. Verify Firebase ID tokens server-side on private routes. Derive owner identity from verified credentials and enforce it for each private read or write.
+- Private farmer and farm profiles, saved schemes, chat history, and stored personalized data require authentication. Verify Firebase ID tokens server-side on private routes. Derive owner identity from verified credentials and enforce it for each private read or write. Public scheme screening accepts transient volunteered facts without reading or writing profiles. Importing compatible saved facts is a separate, explicit action through the owner-scoped profile API.
 - AI requests require authentication and appropriate abuse controls, including bounded request sizes, rate and cost controls, and validated tool arguments.
 - Finalize exact endpoint-level access during implementation. Review configured origins, token audience and issuer handling, secure storage policies, and Firebase rules or service IAM against the selected access path.
 - Validate both provider and user input. Use explicit units and timestamps, typed request/response models, and one public error convention. Distinguish stale, partial, and unavailable data. Cache public provider results by normalized inputs and freshness policy. Keep user-scoped results isolated. Redact secret-bearing URLs and internal errors from public responses and logs.

@@ -137,16 +137,16 @@ test('an in-flight module request hits the real 15-second client deadline', asyn
   await page.clock.install({ time: start })
   await page.clock.pauseAt(new Date(start.getTime() + 1_000))
   const gate = Promise.withResolvers<void>()
-  const url = apiOrigin + modulePath('schemes')
+  const url = apiOrigin + modulePath('assistant')
   await page.route(url, async (route) => {
     await gate.promise
-    await route.fulfill({ json: modules[3], headers: cors })
+    await route.fulfill({ json: modules[4], headers: cors })
   })
   try {
     const started = page.waitForRequest(url)
-    await page.goto('/schemes')
+    await page.goto('/assistant')
     await started
-    const alert = page.getByRole('main').getByRole('status')
+    const alert = page.locator('.module-intro').getByRole('status')
     await page.clock.runFor(14_999)
     await expect(alert).toHaveText('Loading module status…')
     await page.clock.runFor(1)
