@@ -21,6 +21,10 @@ const resultStates = ['satisfied', 'not_satisfied', 'missing', 'official_verific
 const roles = ['required', 'alternative', 'exclusion', 'official_check'] as const
 const sourceLanguages = ['en', 'hi', 'mr', 'pa', 'multilingual'] as const
 const operators = ['one_of', 'at_least', 'at_most', 'equals'] as const
+const stages = ['check', 'prepare', 'register', 'submit', 'verify', 'track', 'contact'] as const
+const channels = ['online', 'offline', 'bank', 'department', 'state_implementation'] as const
+const linkKinds = ['registration', 'direct_application', 'portal', 'status'] as const
+const documentContexts = ['condition', 'state_or_component'] as const
 
 type ValueOf<T extends readonly string[]> = T[number]
 export type Bilingual = { en: string; hi: string }
@@ -47,11 +51,16 @@ type Labels = {
 }
 export type Summary = Labels & { freshness: Freshness; primary_benefit: Benefit; primary_beneficiary: Claim }
 type Rule = Claim & { field: RuleField | 'scheme_specific'; operator: ValueOf<typeof operators>; operand: string[] | number | boolean }
+export type SchemeDocument = Claim & { purpose: Bilingual | null }
+export type ConditionalDocument = SchemeDocument & { when: Bilingual; context: ValueOf<typeof documentContexts> }
+type ApplicationLink = { kind: ValueOf<typeof linkKinds>; source_id: string }
+type ApplicationStep = Claim & { stage: ValueOf<typeof stages> }
 export type Scheme = Labels & {
   official_name: string; geography: Claim; benefits: Benefit[]; beneficiaries: Claim[]; limitations: Claim[];
   eligibility: { required: Rule[]; alternatives: Rule[][]; exclusions: Rule[]; official_checks: Claim[]; unknown_information: Claim[] };
-  explicit_exclusions: Claim[]; required_documents: Claim[]; conditional_documents: (Claim & { when: Bilingual })[];
-  application_steps: Claim[]; application_url: string | null; status_note: Claim;
+  explicit_exclusions: Claim[]; required_documents: SchemeDocument[]; conditional_documents: ConditionalDocument[];
+  document_confirmation: Claim; application_steps: ApplicationStep[]; application_url: string | null; status_note: Claim;
+  application_channels: ValueOf<typeof channels>[]; application_links: ApplicationLink[];
   effective_from: string | null; effective_until: string | null;
   application_window: Claim & { status: ValueOf<typeof windows>; starts_on: string | null; ends_on: string | null }; sources: SchemeSource[]
 }
@@ -66,11 +75,14 @@ export type DataStatus = {
 }
 export type AssessmentState = ValueOf<typeof groupStates>
 export type Evaluated = Claim & { state: ValueOf<typeof resultStates>; role: ValueOf<typeof roles>;
-  field: RuleField | 'scheme_specific' | null; alternative_group: number | null }
+  field: RuleField | 'scheme_specific' | null; alternative_group: number | null; blocks_potential: boolean }
 export type Assessment = { catalog_version: string; scheme_id: string; name: Bilingual; scope: ValueOf<typeof scopes>;
   state: AssessmentState; scheme_status: ValueOf<typeof statuses>; last_verified: string; freshness: Freshness;
   conditions: Evaluated[]; missing_fields: RuleField[]; sources: SchemeSource[]; limitations: Claim[] }
 export type Recommendations = { catalog_version: string; groups: { state: AssessmentState; items: Assessment[] }[] }
+type SavedCatalogEntry = Pick<Summary, 'name' | 'scope' | 'status' | 'last_verified' | 'freshness'>
+export type SavedScheme = { scheme_id: string; saved_at: string; catalog_state: 'current' | 'removed' | 'catalog_unavailable'; scheme: SavedCatalogEntry | null }
+export type SavedPage = { items: SavedScheme[]; next_after: string | null }
 
 const oneOf = <T extends readonly string[]>(values: T) => (value: unknown): value is ValueOf<T> =>
   typeof value === 'string' && values.includes(value)
@@ -123,6 +135,11 @@ const freshness = (value: unknown): value is Freshness => isRecord(value) &&
 const rule = (value: unknown): value is Rule => isRecord(value) && claim(value) &&
   conditionField(value.field) && oneOf(operators)(value.operator) &&
   (array(text)(value.operand) || bool(value.operand) || (typeof value.operand === 'number' && Number.isFinite(value.operand)))
+const doc = (value: unknown): value is SchemeDocument & Record<string, unknown> => isRecord(value) && claim(value) && nullable(bilingual)(value.purpose)
+const conditionalDoc = (value: unknown): value is ConditionalDocument => doc(value) &&
+  bilingual(value.when) && oneOf(documentContexts)(value.context)
+const step = (value: unknown): value is ApplicationStep => claim(value) && oneOf(stages)(value.stage)
+const applicationLink = (value: unknown): value is ApplicationLink => isRecord(value) && oneOf(linkKinds)(value.kind) && id(value.source_id)
 
 function labels(value: unknown): value is Labels & Record<string, unknown> {
   return isRecord(value) && id(value.id) && bilingual(value.name) && bilingual(value.department) &&
@@ -136,12 +153,13 @@ function scheme(value: unknown): value is Scheme {
     array(claim)(value.beneficiaries) && array(claim)(value.limitations) &&
     array(rule)(eligibility.required) && array(array(rule))(eligibility.alternatives) && array(rule)(eligibility.exclusions) &&
     array(claim)(eligibility.official_checks) && array(claim)(eligibility.unknown_information) &&
-    array(claim)(value.explicit_exclusions) && array(claim)(value.required_documents) &&
-    array((item: unknown): item is Claim & { when: Bilingual } => isRecord(item) && claim(item) && bilingual(item.when))(value.conditional_documents) &&
-    array(claim)(value.application_steps) && nullable(officialUrl)(value.application_url) && claim(value.status_note) &&
+    array(claim)(value.explicit_exclusions) && array(doc)(value.required_documents) && array(conditionalDoc)(value.conditional_documents) &&
+    claim(value.document_confirmation) && array(step)(value.application_steps) && nullable(officialUrl)(value.application_url) && claim(value.status_note) &&
+    array(oneOf(channels))(value.application_channels) && array(applicationLink)(value.application_links) &&
     nullable(day)(value.effective_from) && nullable(day)(value.effective_until) && claim(application) &&
     windowStatus(application.status) && nullable(day)(application.starts_on) && nullable(day)(application.ends_on) &&
-    sources(value.sources)
+    sources(value.sources) && value.application_links.every((link) =>
+      Array.isArray(value.sources) && value.sources.some((source: SchemeSource) => source.id === link.source_id))
 }
 const detail = (value: unknown): value is Detail => isRecord(value) && scheme(value.scheme) &&
   freshness(value.freshness) && array(field)(value.assessment_fields)
@@ -159,7 +177,7 @@ const dataStatus = (value: unknown): value is DataStatus => isRecord(value) &&
   bilingual(value.coverage_note) && bilingual(value.authority_notice)
 const evaluated = (value: unknown): value is Evaluated => isRecord(value) && claim(value) &&
   oneOf(resultStates)(value.state) && oneOf(roles)(value.role) && nullable(conditionField)(value.field) &&
-  nullable(integer)(value.alternative_group)
+  nullable(integer)(value.alternative_group) && bool(value.blocks_potential)
 const assessment = (value: unknown): value is Assessment => isRecord(value) && id(value.catalog_version) &&
   id(value.scheme_id) && bilingual(value.name) && scope(value.scope) && oneOf(groupStates)(value.state) &&
   status(value.scheme_status) && day(value.last_verified) && freshness(value.freshness) &&
@@ -168,6 +186,17 @@ const recommendations = (value: unknown): value is Recommendations => isRecord(v
   array((group: unknown): group is Recommendations['groups'][number] => isRecord(group) &&
     oneOf(groupStates)(group.state) && array(assessment)(group.items) &&
     group.items.every((item) => item.state === group.state))(value.groups)
+const savedCatalogEntry = (value: unknown): value is SavedCatalogEntry => isRecord(value) &&
+  bilingual(value.name) && scope(value.scope) && status(value.status) && day(value.last_verified) && freshness(value.freshness)
+const savedScheme = (value: unknown): value is SavedScheme => isRecord(value) && id(value.scheme_id) &&
+  text(value.saved_at) && /(?:Z|[+-]\d{2}:\d{2})$/.test(value.saved_at) && Number.isFinite(Date.parse(value.saved_at)) &&
+  (value.catalog_state === 'current' ? savedCatalogEntry(value.scheme) :
+    (value.catalog_state === 'removed' || value.catalog_state === 'catalog_unavailable') && value.scheme === null)
+const savedPage = (value: unknown): value is SavedPage => isRecord(value) && array(savedScheme)(value.items) &&
+  value.items.length <= 25 && nullable(id)(value.next_after) &&
+  value.items.every((row, index, items) => index === 0 || items[index - 1].scheme_id < row.scheme_id) &&
+  (value.next_after === null || value.next_after === value.items.at(-1)?.scheme_id)
+const deleted = (value: unknown): value is { deleted: true } => isRecord(value) && value.deleted === true
 
 export const getSchemeFilters = (options?: ReadOptions) => requestJson(base + '/filters', filters, options)
 export const getSchemeDataStatus = (options?: ReadOptions) => requestJson(base + '/data/status', dataStatus, options)
@@ -179,3 +208,12 @@ export const assessEligibility = (schemeId: string, facts: Facts, options?: Read
     { ...options, method: 'POST', json: { scheme_id: schemeId, facts } })
 export const recommendSchemes = (facts: Facts, options?: ReadOptions) =>
   requestJson(base + '/recommendations', recommendations, { ...options, method: 'POST', json: { facts } })
+type Token = () => Promise<string>
+export const getSavedSchemes = (getIdToken: Token, after?: string, options?: ReadOptions) =>
+  requestJson(base + '/saved', savedPage, { ...options, getIdToken, query: { after } })
+export const saveScheme = (schemeId: string, getIdToken: Token, options?: ReadOptions) =>
+  requestJson(base + '/saved/' + encodeURIComponent(schemeId),
+    (value): value is SavedScheme => savedScheme(value) && value.scheme_id === schemeId,
+    { ...options, getIdToken, method: 'PUT' })
+export const removeSavedScheme = (schemeId: string, getIdToken: Token, options?: ReadOptions) =>
+  requestJson(base + '/saved/' + encodeURIComponent(schemeId), deleted, { ...options, getIdToken, method: 'DELETE' })

@@ -19,7 +19,7 @@ def catalog() -> SchemeCatalog:
 
 
 @pytest.mark.parametrize(("scheme", "answers", "expected"), [
-    ("pm-kisan", {"land_tenure": "owner", "income_taxpayer": False}, "potentially_eligible"),
+    ("pm-kisan", {"land_tenure": "owner", "income_taxpayer": False}, "official_verification_required"),
     ("pm-kisan", {"land_tenure": "owner"}, "more_information_required"),
     ("pm-kisan", {"land_tenure": "owner", "income_taxpayer": True}, "conditions_not_met"),
     ("pm-kisan", {"income_taxpayer": True}, "conditions_not_met"),
@@ -28,7 +28,7 @@ def catalog() -> SchemeCatalog:
     ("kisan-credit-card", {"land_tenure": "other"}, "more_information_required"),
     ("kisan-credit-card", {"land_tenure": "other", "farmer_category": "other"}, "conditions_not_met"),
     ("kisan-credit-card", {"land_tenure": "other", "farmer_category": "farmer-joint-liability-group"}, "potentially_eligible"),
-    ("madhya-pradesh-kisan-kalyan", {"farm_state": "MP", "residence_state": "PB", "land_tenure": "owner"}, "potentially_eligible"),
+    ("madhya-pradesh-kisan-kalyan", {"farm_state": "MP", "residence_state": "PB", "land_tenure": "owner"}, "official_verification_required"),
     ("madhya-pradesh-kisan-kalyan", {"farm_state": "PB", "residence_state": "MP", "land_tenure": "owner"}, "conditions_not_met"),
     ("maharashtra-state-farm-mechanization", {"farm_state": "MH"}, "official_verification_required"),
     ("maharashtra-state-farm-mechanization", {"residence_state": "MH"}, "more_information_required"),
@@ -74,8 +74,8 @@ def test_multiple_disjunctions_are_required_to_match(catalog: SchemeCatalog) -> 
 def test_area_conversion_uses_existing_profile_units(catalog: SchemeCatalog) -> None:
     assert Landholding(amount=Decimal("2"), unit="acre").hectares == Decimal("0.80937128448")
     for amount, unit, intended in [
-        (2, "ha", "potentially_eligible"), (20_000, "m2", "potentially_eligible"),
-        (4.9, "acre", "potentially_eligible"), (5, "acre", "conditions_not_met"),
+        (2, "ha", "official_verification_required"), (20_000, "m2", "official_verification_required"),
+        (4.9, "acre", "official_verification_required"), (5, "acre", "conditions_not_met"),
         (20_001, "m2", "conditions_not_met"),
     ]:
         result = catalog.assess("pm-kisan-maandhan", EligibilityFacts(
@@ -85,13 +85,13 @@ def test_area_conversion_uses_existing_profile_units(catalog: SchemeCatalog) -> 
 
 
 def test_review_boundary_and_application_window_are_independent(catalog: SchemeCatalog) -> None:
-    facts = EligibilityFacts(land_tenure="owner", income_taxpayer=False)
-    result = catalog.assess("pm-kisan", facts)
-    after_review = catalog.assess("pm-kisan", facts, today=result.freshness.review_due_on)
+    facts = EligibilityFacts(land_tenure="owner")
+    result = catalog.assess("kisan-credit-card", facts)
+    after_review = catalog.assess("kisan-credit-card", facts, today=result.freshness.review_due_on)
     assert after_review.state == "information_requires_review"
     assert after_review.last_verified == result.last_verified
     assert result.freshness.application_status == after_review.freshness.application_status
-    assert catalog.assess("pm-kisan", facts, today=result.freshness.review_due_on - timedelta(days=1)).state == "potentially_eligible"
+    assert catalog.assess("kisan-credit-card", facts, today=result.freshness.review_due_on - timedelta(days=1)).state == "potentially_eligible"
 
 
 def test_guest_assessment_omits_answers_and_recommendations_are_grouped(client: TestClient) -> None:
@@ -100,14 +100,15 @@ def test_guest_assessment_omits_answers_and_recommendations_are_grouped(client: 
     checked = client.post(path, json=payload)
     assert checked.status_code == 200 and checked.headers["Cache-Control"] == "no-store"
     body = checked.json()
-    assert body["state"] == "potentially_eligible" and "facts" not in body
+    assert body["state"] == "official_verification_required" and "facts" not in body
     assert "PB" not in body["missing_fields"]
     assert body["freshness"]["application_status"] == "unverified"
     assert client.post(path, json=payload).json() == body
     recommendations = client.post(BASE + "/recommendations", json={"facts": {**payload["facts"], "farm_state": "BR"}})
     assert recommendations.status_code == 200 and recommendations.headers["Cache-Control"] == "no-store"
     results = {group["state"]: [record["scheme_id"] for record in group["items"]] for group in recommendations.json()["groups"]}
-    assert "pm-kisan" in results["potentially_eligible"]
+    assert "kisan-credit-card" in results["potentially_eligible"]
+    assert "pm-kisan" in results["official_verification_required"]
     assert "pm-kisan-maandhan" in results["more_information_required"]
     assert "pm-fasal-bima" in results["official_verification_required"]
     assert "pm-kusum" in results["information_requires_review"]
@@ -164,3 +165,18 @@ def test_application_window_filter_and_assessment_field_metadata(client: TestCli
     options = client.get(BASE + "/filters").json()
     assert "open" not in options["application_statuses"]
     assert "age_years" in options["assessment_fields"]
+
+
+def test_unresolved_material_exclusions_are_visible_and_block_a_positive_result(catalog: SchemeCatalog) -> None:
+    result = catalog.assess("pm-kisan", EligibilityFacts(land_tenure="owner", income_taxpayer=False))
+    assert result.state == "official_verification_required"
+    assert result.missing_fields == ()
+    assert any(row.role == "exclusion" and row.state == "official_verification" and row.blocks_potential for row in result.conditions)
+    pension = catalog.assess("pm-kisan-maandhan", EligibilityFacts(
+        land_tenure="owner", age_years=22, landholding=Landholding(amount=1, unit="ha"),
+    ))
+    assert pension.state == "official_verification_required"
+    assert any("1 August 2019" in row.text.en and row.blocks_potential for row in pension.conditions)
+    credit = catalog.assess("kisan-credit-card", EligibilityFacts(land_tenure="tenant"))
+    assert credit.state == "potentially_eligible"
+    assert any(row.state == "official_verification" and not row.blocks_potential for row in credit.conditions)

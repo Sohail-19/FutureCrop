@@ -160,10 +160,11 @@ test('a blocked snapshot offers no historical requests and stale observations re
   })
   renderPage()
   expect(await screen.findByText(/An approved historical snapshot is not available/)).toBeVisible()
-  expect(await screen.findByText(/The provider could not refresh/)).toBeVisible()
+  const latestPrices = screen.getByRole('region', { name: 'Latest mandi prices' })
+  expect(await within(latestPrices).findByText(/The provider could not refresh/)).toBeVisible()
   expect(requestsFor(fetch, series)).toHaveLength(0)
   expect(requestsFor(fetch, history)).toHaveLength(0)
-  expect(screen.getByRole('region', { name: 'Latest mandi prices' }).querySelector('time[datetime*="T05:06:07"]')).toBeInTheDocument()
+  expect(latestPrices.querySelector('time[datetime*="T05:06:07"]')).toBeInTheDocument()
 })
 
 test('lists original dated reports without charting when the historical price unit is unknown', async () => {

@@ -118,6 +118,15 @@ The Firebase Admin SDK makes a Firebase user lookup for each protected request a
 
 The profile store uses one read for a GET, one write and one readback for a PUT, and one delete for a DELETE. It uses the existing Firebase Admin app and its default Firestore client. Unavailable storage returns 503 for profile operations while public weather and identity verification remain available. Profile request bodies and account data should be excluded from hosting access and diagnostics logs.
 
+## Owner verification for private scheme bookmarks
+
+Bookmarks reuse the same default Firestore database, IAM, Admin ADC and `FUTURECROP_FIRESTORE_ENABLED` setting as private profiles. Keep the deny-all browser rules in place. The Codex verification session had local project configuration but no usable ADC configured in its process or default location and no authorized test identities. Controlled testing exercised the actual API paths and an offline storage boundary. Live Firebase and Firestore verification still needs the owner's existing backend ADC and two dedicated test accounts in the configured project.
+
+1. In the backend launch shell, activate the existing private Admin ADC. Start frontend and backend with the existing project settings and configured loopback origin. Keep credentials in the owner environment.
+2. Sign in as test account A. Open `/schemes` and save a known scheme from a card or its details. Refresh and confirm that the bookmark, current verification date and catalog status persist. Send a second authenticated `PUT` for the same scheme with a local API client if checking the timestamp. Both responses should show the original `saved_at`.
+3. Sign out and confirm the private list clears and the catalog remains usable. Sign in as test account B. It must not see account A's bookmark. Save and remove the same scheme for B. Sign in again as A and verify A's bookmark is still present.
+4. Remove the test bookmark from A and confirm that both test accounts are clear. Restrict cleanup to these test bookmarks.
+
 ## Production and hosting
 
 Configure these values in the backend hosting environment. Replace the illustrative frontend origin with the exact approved origin of the deployed frontend.

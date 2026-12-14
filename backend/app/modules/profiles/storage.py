@@ -1,5 +1,4 @@
 import logging
-import os
 from asyncio import timeout
 from typing import TypeVar
 
@@ -68,7 +67,3 @@ class ProfileStorage:
                 await self._document(farm=True).delete(retry=None, timeout=_RPC_TIMEOUT)
         except Exception:
             raise self._unavailable("delete") from None
-
-
-def firestore_disabled() -> bool:
-    return "FIRESTORE_EMULATOR_HOST" in os.environ

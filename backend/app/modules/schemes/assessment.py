@@ -79,6 +79,7 @@ class EvaluatedCondition(Claim):
     state: ConditionState
     field: ConditionField | None = None
     alternative_group: int | None = None
+    blocks_potential: bool = False
 
 
 class Assessment(CatalogModel):
@@ -148,9 +149,10 @@ def _evaluate(
     )
 
 
-def _official(claim: Claim, role: Role = "official_check") -> EvaluatedCondition:
+def _official(claim: Claim, role: Role = "official_check", *, blocks_potential: bool = False) -> EvaluatedCondition:
     return EvaluatedCondition(
         text=claim.text, source_ids=claim.source_ids, role=role, state="official_verification",
+        blocks_potential=blocks_potential,
     )
 
 
@@ -182,6 +184,7 @@ def assess_scheme(detail: SchemeDetail, facts: EligibilityFacts, catalog_version
         outcome = "more_information_required"
     elif (
         scheme.coverage == "notified_areas"
+        or any(item.blocks_potential for item in (*rules.official_checks, *scheme.explicit_exclusions))
         or any(row.state == "official_verification" for row in (*required, *exclusions))
         or unresolved
         or not any(
@@ -193,13 +196,15 @@ def assess_scheme(detail: SchemeDetail, facts: EligibilityFacts, catalog_version
         outcome = "official_verification_required"
     else:
         outcome = "potentially_eligible"
-    official = tuple(_official(item) for item in (*rules.official_checks, *rules.unknown_information))
+    official = (*(_official(item, blocks_potential=item.blocks_potential) for item in rules.official_checks),
+                *(_official(item) for item in rules.unknown_information))
     if scheme.coverage == "notified_areas" or (scheme.states and not any(row.field == "farm_state" for row in required)):
-        official += (_official(scheme.geography),)
+        official += (_official(scheme.geography, blocks_potential=True),)
     return Assessment(
         catalog_version=catalog_version, scheme_id=scheme.id, name=scheme.name, scope=scheme.scope, state=outcome,
         scheme_status=scheme.status, last_verified=scheme.last_verified, freshness=detail.freshness,
         conditions=(*required, *(row for group in alternatives for row in group), *exclusions,
-                    *(_official(item, "exclusion") for item in scheme.explicit_exclusions), *official),
+                    *(_official(item, "exclusion", blocks_potential=item.blocks_potential)
+                      for item in scheme.explicit_exclusions), *official),
         missing_fields=missing, sources=scheme.sources, limitations=scheme.limitations,
     )

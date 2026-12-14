@@ -234,7 +234,7 @@ test('request timers and caller listeners are removed on success and failure', a
 })
 
 const metadata = moduleIds.map((id, index) => ({
-  id, name: `${id} fixture`, status: (id === 'crop' || id === 'market') ? 'partial' : id === 'weather' ? 'available' : 'planned', planned_features: index + 1,
+  id, name: `${id} fixture`, status: (id === 'crop' || id === 'market' || id === 'schemes') ? 'partial' : id === 'weather' ? 'available' : 'planned', planned_features: index + 1,
 }))
 const discovery = { modules: metadata, total_planned_features: 15 }
 
@@ -268,7 +268,7 @@ test('invalid module membership, totals, metadata and system responses are rejec
     { ...discovery, modules: metadata.slice(1) },
     { ...discovery, modules: [{ ...metadata[0], id: 'unapproved' }, ...metadata.slice(1)] },
     { ...discovery, modules: [{ ...metadata[0], planned_features: 1.5 }, ...metadata.slice(1)] },
-    { ...discovery, modules: [...metadata.slice(0, 3), { ...metadata[3], status: 'partial' }, ...metadata.slice(4)] },
+    { ...discovery, modules: metadata.map((item) => item.id === 'schemes' ? { ...item, status: 'available' } : item) },
   ]) await assert.rejects(getModules(), invalid)
 
   for (value of [metadata[1], { ...metadata[0], status: 'available' }, { ...metadata[0], planned_features: 0 }]) {

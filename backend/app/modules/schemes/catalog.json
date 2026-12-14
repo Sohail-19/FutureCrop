@@ -1,6 +1,6 @@
 {
-  "schema_version": 1,
-  "catalog_version": "dec-2026-2",
+  "schema_version": 2,
+  "catalog_version": "dec-2026-3",
   "regions": [
     {
       "code": "BR",
@@ -120,17 +120,30 @@
           "when": {
             "en": "When required for an eligible project under the applicable guidance.",
             "hi": "जब पात्र परियोजना के लिए लागू दिशानिर्देशों में माँगे जाएँ।"
-          }
+          },
+          "context": "state_or_component"
         }
       ],
       "application_steps": [
         {
+          "stage": "check",
           "text": {
-            "en": "Ask the department or lender whether the current application round accepts new proposals before preparing a submission.",
-            "hi": "आवेदन तैयार करने से पहले विभाग या बैंक से पूछें कि मौजूदा दौर में नए प्रस्ताव लिए जा रहे हैं या नहीं।"
+            "en": "Check whether your project and applicant category fit the published financing guidelines.",
+            "hi": "देखें कि आपकी परियोजना और आवेदक श्रेणी प्रकाशित वित्तीय सहायता दिशानिर्देशों में आती हैं या नहीं।"
           },
           "source_ids": [
             "info"
+          ]
+        },
+        {
+          "stage": "contact",
+          "text": {
+            "en": "Ask the department or lender to confirm whether it accepts new proposals before preparing a submission.",
+            "hi": "प्रस्ताव तैयार करने से पहले विभाग या ऋणदाता से पुष्टि करें कि नए आवेदन लिए जा रहे हैं।"
+          },
+          "source_ids": [
+            "info",
+            "operation"
           ]
         }
       ],
@@ -187,7 +200,22 @@
             "info"
           ]
         }
-      ]
+      ],
+      "application_channels": [
+        "bank",
+        "department"
+      ],
+      "application_links": [],
+      "document_confirmation": {
+        "text": {
+          "en": "Confirm the current project-report and lender checklist for your category. Fresh intake remains unverified.",
+          "hi": "अपनी श्रेणी के लिए परियोजना रिपोर्ट और ऋणदाता की मौजूदा सूची की पुष्टि करें। नए आवेदन की पुष्टि नहीं हुई है।"
+        },
+        "source_ids": [
+          "info",
+          "operation"
+        ]
+      }
     },
     {
       "id": "bihar-kharif-diesel-subsidy",
@@ -295,12 +323,22 @@
       "conditional_documents": [],
       "application_steps": [
         {
+          "stage": "check",
           "text": {
-            "en": "For a submitted claim, use the 2026–27 status link. Ask the local agriculture office before starting a new claim.",
-            "hi": "जमा आवेदन के लिए 2026–27 की स्थिति देखें। नया दावा शुरू करने से पहले स्थानीय कृषि कार्यालय से पूछें।"
+            "en": "The published Kharif 2026–27 diesel-receipt period has ended. Ask the local agriculture office before starting a new claim.",
+            "hi": "प्रकाशित खरीफ 2026–27 की डीजल रसीद की अवधि समाप्त हो चुकी है। नया दावा शुरू करने से पहले स्थानीय कृषि कार्यालय से पूछें।"
           },
           "source_ids": [
-            "info",
+            "info"
+          ]
+        },
+        {
+          "stage": "track",
+          "text": {
+            "en": "If you already filed for the published round, check the claim on Bihar's status page using the official instructions.",
+            "hi": "यदि आपने प्रकाशित दौर में आवेदन किया था, तो बिहार के स्थिति पेज पर दिए आधिकारिक निर्देशों से अपने दावे की स्थिति देखें।"
+          },
+          "source_ids": [
             "tracking"
           ]
         }
@@ -359,7 +397,28 @@
             "info"
           ]
         }
-      ]
+      ],
+      "application_channels": [
+        "online",
+        "department",
+        "state_implementation"
+      ],
+      "application_links": [
+        {
+          "kind": "status",
+          "source_id": "tracking"
+        }
+      ],
+      "document_confirmation": {
+        "text": {
+          "en": "The published receipt cutoff is specific to this round. Confirm any later-round documents and dates with the department.",
+          "hi": "प्रकाशित रसीद की अंतिम तारीख़ इसी दौर की है। अगले दौर के दस्तावेज़ और तारीख़ विभाग से पूछें।"
+        },
+        "source_ids": [
+          "info",
+          "tracking"
+        ]
+      }
     },
     {
       "id": "bihar-makhana-board-components",
@@ -455,7 +514,8 @@
           "when": {
             "en": "For the components whose official checklist requests them.",
             "hi": "जहाँ घटक की आधिकारिक सूची में माँगे जाएँ।"
-          }
+          },
+          "context": "state_or_component"
         },
         {
           "text": {
@@ -468,14 +528,37 @@
           "when": {
             "en": "For applicable trade fair or certification-related activities described on the portal.",
             "hi": "पोर्टल में बताए लागू व्यापार मेले या प्रमाणन संबंधी कामों के लिए।"
-          }
+          },
+          "context": "state_or_component"
         }
       ],
       "application_steps": [
         {
+          "stage": "check",
           "text": {
-            "en": "Select a component on the Directorate page and review its official checklist. Use the official application page after confirming intake.",
-            "hi": "निदेशालय पेज पर घटक चुनकर उसकी आधिकारिक सूची देखें। आवेदन लिए जाने की पुष्टि के बाद आधिकारिक पेज इस्तेमाल करें।"
+            "en": "Choose the relevant Bihar component and check which applicant categories its official checklist covers.",
+            "hi": "बिहार का संबंधित घटक चुनें और उसकी आधिकारिक सूची में मान्य आवेदक श्रेणियाँ देखें।"
+          },
+          "source_ids": [
+            "info",
+            "dashboard"
+          ]
+        },
+        {
+          "stage": "prepare",
+          "text": {
+            "en": "Use the checklist and project-report material published for that component.",
+            "hi": "उसी घटक के लिए प्रकाशित दस्तावेज़ सूची और परियोजना रिपोर्ट की सामग्री देखें।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        },
+        {
+          "stage": "submit",
+          "text": {
+            "en": "Confirm current intake with the Directorate before using the official component application.",
+            "hi": "आधिकारिक घटक आवेदन इस्तेमाल करने से पहले निदेशालय से पुष्टि करें कि अभी आवेदन लिए जा रहे हैं।"
           },
           "source_ids": [
             "info",
@@ -548,7 +631,28 @@
           ]
         }
       ],
-      "application_url": "https://horticulture.bihar.gov.in/HortMIS/MakhanaBoard/MBOnlineApp.aspx"
+      "application_url": "https://horticulture.bihar.gov.in/HortMIS/MakhanaBoard/MBOnlineApp.aspx",
+      "application_channels": [
+        "online",
+        "department",
+        "state_implementation"
+      ],
+      "application_links": [
+        {
+          "kind": "direct_application",
+          "source_id": "app"
+        }
+      ],
+      "document_confirmation": {
+        "text": {
+          "en": "Processing, handling, trade, certification and market components have their own applicable documents. Consult the selected component.",
+          "hi": "प्रसंस्करण, खेत पर संभाल, व्यापार, प्रमाणन और बाज़ार के घटकों के दस्तावेज़ अलग हो सकते हैं। चुने हुए घटक की सूची देखें।"
+        },
+        "source_ids": [
+          "info",
+          "app"
+        ]
+      }
     },
     {
       "id": "bihar-mango-development",
@@ -659,9 +763,20 @@
       "conditional_documents": [],
       "application_steps": [
         {
+          "stage": "check",
           "text": {
-            "en": "Existing participants should ask their Block Horticulture Officer about inspection and the maintenance instalment.",
-            "hi": "मौजूदा लाभार्थी निरीक्षण और रखरखाव किस्त के लिए प्रखंड उद्यान पदाधिकारी से संपर्क करें।"
+            "en": "This record covers maintenance of the earlier planting cohort. Confirm your plot's inclusion with the Block Horticulture Officer.",
+            "hi": "यह रिकॉर्ड पुराने पौधरोपण समूह की देखभाल के लिए है। प्रखंड उद्यान पदाधिकारी से पूछें कि आपका खेत शामिल है या नहीं।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        },
+        {
+          "stage": "verify",
+          "text": {
+            "en": "Existing participants should ask that officer about plot inspection and the maintenance instalment.",
+            "hi": "मौजूदा लाभार्थी खेत के निरीक्षण और रखरखाव की किस्त के बारे में उसी पदाधिकारी से पूछें।"
           },
           "source_ids": [
             "info"
@@ -712,7 +827,22 @@
           ]
         }
       ],
-      "effective_until": "2027-03-31"
+      "effective_until": "2027-03-31",
+      "application_channels": [
+        "offline",
+        "department",
+        "state_implementation"
+      ],
+      "application_links": [],
+      "document_confirmation": {
+        "text": {
+          "en": "Confirm which land evidence the Directorate accepts for your existing maintenance case.",
+          "hi": "अपने पुराने रखरखाव मामले के लिए निदेशालय से मान्य भूमि प्रमाण की पुष्टि करें।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      }
     },
     {
       "id": "haryana-bhavantar-bharpayee",
@@ -822,9 +952,21 @@
       "conditional_documents": [],
       "application_steps": [
         {
+          "stage": "check",
           "text": {
-            "en": "Contact the Haryana horticulture office about the current crop-period notice before relying on the scheme for a sale.",
-            "hi": "बिक्री के लिए योजना पर निर्भर होने से पहले हरियाणा उद्यान कार्यालय से फसल अवधि की मौजूदा सूचना लें।"
+            "en": "Ask the Haryana horticulture office for the current crop-period notice and the covered crops.",
+            "hi": "हरियाणा उद्यान कार्यालय से मौजूदा फसल-अवधि की सूचना और शामिल फसलों की सूची लें।"
+          },
+          "source_ids": [
+            "info",
+            "department"
+          ]
+        },
+        {
+          "stage": "contact",
+          "text": {
+            "en": "Confirm the applicable price reference, registration and any sale evidence before relying on support.",
+            "hi": "सहायता पर निर्भर होने से पहले लागू संदर्भ भाव, पंजीकरण और बिक्री प्रमाण की पुष्टि करें।"
           },
           "source_ids": [
             "info",
@@ -885,7 +1027,22 @@
             "info"
           ]
         }
-      ]
+      ],
+      "application_channels": [
+        "department",
+        "state_implementation"
+      ],
+      "application_links": [],
+      "document_confirmation": {
+        "text": {
+          "en": "The reviewed budget and department material do not establish a current official document checklist.",
+          "hi": "समीक्षित बजट और विभागीय जानकारी से दस्तावेज़ों की मौजूदा आधिकारिक सूची की पुष्टि नहीं होती।"
+        },
+        "source_ids": [
+          "info",
+          "department"
+        ]
+      }
     },
     {
       "id": "kisan-credit-card",
@@ -1041,18 +1198,44 @@
           "when": {
             "en": "For tenant, oral lease or sharecropping applications as required by the bank.",
             "hi": "पट्टेदार, मौखिक पट्टेदार या बटाईदार के आवेदन में बैंक की माँग के अनुसार।"
-          }
+          },
+          "context": "state_or_component"
         }
       ],
       "application_steps": [
         {
+          "stage": "check",
           "text": {
-            "en": "Contact a participating bank and ask for its KCC process and current document checklist.",
-            "hi": "भाग लेने वाले बैंक से केसीसी आवेदन की प्रक्रिया और दस्तावेज़ों की मौजूदा सूची पूछें।"
+            "en": "Ask a participating bank which KCC directions apply to your loan and applicant category.",
+            "hi": "भाग लेने वाले बैंक से पूछें कि आपके ऋण और आवेदक श्रेणी पर कौन से केसीसी निर्देश लागू हैं।"
+          },
+          "source_ids": [
+            "info",
+            "cooperative",
+            "extant-circular"
+          ]
+        },
+        {
+          "stage": "prepare",
+          "text": {
+            "en": "Ask the lender what cultivation or tenancy evidence it accepts for your case.",
+            "hi": "ऋणदाता से पूछें कि आपके मामले में खेती या पट्टेदारी का कौन-सा प्रमाण मान्य है।"
           },
           "source_ids": [
             "info",
             "cooperative"
+          ]
+        },
+        {
+          "stage": "contact",
+          "text": {
+            "en": "Follow that bank's application process, credit appraisal and current documentation instructions.",
+            "hi": "उसी बैंक की आवेदन प्रक्रिया, ऋण आकलन और मौजूदा दस्तावेज़ निर्देशों का पालन करें।"
+          },
+          "source_ids": [
+            "info",
+            "cooperative",
+            "extant-circular"
           ]
         }
       ],
@@ -1135,7 +1318,22 @@
             "cooperative"
           ]
         }
-      ]
+      ],
+      "application_channels": [
+        "bank"
+      ],
+      "application_links": [],
+      "document_confirmation": {
+        "text": {
+          "en": "There is no common verified application document list for every bank and applicant route.",
+          "hi": "हर बैंक और आवेदक श्रेणी के लिए एक समान सत्यापित दस्तावेज़ सूची उपलब्ध नहीं है।"
+        },
+        "source_ids": [
+          "info",
+          "cooperative",
+          "extant-circular"
+        ]
+      }
     },
     {
       "id": "madhya-pradesh-balram-tal",
@@ -1233,9 +1431,20 @@
       "conditional_documents": [],
       "application_steps": [
         {
+          "stage": "check",
           "text": {
-            "en": "Ask the Assistant Soil Conservation Officer about the round and the current official application channel.",
-            "hi": "सहायक भूमि संरक्षण अधिकारी से मौजूदा दौर और आधिकारिक आवेदन माध्यम पूछें।"
+            "en": "Ask the Assistant Soil Conservation Officer about the applicable district round and micro-irrigation requirement.",
+            "hi": "सहायक भूमि संरक्षण अधिकारी से जिले के लागू दौर और सूक्ष्म सिंचाई की शर्त पूछें।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        },
+        {
+          "stage": "contact",
+          "text": {
+            "en": "Confirm the current official application destination and documents through that office.",
+            "hi": "उसी कार्यालय से मौजूदा आधिकारिक आवेदन माध्यम और दस्तावेज़ों की पुष्टि करें।"
           },
           "source_ids": [
             "info"
@@ -1284,7 +1493,21 @@
             "info"
           ]
         }
-      ]
+      ],
+      "application_channels": [
+        "department",
+        "state_implementation"
+      ],
+      "application_links": [],
+      "document_confirmation": {
+        "text": {
+          "en": "The reviewed state entry names the reviewing office but does not establish a current document list or fresh intake.",
+          "hi": "समीक्षित राज्य प्रविष्टि में जाँच करने वाला कार्यालय दिया है। दस्तावेज़ों की मौजूदा सूची या नए आवेदन की पुष्टि नहीं है।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      }
     },
     {
       "id": "madhya-pradesh-kisan-kalyan",
@@ -1402,19 +1625,40 @@
           },
           "source_ids": [
             "info"
-          ]
+          ],
+          "blocks_potential": true
         }
       ],
       "required_documents": [],
       "conditional_documents": [],
       "application_steps": [
         {
+          "stage": "check",
           "text": {
-            "en": "Contact the concerned Patwari or tehsil office. Use the official revenue portal for scheme status.",
-            "hi": "संबंधित पटवारी या तहसील कार्यालय से संपर्क करें। स्थिति के लिए सरकारी राजस्व पोर्टल देखें।"
+            "en": "Ask the Patwari or tehsil office to check the land record and the adopted PM-KISAN conditions.",
+            "hi": "पटवारी या तहसील कार्यालय से भूमि अभिलेख और अपनाई गई पीएम-किसान शर्तों की जाँच कराएँ।"
           },
           "source_ids": [
-            "info",
+            "info"
+          ]
+        },
+        {
+          "stage": "submit",
+          "text": {
+            "en": "Use the Patwari or tehsil office channel described for this state scheme.",
+            "hi": "इस राज्य योजना के लिए बताए पटवारी या तहसील कार्यालय के माध्यम से आवेदन करें।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        },
+        {
+          "stage": "track",
+          "text": {
+            "en": "Use the CM Kisan Kalyan beneficiary-status service on the official state revenue portal.",
+            "hi": "आधिकारिक राज्य राजस्व पोर्टल पर मुख्यमंत्री किसान कल्याण लाभार्थी स्थिति सेवा देखें।"
+          },
+          "source_ids": [
             "tracking"
           ]
         }
@@ -1471,7 +1715,27 @@
             "info"
           ]
         }
-      ]
+      ],
+      "application_channels": [
+        "offline",
+        "department",
+        "state_implementation"
+      ],
+      "application_links": [
+        {
+          "kind": "status",
+          "source_id": "tracking"
+        }
+      ],
+      "document_confirmation": {
+        "text": {
+          "en": "Confirm the current document list directly with the Patwari or tehsil office.",
+          "hi": "दस्तावेज़ों की मौजूदा सूची पटवारी या तहसील कार्यालय से ही पूछें।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      }
     },
     {
       "id": "maharashtra-bhausaheb-fundkar-orchards",
@@ -1603,9 +1867,30 @@
       ],
       "application_steps": [
         {
+          "stage": "check",
           "text": {
-            "en": "Check the scheme in the official farmer portal and ask the agriculture office about the current round before planting.",
-            "hi": "आधिकारिक किसान पोर्टल पर योजना देखें और पौधे लगाने से पहले कृषि कार्यालय से मौजूदा दौर की जानकारी लें।"
+            "en": "Check the region, land rights, type of crop and mandatory drip irrigation requirements with the agriculture office.",
+            "hi": "कृषि कार्यालय से क्षेत्र, भूमि अधिकार, फसल और अनिवार्य ड्रिप सिंचाई की शर्तों की पुष्टि करें।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        },
+        {
+          "stage": "prepare",
+          "text": {
+            "en": "Review the MahaDBT orchard component's document list, including consent where joint ownership or tenancy applies.",
+            "hi": "महाडीबीटी के बागान घटक की दस्तावेज़ सूची देखें। संयुक्त स्वामित्व या काश्तकारी होने पर सहमति से जुड़ी शर्त भी देखें।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        },
+        {
+          "stage": "submit",
+          "text": {
+            "en": "After confirming current intake, use the shared official MahaDBT Farmer portal. Confirm the round before planting.",
+            "hi": "मौजूदा आवेदन की पुष्टि के बाद आधिकारिक महाडीबीटी किसान पोर्टल इस्तेमाल करें। पौधरोपण से पहले दौर की पुष्टि करें।"
           },
           "source_ids": [
             "info",
@@ -1667,7 +1952,27 @@
           ]
         }
       ],
-      "application_url": "https://mahadbt.maharashtra.gov.in/farmer/Agrilogin/Agrilogin"
+      "application_url": "https://mahadbt.maharashtra.gov.in/farmer/Agrilogin/Agrilogin",
+      "application_channels": [
+        "online",
+        "department",
+        "state_implementation"
+      ],
+      "application_links": [
+        {
+          "kind": "portal",
+          "source_id": "app"
+        }
+      ],
+      "document_confirmation": {
+        "text": {
+          "en": "Joint ownership, recorded tenancy and claimed category can change what documentation the authority requires.",
+          "hi": "संयुक्त स्वामित्व, दर्ज काश्तकारी और आवेदन की श्रेणी से विभाग द्वारा माँगे जाने वाले दस्तावेज़ बदल सकते हैं।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      }
     },
     {
       "id": "maharashtra-state-farm-mechanization",
@@ -1774,8 +2079,30 @@
       "required_documents": [
         {
           "text": {
-            "en": "Applicable identification and 7/12 and 8-A land extracts, implement quotation, and prescribed pre-approval papers.",
-            "hi": "लागू पहचान दस्तावेज़, 7/12 और 8-अ भूमि अभिलेख, उपकरण का मूल्य-प्रस्ताव और निर्धारित पूर्व-स्वीकृति पत्र।"
+            "en": "Identification and 7/12 and 8-A land extracts.",
+            "hi": "पहचान दस्तावेज़ और 7/12 तथा 8-अ भूमि अभिलेख।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        },
+        {
+          "text": {
+            "en": "Equipment quotation and report from an approved testing institution.",
+            "hi": "उपकरण का मूल्य-प्रस्ताव और मान्य जाँच संस्था की रिपोर्ट।"
+          },
+          "source_ids": [
+            "info"
+          ],
+          "purpose": {
+            "en": "Identifies the implement and supporting test evidence.",
+            "hi": "उपकरण और उसकी जाँच के प्रमाण की पहचान होती है।"
+          }
+        },
+        {
+          "text": {
+            "en": "Applicant declaration and the prescribed advance approval letter.",
+            "hi": "आवेदक का घोषणापत्र और निर्धारित पूर्व-स्वीकृति पत्र।"
           },
           "source_ids": [
             "info"
@@ -1812,9 +2139,30 @@
       ],
       "application_steps": [
         {
+          "stage": "check",
           "text": {
-            "en": "Use the official MahaDBT farmer portal to check the component and follow its current official process.",
-            "hi": "घटक की स्थिति देखने और मौजूदा प्रक्रिया के लिए आधिकारिक महाडीबीटी किसान पोर्टल इस्तेमाल करें।"
+            "en": "Check the equipment component and the restriction on repeat assistance for the same implement.",
+            "hi": "उपकरण का घटक और उसी उपकरण के लिए दोबारा सहायता लेने की सीमा जाँचें।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        },
+        {
+          "stage": "prepare",
+          "text": {
+            "en": "Prepare the current MahaDBT equipment checklist and confirm which advance approval papers apply.",
+            "hi": "महाडीबीटी की मौजूदा उपकरण दस्तावेज़ सूची तैयार करें और लागू पूर्व-स्वीकृति पत्र की पुष्टि करें।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        },
+        {
+          "stage": "submit",
+          "text": {
+            "en": "Confirm component intake and use the official shared farmer portal. Check approval requirements before purchasing equipment.",
+            "hi": "घटक में नए आवेदन की पुष्टि करके आधिकारिक किसान पोर्टल इस्तेमाल करें। उपकरण खरीदने से पहले स्वीकृति की शर्तें जाँचें।"
           },
           "source_ids": [
             "info",
@@ -1876,7 +2224,27 @@
           ]
         }
       ],
-      "application_url": "https://mahadbt.maharashtra.gov.in/farmer/Agrilogin/Agrilogin"
+      "application_url": "https://mahadbt.maharashtra.gov.in/farmer/Agrilogin/Agrilogin",
+      "application_channels": [
+        "online",
+        "department",
+        "state_implementation"
+      ],
+      "application_links": [
+        {
+          "kind": "portal",
+          "source_id": "app"
+        }
+      ],
+      "document_confirmation": {
+        "text": {
+          "en": "Equipment, family-owned tractor evidence and applicant category can change the required documents. Use the current component checklist.",
+          "hi": "उपकरण, परिवार के ट्रैक्टर का प्रमाण और आवेदक की श्रेणी बदलने से दस्तावेज़ बदल सकते हैं। मौजूदा घटक की सूची देखें।"
+        },
+        "source_ids": [
+          "info"
+        ]
+      }
     },
     {
       "id": "per-drop-more-crop",
@@ -1975,9 +2343,21 @@
       "conditional_documents": [],
       "application_steps": [
         {
+          "stage": "check",
           "text": {
-            "en": "Ask the state agriculture or horticulture department for the micro-irrigation component and its current procedure.",
-            "hi": "राज्य के कृषि या उद्यान विभाग से सूक्ष्म सिंचाई घटक और उसकी मौजूदा प्रक्रिया पूछें।"
+            "en": "Identify the drip or sprinkler component with the state agriculture or horticulture department.",
+            "hi": "राज्य के कृषि या उद्यान विभाग से उपयुक्त ड्रिप या स्प्रिंकलर घटक पता करें।"
+          },
+          "source_ids": [
+            "info",
+            "framework"
+          ]
+        },
+        {
+          "stage": "contact",
+          "text": {
+            "en": "Ask that department about current intake, the form, the benchmark cost and the documents for your location.",
+            "hi": "अपने क्षेत्र में आवेदन की उपलब्धता, फ़ॉर्म, मानक लागत और दस्तावेज़ों के बारे में उसी विभाग से पूछें।"
           },
           "source_ids": [
             "info",
@@ -2039,7 +2419,22 @@
             "info"
           ]
         }
-      ]
+      ],
+      "application_channels": [
+        "department",
+        "state_implementation"
+      ],
+      "application_links": [],
+      "document_confirmation": {
+        "text": {
+          "en": "The national framework does not give a uniform application checklist. Confirm the current state-specific requirements.",
+          "hi": "राष्ट्रीय रूपरेखा सभी राज्यों के लिए एक समान आवेदन सूची नहीं देती। अपने राज्य की मौजूदा शर्तें पूछें।"
+        },
+        "source_ids": [
+          "info",
+          "framework"
+        ]
+      }
     },
     {
       "id": "pm-fasal-bima",
@@ -2144,18 +2539,51 @@
           "when": {
             "en": "Where the farmer does not use an ownership record as evidence.",
             "hi": "जब किसान भूमि स्वामित्व अभिलेख को प्रमाण के रूप में नहीं देता।"
-          }
+          },
+          "context": "state_or_component"
         }
       ],
       "application_steps": [
         {
+          "stage": "check",
           "text": {
-            "en": "Check the current notification on the National Crop Insurance Portal and use the enrollment channel it designates.",
-            "hi": "राष्ट्रीय फसल बीमा पोर्टल पर मौजूदा अधिसूचना देखें और उसी में बताया गया पंजीकरण माध्यम अपनाएँ।"
+            "en": "Confirm your crop, area and season in the applicable notification.",
+            "hi": "लागू अधिसूचना में अपनी फसल, क्षेत्र और मौसम की पुष्टि करें।"
+          },
+          "source_ids": [
+            "updates",
+            "rules"
+          ]
+        },
+        {
+          "stage": "prepare",
+          "text": {
+            "en": "If the land record is not your cultivation proof, check what evidence of your interest in the crop the state accepts.",
+            "hi": "यदि भूमि अभिलेख आपका खेती का प्रमाण नहीं है, तो राज्य से पूछें कि फसल में आपके हित का कौन-सा प्रमाण मान्य है।"
+          },
+          "source_ids": [
+            "rules"
+          ]
+        },
+        {
+          "stage": "submit",
+          "text": {
+            "en": "Use the enrollment channel in the notification or the Farmer Corner on the National Crop Insurance Portal if the channel applies.",
+            "hi": "अधिसूचना में दिया नामांकन माध्यम अपनाएँ। लागू होने पर राष्ट्रीय फसल बीमा पोर्टल का किसान कॉर्नर देखें।"
           },
           "source_ids": [
             "portal",
             "updates"
+          ]
+        },
+        {
+          "stage": "track",
+          "text": {
+            "en": "After submitting through an approved channel, use the application-status option on the official portal.",
+            "hi": "स्वीकृत माध्यम से आवेदन जमा करने के बाद आधिकारिक पोर्टल के आवेदन-स्थिति विकल्प में देखें।"
+          },
+          "source_ids": [
+            "portal"
           ]
         }
       ],
@@ -2232,7 +2660,27 @@
             "updates"
           ]
         }
-      ]
+      ],
+      "application_channels": [
+        "online",
+        "state_implementation"
+      ],
+      "application_links": [
+        {
+          "kind": "portal",
+          "source_id": "portal"
+        }
+      ],
+      "document_confirmation": {
+        "text": {
+          "en": "Crop evidence and documents depend on the state, season, applicant route and notified crop.",
+          "hi": "फसल का प्रमाण और दस्तावेज़ राज्य, मौसम, आवेदन के माध्यम और अधिसूचित फसल पर निर्भर हैं।"
+        },
+        "source_ids": [
+          "rules",
+          "updates"
+        ]
+      }
     },
     {
       "id": "pm-kisan",
@@ -2349,7 +2797,8 @@
           },
           "source_ids": [
             "rules"
-          ]
+          ],
+          "blocks_potential": true
         },
         {
           "text": {
@@ -2358,31 +2807,88 @@
           },
           "source_ids": [
             "rules"
-          ]
+          ],
+          "blocks_potential": true
         }
       ],
       "required_documents": [
         {
           "text": {
-            "en": "Land record and identification or payment documentation requested by the official registration process.",
-            "hi": "आधिकारिक पंजीकरण में माँगे गए भूमि अभिलेख, पहचान और भुगतान संबंधी दस्तावेज़।"
+            "en": "Land record accepted by the registering authority.",
+            "hi": "पंजीकरण विभाग के लिए मान्य भूमि अभिलेख।"
           },
           "source_ids": [
             "rules"
+          ],
+          "purpose": {
+            "en": "Supports the recorded landholding check.",
+            "hi": "दर्ज भूमि स्वामित्व की जाँच में काम आता है।"
+          }
+        },
+        {
+          "text": {
+            "en": "Identity and payment documents requested by the official registration process.",
+            "hi": "आधिकारिक पंजीकरण में माँगे गए पहचान और भुगतान दस्तावेज़।"
+          },
+          "source_ids": [
+            "rules",
+            "registration"
           ]
         }
       ],
       "conditional_documents": [],
       "application_steps": [
         {
+          "stage": "check",
           "text": {
-            "en": "Open Farmers Corner on the official portal and use New Farmer Registration, or ask the designated local office for help.",
-            "hi": "आधिकारिक पोर्टल के किसान कॉर्नर में नया किसान पंजीकरण चुनें या नामित स्थानीय कार्यालय से मदद लें।"
+            "en": "Check recorded landholding and all official family and institutional exclusions before registering.",
+            "hi": "पंजीकरण से पहले दर्ज भूमि स्वामित्व और परिवार व संस्थाओं पर लागू सभी आधिकारिक अपवर्जन देखें।"
+          },
+          "source_ids": [
+            "rules"
+          ]
+        },
+        {
+          "stage": "prepare",
+          "text": {
+            "en": "Check the land record and the identification and payment documents requested through the official registration process.",
+            "hi": "भूमि अभिलेख तथा आधिकारिक पंजीकरण में माँगे गए पहचान और भुगतान संबंधी दस्तावेज़ देखें।"
+          },
+          "source_ids": [
+            "rules",
+            "registration"
+          ]
+        },
+        {
+          "stage": "register",
+          "text": {
+            "en": "Use New Farmer Registration in Farmers Corner, or ask the designated local office for help.",
+            "hi": "किसान कॉर्नर में नया किसान पंजीकरण चुनें या नामित स्थानीय कार्यालय से मदद लें।"
           },
           "source_ids": [
             "info",
-            "rules",
             "registration"
+          ]
+        },
+        {
+          "stage": "verify",
+          "text": {
+            "en": "The State or Union Territory verifies the family and relevant land record and exclusions.",
+            "hi": "राज्य या केंद्रशासित प्रदेश परिवार, संबंधित भूमि अभिलेख और अपवर्जनों की जाँच करता है।"
+          },
+          "source_ids": [
+            "rules"
+          ]
+        },
+        {
+          "stage": "track",
+          "text": {
+            "en": "Use Know Your Status on the official PM-KISAN portal to check the submitted record.",
+            "hi": "जमा रिकॉर्ड की स्थिति आधिकारिक पीएम-किसान पोर्टल पर ‘अपनी स्थिति जानें’ से देखें।"
+          },
+          "source_ids": [
+            "info",
+            "tracking"
           ]
         }
       ],
@@ -2446,6 +2952,15 @@
           "language": "multilingual",
           "geography": "India",
           "verified_on": "2026-12-15"
+        },
+        {
+          "id": "tracking",
+          "title": "PM-KISAN Know Your Status",
+          "publisher": "Department of Agriculture and Farmers Welfare",
+          "url": "https://www.pmkisan.gov.in/BeneficiaryStatus_New.aspx",
+          "language": "multilingual",
+          "geography": "India",
+          "verified_on": "2026-12-15"
         }
       ],
       "limitations": [
@@ -2461,7 +2976,32 @@
       ],
       "effective_from": "2026-04-01",
       "effective_until": "2031-03-31",
-      "application_url": "https://www.pmkisan.gov.in/RegistrationFormupdated.aspx"
+      "application_url": "https://www.pmkisan.gov.in/RegistrationFormupdated.aspx",
+      "application_channels": [
+        "online",
+        "offline",
+        "department"
+      ],
+      "application_links": [
+        {
+          "kind": "registration",
+          "source_id": "registration"
+        },
+        {
+          "kind": "status",
+          "source_id": "tracking"
+        }
+      ],
+      "document_confirmation": {
+        "text": {
+          "en": "Confirm the current state registration requirements and accepted land evidence. Checklists here are preparation aids.",
+          "hi": "राज्य की मौजूदा पंजीकरण शर्तों और मान्य भूमि प्रमाण की पुष्टि करें। यहाँ की सूची केवल तैयारी में मदद के लिए है।"
+        },
+        "source_ids": [
+          "rules",
+          "registration"
+        ]
+      }
     },
     {
       "id": "pm-kisan-maandhan",
@@ -2598,7 +3138,8 @@
             },
             "source_ids": [
               "rules"
-            ]
+            ],
+            "blocks_potential": true
           }
         ],
         "unknown_information": []
@@ -2611,7 +3152,8 @@
           },
           "source_ids": [
             "rules"
-          ]
+          ],
+          "blocks_potential": true
         }
       ],
       "required_documents": [
@@ -2628,9 +3170,30 @@
       "conditional_documents": [],
       "application_steps": [
         {
+          "stage": "check",
           "text": {
-            "en": "Ask a Common Service Centre (CSC) about PM-KMY enrollment and the monthly contribution applicable at your entry age.",
-            "hi": "कॉमन सर्विस सेंटर (सीएससी) से पीएम-केएमवाई नामांकन और प्रवेश आयु के अनुसार मासिक अंशदान की जानकारी लें।"
+            "en": "Check the published entry-age band, cultivable holding, the land-record date and statutory exclusions.",
+            "hi": "प्रकाशित प्रवेश आयु, खेती योग्य जोत, भूमि अभिलेख की तारीख़ और वैधानिक अपवर्जन जाँचें।"
+          },
+          "source_ids": [
+            "rules"
+          ]
+        },
+        {
+          "stage": "contact",
+          "text": {
+            "en": "Ask a Common Service Centre about PM-KMY or contact the state nodal officer or designated district agency.",
+            "hi": "पीएम-केएमवाई के लिए कॉमन सर्विस सेंटर, राज्य नोडल अधिकारी या नामित जिला एजेंसी से संपर्क करें।"
+          },
+          "source_ids": [
+            "rules"
+          ]
+        },
+        {
+          "stage": "verify",
+          "text": {
+            "en": "Confirm the documents and the contribution for your entry age with the enrolling authority.",
+            "hi": "नामांकन करने वाले विभाग से अपने दस्तावेज़ और प्रवेश आयु के अनुसार अंशदान की पुष्टि करें।"
           },
           "source_ids": [
             "rules"
@@ -2690,7 +3253,21 @@
             "rules"
           ]
         }
-      ]
+      ],
+      "application_channels": [
+        "offline",
+        "department"
+      ],
+      "application_links": [],
+      "document_confirmation": {
+        "text": {
+          "en": "Use identity and payment documents only within the official enrollment process. Confirm current service availability with the enrolling authority.",
+          "hi": "पहचान और भुगतान दस्तावेज़ केवल आधिकारिक नामांकन में इस्तेमाल करें। नामांकन सेवा की मौजूदा उपलब्धता उसी विभाग से पूछें।"
+        },
+        "source_ids": [
+          "rules"
+        ]
+      }
     },
     {
       "id": "pm-kusum",
@@ -2777,9 +3354,21 @@
       "conditional_documents": [],
       "application_steps": [
         {
+          "stage": "check",
           "text": {
-            "en": "Ask the state implementing agency for a current notification before applying or making any payment.",
-            "hi": "आवेदन या कोई भुगतान करने से पहले राज्य कार्यान्वयन एजेंसी से मौजूदा अधिसूचना माँगें।"
+            "en": "Identify the state agency and component, and check whether you have an existing eligible sanction.",
+            "hi": "राज्य एजेंसी और घटक पता करें। देखें कि आपके पास पहले से पात्र मंज़ूरी है या नहीं।"
+          },
+          "source_ids": [
+            "info",
+            "earlier"
+          ]
+        },
+        {
+          "stage": "contact",
+          "text": {
+            "en": "Ask the state agency for a current notification before applying or making payments.",
+            "hi": "आवेदन या भुगतान से पहले राज्य एजेंसी से मौजूदा अधिसूचना माँगें।"
           },
           "source_ids": [
             "info",
@@ -2852,7 +3441,22 @@
             "closure"
           ]
         }
-      ]
+      ],
+      "application_channels": [
+        "department",
+        "state_implementation"
+      ],
+      "application_links": [],
+      "document_confirmation": {
+        "text": {
+          "en": "Published extensions concern approved projects. Ask the state agency to confirm fresh intake and current component documents.",
+          "hi": "प्रकाशित बढ़ी समयसीमा मंज़ूर परियोजनाओं की है। राज्य एजेंसी से नए आवेदन और घटक के दस्तावेज़ों की पुष्टि करें।"
+        },
+        "source_ids": [
+          "info",
+          "closure"
+        ]
+      }
     },
     {
       "id": "soil-health-card",
@@ -2933,9 +3537,20 @@
       "conditional_documents": [],
       "application_steps": [
         {
+          "stage": "contact",
           "text": {
-            "en": "Contact the local agriculture office or a designated soil-testing laboratory about the process for your field.",
-            "hi": "अपने खेत की मिट्टी की जाँच की प्रक्रिया स्थानीय कृषि कार्यालय या नामित प्रयोगशाला से पूछें।"
+            "en": "Ask the local agriculture office or a designated soil laboratory about sampling for your field.",
+            "hi": "अपने खेत की मिट्टी का नमूना लेने के बारे में स्थानीय कृषि कार्यालय या नामित मृदा प्रयोगशाला से पूछें।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        },
+        {
+          "stage": "verify",
+          "text": {
+            "en": "Confirm how the sample will be tested and how you can receive the field's Soil Health Card.",
+            "hi": "मिट्टी के नमूने की जाँच और खेत का मृदा स्वास्थ्य कार्ड पाने की प्रक्रिया की पुष्टि करें।"
           },
           "source_ids": [
             "info",
@@ -2997,7 +3612,23 @@
             "operation"
           ]
         }
-      ]
+      ],
+      "application_channels": [
+        "offline",
+        "department",
+        "state_implementation"
+      ],
+      "application_links": [],
+      "document_confirmation": {
+        "text": {
+          "en": "Ask the local laboratory or office whether it needs any field or sample records. A direct document submission process has not been verified.",
+          "hi": "स्थानीय प्रयोगशाला या कार्यालय से पूछें कि खेत या नमूने के कौन-से विवरण चाहिए। दस्तावेज़ जमा करने की सीधी प्रक्रिया सत्यापित नहीं है।"
+        },
+        "source_ids": [
+          "info",
+          "operation"
+        ]
+      }
     }
   ]
 }

@@ -12,7 +12,8 @@ import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { useLocale } from '../../i18n/useLocale'
-import { ClaimList, ConditionEvidence, Disclosure, SchemeStatus, Sources } from './SchemeEvidence'
+import { ClaimList, ConditionEvidence, SchemeStatus, Sources } from './SchemeEvidence'
+import { Disclosure } from './SchemeDisclosure'
 import { formatDay } from './formatSchemeDate'
 import { mergeSavedAnswers, savedAnswers, stateOptions } from './profileFacts'
 import type { Draft, DraftField, PlotReference } from './profileFacts'
@@ -74,19 +75,37 @@ function parseAnswers(draft: Draft, fields: RuleField[]): { facts: Facts; errors
 }
 
 function AssessmentAnswer({ answer, showExplanation }: { answer: Assessment; showExplanation: boolean }) {
-  const { t, locale } = useLocale('schemes')
+  const { t, language, locale } = useLocale('schemes')
+  const pending = answer.conditions.filter((condition) => condition.state === 'official_verification')
+  const official = pending.filter((condition) => condition.role !== 'exclusion')
+  const exclusions = pending.filter((condition) => condition.role === 'exclusion')
+  const intake = answer.freshness.application_status === 'closed' ? 'assessment_closed'
+    : answer.freshness.application_status === 'no_direct_application' ? 'assessment_service'
+    : answer.freshness.application_status !== 'open' ? 'assessment_intake' : undefined
   return <div className="grid gap-3">
     {showExplanation && <p>{t('result_explain_' + answer.state)}</p>}
     <SchemeStatus status={answer.scheme_status} freshness={answer.freshness} />
     <p className="text-xs text-muted">{t('verified_on', { date: formatDay(answer.last_verified, locale) })}</p>
+    {intake && <p className="text-sm text-muted">{t(intake)}</p>}
+    <p className="text-sm font-semibold">{t('authority')}</p>
     {answer.missing_fields.length > 0 && <div>
       <p className="text-sm font-semibold">{t('missing_fields')}</p>
       <ul className="list-disc ps-5 text-sm text-muted">{answer.missing_fields.map((field) => <li key={field}>{t('field_' + field)}</li>)}</ul>
     </div>}
+    {pending.length > 0 && <div className="grid gap-2 rounded-control border border-line bg-surface p-3 text-sm">
+      {official[0] && <div>
+        <p className="font-semibold">{t('pending_official')} · {t('official_rule_count', { count: official.length })}</p>
+        <p className="text-muted">{(official.find(({ blocks_potential }) => blocks_potential) ?? official[0]).text[language]}</p>
+      </div>}
+      {exclusions[0] && <div>
+        <p className="font-semibold">{t('pending_exclusions')} · {t('official_rule_count', { count: exclusions.length })}</p>
+        <p className="text-muted">{(exclusions.find(({ blocks_potential }) => blocks_potential) ?? exclusions[0]).text[language]}</p>
+      </div>}
+    </div>}
     <Disclosure title={t('view_evidence')}>
       <ConditionEvidence conditions={answer.conditions} sources={answer.sources} />
       <ClaimList rows={answer.limitations} />
-      <Sources sources={answer.sources} />
+      <Disclosure title={t('sources')}><Sources sources={answer.sources} /></Disclosure>
     </Disclosure>
   </div>
 }

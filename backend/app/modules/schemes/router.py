@@ -3,16 +3,23 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Path, Query, Request, Response
 
 from ...core.errors import ErrorResponse
+from ...core.firestore import FirestoreOwner, require_firestore_owner
 from ..schemas import ModuleId
 from ..status import create_status_router
 from .assessment import Assessment, AssessmentRequest, RecommendationRequest, Recommendations
-from .schemas import CatalogPage, Category, DataStatus, Filters, SchemeDetail, SchemeStatus, Scope, WindowStatus
+from .saved import SavedDeletion, SavedPage, SavedScheme, SavedSchemeStore, resolve_bookmark
+from .schemas import CatalogPage, Category, DataStatus, Filters, Identifier, SchemeDetail, SchemeStatus, Scope, WindowStatus
 from .service import CatalogUnavailable, SchemeCatalog
 
 router = create_status_router(ModuleId.SCHEMES)
 
 UNAVAILABLE = {503: {"model": ErrorResponse, "description": "Scheme catalog unavailable"}}
 DETAIL_ERRORS = {**UNAVAILABLE, 404: {"model": ErrorResponse, "description": "Scheme identifier not found"}}
+SAVED_ERRORS = {
+    401: {"model": ErrorResponse, "description": "Missing or rejected Firebase ID token"},
+    403: {"model": ErrorResponse, "description": "Access denied"},
+    503: {"model": ErrorResponse, "description": "Private storage or identity verification unavailable"},
+}
 
 
 def _service(request: Request) -> SchemeCatalog:
@@ -29,6 +36,36 @@ def _available(service: Annotated[SchemeCatalog, Depends(_service)]) -> SchemeCa
 
 Service = Annotated[SchemeCatalog, Depends(_service)]
 AvailableService = Annotated[SchemeCatalog, Depends(_available)]
+Owner = Annotated[FirestoreOwner, Depends(require_firestore_owner)]
+
+
+@router.get("/saved", response_model=SavedPage, responses=SAVED_ERRORS)
+async def list_saved_schemes(
+    owner: Owner, service: Service, limit: Annotated[int, Query(ge=1, le=25)] = 25,
+    after: Annotated[Identifier | None, Query()] = None,
+) -> SavedPage:
+    bookmarks, cursor = await SavedSchemeStore(owner).list(limit, after)
+    return SavedPage(items=tuple(resolve_bookmark(bookmark, service) for bookmark in bookmarks), next_after=cursor)
+
+
+@router.put("/saved/{scheme_id}", response_model=SavedScheme, responses={
+    **SAVED_ERRORS, 404: DETAIL_ERRORS[404],
+    409: {"model": ErrorResponse, "description": "A concurrent bookmark change interrupted saving"},
+})
+async def save_scheme(scheme_id: Identifier, owner: Owner, service: Service) -> SavedScheme:
+    try:
+        detail = service.detail(scheme_id)
+    except CatalogUnavailable:
+        raise HTTPException(503) from None
+    if detail is None:
+        raise HTTPException(404)
+    return resolve_bookmark(await SavedSchemeStore(owner).save(scheme_id), service)
+
+
+@router.delete("/saved/{scheme_id}", response_model=SavedDeletion, responses=SAVED_ERRORS)
+async def delete_saved_scheme(scheme_id: Identifier, owner: Owner) -> SavedDeletion:
+    await SavedSchemeStore(owner).delete(scheme_id)
+    return SavedDeletion()
 
 
 @router.get("/catalog", response_model=CatalogPage, responses=UNAVAILABLE)

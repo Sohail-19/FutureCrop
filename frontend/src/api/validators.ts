@@ -33,7 +33,7 @@ export function isModuleId(value: unknown): value is ModuleId {
 export function isModuleMetadata(value: unknown): value is ModuleMetadata {
   return isRecord(value) && isModuleId(value.id) && isNonempty(value.name) &&
     (value.status === 'planned' || (value.id === 'weather' && value.status === 'available') ||
-      ((value.id === 'crop' || value.id === 'market') && value.status === 'partial')) && isPositiveInteger(value.planned_features)
+      ((value.id === 'crop' || value.id === 'market' || value.id === 'schemes') && value.status === 'partial')) && isPositiveInteger(value.planned_features)
 }
 
 export function isModuleDiscovery(value: unknown): value is ModuleDiscoveryResponse {

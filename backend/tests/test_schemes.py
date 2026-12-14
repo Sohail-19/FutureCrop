@@ -92,7 +92,7 @@ def test_catalog_and_filters_use_public_coverage(client: TestClient) -> None:
     status = client.get(BASE + "/data/status").json()
     filters = client.get(BASE + "/filters").json()
     assert status["status"] == "available"
-    assert status["schema_version"] == 1
+    assert status["schema_version"] == 2
     assert status["catalog_version"] == filters["catalog_version"]
     assert status["states"] == filters["states"]
     assert status["last_verified"] <= status["checked_on"]
@@ -102,7 +102,7 @@ def test_catalog_and_filters_use_public_coverage(client: TestClient) -> None:
     assert client.get(BASE + "/catalog", params={"state": "PB"}).json()["total"] == 0
     assert client.get(BASE + "/catalog", params={"scope": "central", "state": "MH"}).json()["total"] == 0
     assert client.get(BASE + "/catalog", params={"status": "review_required"}).json()["total"] >= 2
-    assert client.get(BASE + "/status").json()["status"] == "planned"
+    assert client.get(BASE + "/status").json()["status"] == "partial"
 
 
 def test_bilingual_search_and_stable_bounded_pagination(client: TestClient) -> None:
@@ -193,3 +193,31 @@ def test_public_scheme_openapi_and_configured_cors() -> None:
             assert "security" not in operation
             assert operation["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].endswith("/" + schema)
             assert list(paths[BASE + route]) == ["get"]
+
+
+def test_document_and_guidance_sources_stay_separate_from_application_availability(client: TestClient) -> None:
+    pm = client.get(BASE + "/catalog/pm-kisan").json()
+    scheme = pm["scheme"]
+    assert {route["kind"] for route in scheme["application_links"]} == {"registration", "status"}
+    assert [step["stage"] for step in scheme["application_steps"]] == ["check", "prepare", "register", "verify", "track"]
+    assert scheme["required_documents"][0]["purpose"]["hi"]
+    assert pm["freshness"]["application_status"] == "unverified"
+    bihar = client.get(BASE + "/catalog/bihar-kharif-diesel-subsidy").json()["scheme"]
+    assert bihar["application_links"] == [{"kind": "status", "source_id": "tracking"}]
+    solar = client.get(BASE + "/catalog/pm-kusum").json()
+    assert solar["scheme"]["required_documents"] == []
+    assert solar["scheme"]["document_confirmation"]["source_ids"]
+    assert solar["freshness"]["application_status"] == "unverified"
+
+
+@pytest.mark.parametrize("change", ("unknown_source", "wrong_kind", "incomplete_guidance"))
+def test_catalog_rejects_invalid_structured_guidance(catalog_payload: dict, change: str) -> None:
+    row = next(row for row in catalog_payload["schemes"] if row["id"] == "pm-kisan")
+    if change == "unknown_source":
+        row["application_links"][0]["source_id"] = "made-up"
+    elif change == "wrong_kind":
+        row["application_links"][0]["kind"] = "status"
+    else:
+        del row["document_confirmation"]
+    with pytest.raises(ValidationError):
+        Catalog.model_validate_json(json.dumps(catalog_payload), strict=True)

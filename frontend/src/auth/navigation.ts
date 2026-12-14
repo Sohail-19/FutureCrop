@@ -10,6 +10,7 @@ export const authSetupMessage = 'auth_configuration_required'
 
 export function readReturnPath(state: unknown) {
   if (state && typeof state === 'object' && 'returnTo' in state) {
+    if (state.returnTo === '/schemes') return '/schemes'
     return privateNavigation.find(({ path }) => path === state.returnTo)?.path ?? '/'
   }
   return '/'

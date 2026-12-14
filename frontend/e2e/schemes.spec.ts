@@ -12,6 +12,7 @@ const fixtureHeaders = {
 }
 
 test('actual scheme catalog supports central browsing, Hindi search, state filters and guest checks', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const assessments: unknown[] = []
   page.on('request', (request) => {
     if (request.url() === base + '/eligibility' && request.method() === 'POST') {
@@ -29,6 +30,21 @@ test('actual scheme catalog supports central browsing, Hindi search, state filte
   await directory.getByRole('button', { name: 'Apply filters' }).click()
   await page.getByRole('button', { name: 'View details for PM-KISAN Samman Nidhi' }).click()
   await expect(page.getByRole('heading', { name: 'Scheme details' })).toBeFocused()
+  const detail = page.locator('#scheme-detail')
+  const docs = detail.locator('summary', { hasText: 'Document checklist' })
+  await docs.focus()
+  await docs.press('Enter')
+  const checkbox = detail.getByRole('checkbox').first()
+  await checkbox.focus()
+  await expect(checkbox).toBeFocused()
+  expect(await checkbox.evaluate((input) => input.closest('label')?.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44)
+  await checkbox.press('Space')
+  await expect(checkbox).toBeChecked()
+  await expect(detail.getByText('1 of 2 listed items marked prepared')).toBeVisible()
+  await detail.locator('summary', { hasText: 'Application guidance' }).click()
+  await expect(detail.getByText(/Confirm current intake before applying/)).toBeVisible()
+  await expect(detail.getByRole('link', { name: 'Official registration page' })).toHaveAttribute('href', 'https://www.pmkisan.gov.in/RegistrationFormupdated.aspx')
+  await expect(detail.getByRole('link', { name: 'Official status page' })).toHaveAttribute('rel', 'noreferrer')
   await page.getByRole('link', { name: 'Check this scheme' }).click()
   const form = page.getByRole('form', { name: english.workspace })
   const status = page.locator('[data-assessment-state]')
@@ -45,7 +61,8 @@ test('actual scheme catalog supports central browsing, Hindi search, state filte
   await taxpayer.selectOption('no')
   await expect(status).toHaveCount(0)
   await submit.click()
-  await expect(status).toHaveAttribute('data-assessment-state', 'potentially_eligible')
+  await expect(status).toHaveAttribute('data-assessment-state', 'official_verification_required')
+  await expect(status.getByText(/Exclusions awaiting official confirmation/)).toBeVisible()
   const disclosure = status.locator('summary', { hasText: 'View conditions and sources' })
   await disclosure.focus()
   await disclosure.press('Enter')
@@ -57,8 +74,10 @@ test('actual scheme catalog supports central browsing, Hindi search, state filte
   ])
   await page.getByRole('button', { name: 'हिंदी' }).click()
   await setAppearance(page.getByRole('switch', { name: 'गहरा मोड' }), 'dark')
-  await expect(status.getByRole('heading')).toHaveText('संभावित रूप से पात्र')
-  await expect(status.locator('details')).toHaveAttribute('open', '')
+  await expect(status.getByRole('heading')).toHaveText('सरकारी सत्यापन ज़रूरी')
+  await expect(status.locator('details').first()).toHaveAttribute('open', '')
+  await expect(checkbox).toBeChecked()
+  await expect(detail.getByRole('link', { name: 'आधिकारिक पंजीकरण पेज' })).toBeVisible()
   const hindi = page.getByRole('form', { name: 'योजना सूची' })
   await hindi.getByRole('textbox').fill('पीएम-किसान सम्मान')
   await hindi.getByRole('button', { name: 'फ़िल्टर लगाएँ' }).click()
@@ -175,6 +194,124 @@ test('editing an answer cancels a delayed eligibility result', async ({ page }) 
     await recheck.click()
     await expect(workspace.locator('[data-assessment-state]')).toHaveAttribute('data-assessment-state', 'conditions_not_met')
   } finally {
+    gate.resolve()
+  }
+})
+
+test('private bookmark actions preserve the public workspace and discard a delayed former owner response', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('futurecrop.language', 'en'))
+  await mockBrowserSession(page, true)
+  const saved = base + '/saved'
+  const releaseUnavailable = Promise.withResolvers<void>()
+  const gate = Promise.withResolvers<void>()
+  const paused = Promise.withResolvers<void>()
+  const book = {
+    scheme_id: 'pm-kisan', saved_at: '2026-12-15T00:00:00Z', catalog_state: 'current',
+    scheme: { name: { en: 'PM-KISAN Samman Nidhi', hi: 'पीएम-किसान सम्मान निधि' }, scope: 'central', status: 'active',
+      last_verified: '2026-12-15', freshness: { checked_on: '2026-12-15', oldest_source_verification: '2026-12-15',
+        review_due_on: '2027-03-15', information_review_required: false, application_status: 'unverified' } },
+  }
+  const headers = { ...fixtureHeaders, 'access-control-allow-methods': 'GET, PUT, DELETE' }
+  let hasBookmark = false
+  let failFirst = true
+  let invalidOnce = true
+  let delayFirstOwner = false
+  let writes = 0
+  let reads = 0
+  await page.route(saved + '**', async (route) => {
+    const request = route.request()
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    const isFirst = request.headers().authorization === 'Bearer browser.fixture.token'
+    if (request.method() === 'GET') {
+      reads++
+      if (isFirst && failFirst) {
+        failFirst = false
+        await releaseUnavailable.promise
+        return route.fulfill({ status: 503, json: {}, headers })
+      }
+      if (isFirst && invalidOnce) {
+        invalidOnce = false
+        return route.fulfill({ json: { items: [null], next_after: null }, headers })
+      }
+      if (isFirst && delayFirstOwner) {
+        paused.resolve()
+        await gate.promise
+      }
+      return route.fulfill({ json: { items: isFirst && hasBookmark ? [book] : [], next_after: null }, headers }).catch(() => undefined)
+    }
+    expect(isFirst).toBe(true)
+    expect(request.postData()).toBeNull()
+    writes++
+    if (request.method() === 'PUT') {
+      hasBookmark = true
+      return route.fulfill({ json: book, headers })
+    }
+    hasBookmark = false
+    return route.fulfill({ json: { deleted: true }, headers })
+  })
+  try {
+    await page.goto('/schemes')
+    const records = page.locator('section[aria-labelledby="saved-schemes"]')
+    const search = page.getByRole('form', { name: english.directory })
+    await search.getByRole('textbox').fill('PM-KISAN Samman')
+    await search.getByRole('button', { name: 'Apply filters' }).click()
+    const directory = page.locator('.scheme-summary').filter({ hasText: 'PM-KISAN Samman Nidhi' })
+    const detail = page.locator('#scheme-detail')
+    const saveName = { name: 'Save PM-KISAN Samman Nidhi', exact: true }
+    const save = directory.getByRole('button', saveName)
+    const saveInDetail = detail.getByRole('button', saveName)
+    await expect(page.getByRole('link', { name: 'Account', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
+    await directory.getByRole('button', { name: 'View details for PM-KISAN Samman Nidhi' }).click()
+    await expect(save).toHaveAttribute('aria-busy', 'true')
+    await expect(saveInDetail).toBeDisabled()
+    releaseUnavailable.resolve()
+    await expect(records.getByText(/Private bookmark storage is temporarily unavailable/)).toBeVisible()
+    await expect(save).toBeDisabled()
+    await expect(saveInDetail).toBeDisabled()
+    await detail.getByRole('button', { name: 'Retry saved schemes' }).click()
+    await expect(records.getByText('Saved schemes could not be loaded.')).toBeVisible()
+    await expect(save).toBeDisabled()
+    await expect(saveInDetail).toBeDisabled()
+    await directory.getByRole('button', { name: 'Retry saved schemes' }).click()
+    await expect(records.getByText(/No schemes saved yet/)).toBeVisible()
+    await expect(save).toBeEnabled()
+    await expect(saveInDetail).toBeEnabled()
+    await expect(detail.getByText('Opening unverified', { exact: true })).toBeVisible()
+    expect((await save.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await saveInDetail.click()
+    await expect(records.getByRole('heading', { name: 'PM-KISAN Samman Nidhi' })).toBeVisible()
+    await records.getByRole('button', { name: 'View details for PM-KISAN Samman Nidhi' }).click()
+    await expect(detail.getByRole('button', { name: 'Remove bookmark for PM-KISAN Samman Nidhi' })).toBeVisible()
+    const currentReads = reads
+    await setAppearance(page.getByRole('switch', { name: 'Dark mode' }), 'dark')
+    await page.getByRole('button', { name: 'हिंदी' }).click()
+    await expect(records.getByRole('heading', { name: 'पीएम-किसान सम्मान निधि' })).toBeVisible()
+    await expect(detail.getByRole('button', { name: 'पीएम-किसान सम्मान निधि का बुकमार्क हटाएँ' })).toBeVisible()
+    expect(reads).toBe(currentReads)
+    await page.getByRole('button', { name: 'English' }).click()
+    await page.reload()
+    await expect(records.getByRole('heading', { name: 'PM-KISAN Samman Nidhi' })).toBeVisible()
+    await records.getByRole('button', { name: 'Remove bookmark for PM-KISAN Samman Nidhi' }).click()
+    await expect(records.getByText(/No schemes saved yet/)).toBeVisible()
+    expect(writes).toBe(2)
+
+    delayFirstOwner = true
+    hasBookmark = true
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await paused.promise
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-auth-change', { detail: 'second-owner' })))
+    await expect(records.getByText(/No schemes saved yet/)).toBeVisible()
+    gate.resolve()
+    await expect(records.getByRole('heading', { name: 'PM-KISAN Samman Nidhi' })).toHaveCount(0)
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-auth-change', { detail: null })))
+    await expect(records.getByRole('link', { name: 'Sign in to save schemes' })).toBeVisible()
+    const guestCard = page.locator('.scheme-summary').first()
+    await expect(guestCard.getByRole('link', { name: 'Sign in to save schemes' })).toHaveAttribute('href', '/login')
+    await guestCard.getByRole('button', { name: 'View details', exact: false }).click()
+    await expect(detail.getByRole('link', { name: 'Sign in to save schemes' })).toBeVisible()
+  } finally {
+    releaseUnavailable.resolve()
     gate.resolve()
   }
 })

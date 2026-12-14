@@ -4,14 +4,10 @@ import { Badge } from '../../components/ui/Badge'
 import { Card } from '../../components/ui/Card'
 import { useLocale } from '../../i18n/useLocale'
 
+import { ApplicationDestinations, SchemeGuidance } from './SchemeGuidance'
+import type { Checklist } from './SchemeGuidance'
+import { ClaimSources, Disclosure } from './SchemeDisclosure'
 import { formatDay } from './formatSchemeDate'
-
-export function Disclosure({ title, children }: { title: string; children: ReactNode }) {
-  return <details className="scheme-disclosure min-w-0 rounded-control border border-line">
-    <summary className="min-h-11 cursor-pointer rounded-control px-3 py-2.5 font-semibold wrap-anywhere">{title}</summary>
-    <div className="grid gap-3 border-t border-line px-3 py-3 text-sm">{children}</div>
-  </details>
-}
 
 export function SchemeStatus({ status, freshness }: { status: Summary['status']; freshness: Freshness }) {
   const { t } = useLocale('schemes')
@@ -57,7 +53,10 @@ export function Sources({ sources }: { sources: SchemeSource[] }) {
   </li>)}</ul>
 }
 
-export function SchemeDetailCard({ detail, onCheck }: { detail: Detail; onCheck: () => void }) {
+export function SchemeDetailCard({ detail, onCheck, bookmark, marks, onMark, onClear }: {
+  detail: Detail; onCheck: () => void; bookmark?: ReactNode; marks: Checklist
+  onMark: (key: string, value: boolean) => void; onClear: () => void
+}) {
   const { t, language, locale } = useLocale('schemes')
   const { scheme, freshness } = detail
   const { eligibility, application_window: window } = scheme
@@ -83,39 +82,31 @@ export function SchemeDetailCard({ detail, onCheck }: { detail: Detail; onCheck:
       {freshness.information_review_required && <p className="rounded-control bg-warning-soft px-3 py-2 text-sm text-warning-ink">{t('review_note')}</p>}
       <div className="flex flex-wrap gap-2">
         <a className="scheme-action" href="#scheme-assessment" onClick={onCheck}>{t('check_scheme')}</a>
-        <a className="scheme-link inline-flex min-h-11 items-center px-2" href={scheme.information_url} rel="noreferrer" target="_blank">{t('official_info')}</a>
+        {bookmark}
       </div>
-      <Disclosure title={t('benefits')}>
-        {scheme.benefits.map((benefit) => <SchemeBenefit key={benefit.text.en} benefit={benefit} />)}
-        <h4 className="font-semibold">{t('beneficiaries')}</h4><ClaimList rows={scheme.beneficiaries} />
-      </Disclosure>
-      <Disclosure title={t('eligibility')}>
-        {eligibility.required.length > 0 && <div><h4 className="font-semibold">{t('required')}</h4><ClaimList rows={eligibility.required} /></div>}
-        {eligibility.alternatives.map((group) => <div key={group[0].text.en}>
-          <h4 className="font-semibold">{t('alternative')}</h4><ClaimList rows={group} />
-        </div>)}
-        {(eligibility.exclusions.length > 0 || scheme.explicit_exclusions.length > 0) &&
-          <div><h4 className="font-semibold">{t('exclusion')}</h4><ClaimList rows={[...eligibility.exclusions, ...scheme.explicit_exclusions]} /></div>}
-        <div><h4 className="font-semibold">{t('official_check')}</h4><ClaimList rows={[...eligibility.official_checks, ...eligibility.unknown_information]} /></div>
-      </Disclosure>
-      <Disclosure title={t('documents')}>
-        <p className="text-muted">{t('document_note')}</p>
-        {scheme.required_documents.length + scheme.conditional_documents.length === 0 && <p>{t('no_docs')}</p>}
-        <ClaimList rows={scheme.required_documents} />
-        {scheme.conditional_documents.length > 0 && <ul className="grid list-disc gap-2 ps-5">
-          {scheme.conditional_documents.map((row) => <li key={row.text.en}>{row.text[language]} <span className="text-muted">{row.when[language]}</span></li>)}
-        </ul>}
-        <ol className="grid list-decimal gap-2 ps-5">{scheme.application_steps.map((step) => <li key={step.text.en}>{step.text[language]}</li>)}</ol>
-        {scheme.application_url
-          ? <a className="scheme-link inline-flex min-h-11 items-center" href={scheme.application_url} target="_blank" rel="noreferrer">{t('official_apply')}</a>
-          : <p className="text-muted">{t('missing_link')}</p>}
-      </Disclosure>
-      <Disclosure title={t('sources')}>
-        {scheme.effective_from && <p>{t('effective', { date: formatDay(scheme.effective_from, locale) })}</p>}
-        {scheme.effective_until && <p>{t('through', { date: formatDay(scheme.effective_until, locale) })}</p>}
-        <Sources sources={scheme.sources} />
-        <ClaimList rows={scheme.limitations} />
-      </Disclosure>
+      <ApplicationDestinations scheme={scheme} />
+      <div className="grid gap-3">
+        <Disclosure title={t('benefits')}>
+          {scheme.benefits.map((benefit) => <SchemeBenefit key={benefit.text.en} benefit={benefit} />)}
+          <h4 className="font-semibold">{t('beneficiaries')}</h4><ClaimList rows={scheme.beneficiaries} />
+        </Disclosure>
+        <Disclosure title={t('eligibility')}>
+          {eligibility.required.length > 0 && <div><h4 className="font-semibold">{t('required')}</h4><ClaimList rows={eligibility.required} /></div>}
+          {eligibility.alternatives.map((group) => <div key={group[0].text.en}>
+            <h4 className="font-semibold">{t('alternative')}</h4><ClaimList rows={group} />
+          </div>)}
+          {(eligibility.exclusions.length > 0 || scheme.explicit_exclusions.length > 0) &&
+            <div><h4 className="font-semibold">{t('exclusion')}</h4><ClaimList rows={[...eligibility.exclusions, ...scheme.explicit_exclusions]} /></div>}
+          <div><h4 className="font-semibold">{t('official_check')}</h4><ClaimList rows={[...eligibility.official_checks, ...eligibility.unknown_information]} /></div>
+        </Disclosure>
+        <SchemeGuidance detail={detail} marks={marks} onMark={onMark} onClear={onClear} />
+        <Disclosure title={t('sources')}>
+          {scheme.effective_from && <p>{t('effective', { date: formatDay(scheme.effective_from, locale) })}</p>}
+          {scheme.effective_until && <p>{t('through', { date: formatDay(scheme.effective_until, locale) })}</p>}
+          <Sources sources={scheme.sources} />
+          <ClaimList rows={scheme.limitations} />
+        </Disclosure>
+      </div>
     </div>
   </Card>
 }
@@ -126,14 +117,14 @@ export function ConditionEvidence({ conditions, sources }: { conditions: Evaluat
     const label = condition.role === 'exclusion' && (condition.state === 'satisfied' || condition.state === 'not_satisfied')
       ? condition.state === 'satisfied' ? 'exclusion_matched' : 'exclusion_unmatched'
       : 'condition_' + condition.state
-    const source = sources.find((item) => condition.source_ids.includes(item.id))
     const variant = condition.state === 'missing' || condition.state === 'official_verification' ? 'warning'
       : label === 'exclusion_matched' || (condition.role !== 'exclusion' && condition.state === 'not_satisfied') ? 'error' : 'info'
     const role = condition.alternative_group ? t('group_label', { number: condition.alternative_group }) : t(condition.role)
     return <li className="min-w-0 rounded-control border border-line p-3 wrap-anywhere" key={role + condition.text.en}>
       <p className="mb-1 text-xs text-muted">{role}</p><Badge variant={variant}>{t(label)}</Badge>
       <p className="mt-2">{condition.text[language]}</p>
-      {source && <a className="scheme-link mt-1 inline-flex min-h-11 items-center text-xs" href={source.url} target="_blank" rel="noreferrer">{source.title}</a>}
+      {condition.blocks_potential && <p className="mt-1 text-sm text-muted">{t('pending_mandatory')}</p>}
+      <ClaimSources claim={condition} sources={sources} />
     </li>
   })}</ul>
 }

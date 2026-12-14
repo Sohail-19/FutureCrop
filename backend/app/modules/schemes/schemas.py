@@ -77,6 +77,10 @@ class Claim(CatalogModel):
     source_ids: Annotated[tuple[Identifier, ...], Field(min_length=1)]
 
 
+class OfficialRequirement(Claim):
+    blocks_potential: bool = False
+
+
 BenefitType = Literal[
     "fixed_payment", "percentage_subsidy", "maximum_assistance", "subsidy",
     "credit_facility", "insurance_coverage", "nonfinancial",
@@ -137,12 +141,26 @@ class Eligibility(CatalogModel):
     required: tuple[Condition, ...] = ()
     alternatives: tuple[Annotated[tuple[Condition, ...], Field(min_length=2)], ...] = ()
     exclusions: tuple[Condition, ...] = ()
-    official_checks: Annotated[tuple[Claim, ...], Field(min_length=1)]
+    official_checks: Annotated[tuple[OfficialRequirement, ...], Field(min_length=1)]
     unknown_information: tuple[Claim, ...] = ()
 
 
-class ConditionalDocument(Claim):
+class SchemeDocument(Claim):
+    purpose: LocalizedText | None = None
+
+
+class ConditionalDocument(SchemeDocument):
     when: LocalizedText
+    context: Literal["condition", "state_or_component"] = "condition"
+
+
+class ApplicationStep(Claim):
+    stage: Literal["check", "prepare", "register", "submit", "verify", "track", "contact"]
+
+
+class ApplicationLink(CatalogModel):
+    kind: Literal["registration", "direct_application", "portal", "status"]
+    source_id: Identifier
 
 
 class ApplicationWindow(Claim):
@@ -165,10 +183,15 @@ class Scheme(CatalogModel):
     beneficiaries: Annotated[tuple[Claim, ...], Field(min_length=1)]
     benefits: Annotated[tuple[Benefit, ...], Field(min_length=1)]
     eligibility: Eligibility
-    explicit_exclusions: tuple[Claim, ...] = ()
-    required_documents: tuple[Claim, ...] = ()
+    explicit_exclusions: tuple[OfficialRequirement, ...] = ()
+    required_documents: tuple[SchemeDocument, ...] = ()
     conditional_documents: tuple[ConditionalDocument, ...] = ()
-    application_steps: Annotated[tuple[Claim, ...], Field(min_length=1)]
+    document_confirmation: Claim
+    application_steps: Annotated[tuple[ApplicationStep, ...], Field(min_length=1)]
+    application_channels: Annotated[
+        tuple[Literal["online", "offline", "bank", "department", "state_implementation"], ...], Field(min_length=1)
+    ]
+    application_links: tuple[ApplicationLink, ...] = ()
     information_url: OfficialURL
     application_url: OfficialURL | None = None
     status: SchemeStatus
@@ -199,6 +222,17 @@ class Scheme(CatalogModel):
             or (self.application_url is not None and self.application_url not in urls)
         ):
             raise ValueError("Scheme links must resolve to reviewed official references")
+        linked_ids = {link.source_id for link in self.application_links}
+        destinations = {source.id: source.url for source in self.sources}
+        if (
+            linked_ids - source_ids or len(linked_ids) != len(self.application_links)
+            or len(set(self.application_channels)) != len(self.application_channels)
+            or (self.application_url is not None and not any(
+                destinations.get(link.source_id) == self.application_url and link.kind != "status"
+                for link in self.application_links
+            ))
+        ):
+            raise ValueError("Application channels and links must use distinct reviewed destinations")
         if self.last_verified != max(source.verified_on for source in self.sources):
             raise ValueError("Scheme review date must match the latest source verification")
         if window.status == "open" and (
@@ -212,7 +246,8 @@ class Scheme(CatalogModel):
             self.geography, self.description, self.status_note, window, *self.beneficiaries, *self.benefits,
             *rules.required, *(rule for group in rules.alternatives for rule in group), *rules.exclusions,
             *rules.official_checks, *rules.unknown_information, *self.explicit_exclusions,
-            *self.required_documents, *self.conditional_documents, *self.application_steps, *self.limitations,
+            *self.required_documents, *self.conditional_documents, self.document_confirmation,
+            *self.application_steps, *self.limitations,
         )
         if any(set(claim.source_ids) - source_ids for claim in claims):
             raise ValueError("Every claim must point to sources in this scheme")
@@ -220,7 +255,7 @@ class Scheme(CatalogModel):
 
 
 class Catalog(CatalogModel):
-    schema_version: Literal[1]
+    schema_version: Literal[2]
     catalog_version: Identifier
     regions: tuple[Region, ...]
     schemes: Annotated[tuple[Scheme, ...], Field(min_length=1)]
@@ -286,7 +321,7 @@ class Filters(CatalogModel):
 
 class DataStatus(CatalogModel):
     status: Literal["available", "missing", "invalid"]
-    schema_version: Literal[1] | None = None
+    schema_version: Literal[2] | None = None
     catalog_version: Identifier | None = None
     scheme_count: int = 0
     states: tuple[Region, ...] = ()

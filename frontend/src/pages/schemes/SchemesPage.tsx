@@ -19,6 +19,10 @@ import { ModulePageIntro } from '../ModulePageIntro'
 import { AssessmentWorkspace } from './AssessmentWorkspace'
 import { SchemeBenefit, SchemeDetailCard, SchemeStatus } from './SchemeEvidence'
 import { formatDay } from './formatSchemeDate'
+import { SavedSchemes, SaveSchemeButton } from './SavedSchemes'
+import type { SavedModel } from './SavedSchemes'
+import type { Checklist } from './SchemeGuidance'
+import { useSavedSchemes } from './useSavedSchemes'
 import './schemesLocale'
 import './schemes.css'
 
@@ -86,7 +90,9 @@ function DirectoryControls({ options, draft, onChange, onApply, onClear }: {
   </form>
 }
 
-function ResultCard({ row, filters, selected, onSelect }: { row: Summary; filters?: Filters; selected: boolean; onSelect: () => void }) {
+function ResultCard({ row, filters, selected, saved, onSelect }: {
+  row: Summary; filters?: Filters; selected: boolean; saved: SavedModel; onSelect: () => void
+}) {
   const { t, language, locale } = useLocale('schemes')
   const regions = filters?.states.filter((region) => row.states.includes(region.code))
   return <Card className="scheme-summary h-full" data-selected={selected || undefined}>
@@ -106,15 +112,18 @@ function ResultCard({ row, filters, selected, onSelect }: { row: Summary; filter
         <p className="text-xs text-muted"><strong>{t('beneficiaries')}</strong> · {row.primary_beneficiary.text[language]}</p>
       </div>
       {row.freshness.information_review_required && <p className="text-sm text-warning-ink">{t('review_note')}</p>}
-      <Button variant={selected ? 'secondary' : 'outline'} size="sm" className="justify-self-start"
-        aria-controls="scheme-detail" aria-pressed={selected} aria-label={t('view_details_for', { scheme: row.name[language] })}
-        onClick={onSelect}>{t('view_details')}</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant={selected ? 'secondary' : 'outline'} size="sm"
+          aria-controls="scheme-detail" aria-pressed={selected} aria-label={t('view_details_for', { scheme: row.name[language] })}
+          onClick={onSelect}>{t('view_details')}</Button>
+        <SaveSchemeButton saved={saved} id={row.id} name={row.name[language]} />
+      </div>
     </div>
   </Card>
 }
 
-function DirectoryResults({ data, filters, selectedId, onSelect, onPage }: {
-  data: Catalog; filters?: Filters; selectedId?: string; onSelect: (id: string) => void; onPage: (offset: number) => void
+function DirectoryResults({ data, filters, selectedId, saved, onSelect, onPage }: {
+  data: Catalog; filters?: Filters; selectedId?: string; saved: SavedModel; onSelect: (id: string) => void; onPage: (offset: number) => void
 }) {
   const { t, locale } = useLocale('schemes')
   const format = new Intl.NumberFormat(locale)
@@ -124,7 +133,7 @@ function DirectoryResults({ data, filters, selectedId, onSelect, onPage }: {
     <p role="status" className="text-sm text-muted">{t('results', { start: format.format(data.offset + 1), end: format.format(end), count: format.format(data.total) })}</p>
     <ul className="scheme-results grid gap-3 sm:grid-cols-2">
       {data.items.map((row) => <li className="min-w-0" key={row.id}>
-        <ResultCard row={row} filters={filters} selected={selectedId === row.id} onSelect={() => onSelect(row.id)} />
+        <ResultCard row={row} filters={filters} selected={selectedId === row.id} saved={saved} onSelect={() => onSelect(row.id)} />
       </li>)}
     </ul>
     {(data.offset > 0 || end < data.total) && <div className="flex flex-wrap gap-2">
@@ -142,7 +151,7 @@ function toQuery(applied: DirectoryFilters, offset: number): CatalogQuery {
 }
 
 export function SchemesPage({ module }: { module: ModuleNavigationItem }) {
-  const { t } = useLocale('schemes')
+  const { t, language } = useLocale('schemes')
   const auth = useAuth()
   const user = auth.status === 'ready' ? auth.user : null
   const [draft, setDraft] = useState(initial)
@@ -151,17 +160,20 @@ export function SchemesPage({ module }: { module: ModuleNavigationItem }) {
   const [selectedId, setSelectedId] = useState<string>()
   const [selected, setSelected] = useState<Detail | null>(null)
   const [mode, setMode] = useState<'all' | 'one'>('all')
+  const [checklists, setChecklists] = useState<Record<string, Checklist>>({})
   const detailHeading = useRef<HTMLHeadingElement>(null)
   const directoryHeading = useRef<HTMLHeadingElement>(null)
   const checkerHeading = useRef<HTMLHeadingElement>(null)
   const metadata = useApiRequest(getSchemeDataStatus)
   const filters = useApiRequest(getSchemeFilters)
+  const saved = useSavedSchemes(user, auth.status === 'loading')
   const options = filters.state.status === 'success' ? filters.state.data : undefined
   const availability = metadata.state.status === 'success' ? metadata.state.data : undefined
   const loadPage = useCallback((options: ReadOptions) => listSchemes(toQuery(applied, offset), options), [applied, offset])
   const catalog = useApiRequest(loadPage)
   const loadDetail = useCallback((options: ReadOptions) => selectedId ? getScheme(selectedId, options) : Promise.resolve(null), [selectedId])
   const detail = useApiRequest(loadDetail)
+  const chosen = detail.state.status === 'success' ? detail.state.data : null
 
   function apply(raw: DirectoryFilters) {
     const next = { ...raw, q: raw.q.trim() }
@@ -191,6 +203,12 @@ export function SchemesPage({ module }: { module: ModuleNavigationItem }) {
     <BackToDashboard />
     <ModulePageIntro module={module} description={t('intro')} summary={t('scope')} />
     <div className="schemes-workspace grid gap-5">
+      <nav className="scheme-section-links flex gap-2" aria-label={t('section_nav')}>
+        <a className="scheme-link inline-flex min-h-11 shrink-0 items-center px-2" href="#scheme-directory">{t('directory')}</a>
+        <a className="scheme-link inline-flex min-h-11 shrink-0 items-center px-2" href="#scheme-detail">{t('detail')}</a>
+        <a className="scheme-link inline-flex min-h-11 shrink-0 items-center px-2" href="#saved-schemes">{t('saved_title')}</a>
+        <a className="scheme-link inline-flex min-h-11 shrink-0 items-center px-2" href="#scheme-assessment">{t('workspace')}</a>
+      </nav>
       <section aria-labelledby="scheme-overview">
         <Card surface="glass" className="scheme-overview" header={<h2 id="scheme-overview" className="font-bold">{t('overview')}</h2>}>
           {metadata.state.status === 'loading' && <Spinner label={t('loading')} />}
@@ -199,7 +217,6 @@ export function SchemesPage({ module }: { module: ModuleNavigationItem }) {
           <div className="mt-4 flex flex-wrap gap-2">
             <Button size="sm" variant="secondary" onClick={() => browse('central')}>{t('browse_central')}</Button>
             <Button size="sm" variant="outline" onClick={() => browse('state')}>{t('browse_state')}</Button>
-            <a href="#scheme-assessment" className="scheme-link inline-flex min-h-11 items-center px-2">{t('workspace')}</a>
           </div>
         </Card>
       </section>
@@ -209,11 +226,11 @@ export function SchemesPage({ module }: { module: ModuleNavigationItem }) {
           {filters.state.status === 'error' && <ApiErrorState heading={t('load_error')} error={filters.state.error} onRetry={filters.retry} retryLabel={t('retry')} />}
           <DirectoryControls options={options} draft={draft} onChange={setDraft} onApply={apply} onClear={() => apply(initial)} />
         </Card>
-        <div className={'scheme-directory-grid grid min-w-0 gap-4' + (selectedId ? ' has-selection' : '')}>
+        <div className="grid min-w-0 gap-4">
           <div className="grid min-w-0 content-start gap-3">
             {catalog.state.status === 'loading' && <Card><Spinner label={t('loading')} /></Card>}
             {catalog.state.status === 'success' && <DirectoryResults data={catalog.state.data} filters={options}
-              selectedId={selectedId} onSelect={choose} onPage={setOffset} />}
+              selectedId={selectedId} saved={saved} onSelect={choose} onPage={setOffset} />}
             {catalog.state.status === 'error' && <Card><ApiErrorState heading={t('load_error')} error={catalog.state.error} onRetry={catalog.retry} retryLabel={t('retry')} /></Card>}
           </div>
           <section id="scheme-detail" aria-labelledby="scheme-detail-heading" className="grid min-w-0 content-start gap-3">
@@ -222,12 +239,19 @@ export function SchemesPage({ module }: { module: ModuleNavigationItem }) {
             {selectedId && detail.state.status === 'loading' && <Card><Spinner label={t('loading')} /></Card>}
             {selectedId && detail.state.status === 'error' &&
               <Card><ApiErrorState heading={t('load_error')} error={detail.state.error} onRetry={detail.retry} retryLabel={t('retry')} /></Card>}
-            {detail.state.status === 'success' && detail.state.data &&
-              <SchemeDetailCard key={detail.state.data.scheme.id} detail={detail.state.data} onCheck={() => {
-                if (detail.state.status === 'success' && detail.state.data) check(detail.state.data)
-              }} />}
+            {chosen && <SchemeDetailCard key={chosen.scheme.id} detail={chosen} onCheck={() => check(chosen)}
+              bookmark={<SaveSchemeButton saved={saved} id={chosen.scheme.id} name={chosen.scheme.name[language]} />}
+              marks={checklists[chosen.scheme.id] ?? {}}
+              onMark={(key, value) => setChecklists((current) => ({
+                ...current, [chosen.scheme.id]: { ...current[chosen.scheme.id], [key]: value },
+              }))}
+              onClear={() => setChecklists((current) => ({ ...current, [chosen.scheme.id]: {} }))} />}
           </section>
         </div>
+      </section>
+      <section className="grid min-w-0 gap-3" aria-labelledby="saved-schemes">
+        <h2 className="text-xl font-bold" id="saved-schemes">{t('saved_title')}</h2>
+        <SavedSchemes saved={saved} onSelect={choose} />
       </section>
       <section aria-labelledby="scheme-assessment" className="grid min-w-0 gap-3">
         <h2 className="text-xl font-bold" id="scheme-assessment" ref={checkerHeading} tabIndex={-1}>{t('workspace')}</h2>

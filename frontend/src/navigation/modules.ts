@@ -43,7 +43,7 @@ const modules = {
   },
   schemes: {
     id: 'schemes', path: '/schemes', name: 'Government Schemes Advisor', icon: 'schemes',
-    description: 'Find verified agricultural schemes and review eligibility and application steps.',
+    description: 'Browse verified schemes, check eligibility, and keep a private shortlist.',
     capabilities: [
       'Browse verified central and selected state schemes with their last-reviewed dates.',
       'Check published eligibility rules and review potential benefits.',

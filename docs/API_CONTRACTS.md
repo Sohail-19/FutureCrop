@@ -32,9 +32,10 @@ The React application shell and module pages use the modular FastAPI backend for
 | `GET /api/v1/market/filters` | Dependent combinations from one source and page, labeled as daily provider or historical snapshot |
 | `GET /api/v1/market/data/status` | Last-known provider state, snapshot availability, coverage, eligibility and source-use policies |
 | `GET /api/v1/schemes/status` | Government Schemes Advisor module metadata |
+| `GET /api/v1/schemes/saved`, `PUT /api/v1/schemes/saved/{scheme_id}`, `DELETE /api/v1/schemes/saved/{scheme_id}` | Authenticated owner-only scheme bookmarks |
 | `GET /api/v1/assistant/status` | AI Farming Assistant module metadata |
 
-For example, AgriWeather Intelligence returns `{"id":"weather","name":"AgriWeather Intelligence","status":"available","planned_features":23}`. Crop Intelligence reports `partial`, shown as Partially available in the UI. Its regional screening, soil analysis, fertilizer guidance and comparison are available. Production model prediction stays blocked. Market Intelligence also reports `partial`. It offers official reports, evidence-based insights and financial calculators. Public price forecasts and uncertainty ranges remain gated. Government Schemes Advisor and AI Farming Assistant report `planned`. Each module status agrees with discovery. The backend registry is authoritative for the approved feature counts exposed under the existing `planned_features` field. Readiness covers the local application and does not probe the forecast provider.
+For example, AgriWeather Intelligence returns `{"id":"weather","name":"AgriWeather Intelligence","status":"available","planned_features":23}`. Crop Intelligence reports `partial`, shown as Partially available in the UI. Its regional screening, soil analysis, fertilizer guidance and comparison are available. Production model prediction stays blocked. Market Intelligence also reports `partial`. It offers official reports, evidence-based insights and financial calculators. Public price forecasts and uncertainty ranges remain gated. Government Schemes Advisor reports `partial` with the curated directory, deterministic screening and private bookmarks. Coverage, incomplete official guidance and live bookmark verification are documented separately. AI Farming Assistant reports `planned`. Each module status agrees with discovery. The backend registry is authoritative for the approved feature counts exposed under the existing `planned_features` field. Readiness covers the local application and does not probe the forecast provider.
 
 Swagger UI is at `/docs`, ReDoc is at `/redoc`, and the OpenAPI schema is at `/openapi.json`. Each weather operation with query parameters documents the shared 422, 429, 502, 503, and 504 error models. Unknown routes and unsupported methods have no matching OpenAPI operation. Operations without validated inputs omit 422.
 
@@ -274,7 +275,7 @@ Run `uv run pytest -q` from `backend/` to exercise application failures with tes
 
 ## Government Schemes catalog
 
-These public read-only routes extend the Planned Government Schemes Advisor module. They need no bearer token and return both `en` and `hi` text. The catalog is bundled data and does not query administering authorities at runtime. [Catalog methodology and coverage](GOVERNMENT_SCHEMES.md)
+These public read-only routes extend the Partially available Government Schemes Advisor module. They need no bearer token and return both `en` and `hi` text. The catalog is bundled data and does not query administering authorities at runtime. [Catalog methodology and coverage](GOVERNMENT_SCHEMES.md)
 
 | GET path under `/api/v1/schemes` | Contract |
 | --- | --- |
@@ -287,6 +288,8 @@ Catalog lists, details and filters return the shared 503 envelope for missing or
 
 The optional `application_status` filter compares the effective application state, including the freshness rules. The filter response exposes only states currently present in the catalog as `application_statuses`. Catalog cards include the primary benefit and beneficiary description. Detail and filter responses expose `assessment_fields` for the individual scheme and for the directory-wide screening form respectively.
 
+Schema 2 detail records expose required and conditional documents with optional purpose, state or component context, and confirmed source IDs. `document_confirmation` describes outstanding evidence. Application guidance supplies `application_channels`, typed step stages and `application_links`. The link types are `registration`, `direct_application`, `portal`, and `status`. Each link points to a catalog source; `information_url` remains the fallback. Availability comes from `freshness.application_status`. Reachable destinations do not establish open intake.
+
 ### Transient scheme screening
 
 | POST path under `/api/v1/schemes` | Contract |
@@ -295,3 +298,17 @@ The optional `application_status` filter compares the effective application stat
 | `/recommendations` | Accepts `{"facts":{...}}` and returns the same assessment objects grouped by outcome in stable scheme ID order within each group. An empty facts object is allowed. |
 
 Both endpoints are public, require no bearer token, and return `Cache-Control: no-store` on success. The configured-origin CORS policy permits `POST` and `Content-Type` for these exact paths. Facts are optional, with unknowns omitted or set to `null`. Landholding uses an object with numeric `amount` and `unit` of `ha`, `acre`, or `m2`. The response contains no submitted fact values. It provides bilingual condition texts and sources, role, alternative group, condition state, missing field names, verification date, effective application state and limitations. There are no approvals, scores, profile reads or writes, or external provider requests in this service. [Outcome and review policy](GOVERNMENT_SCHEMES.md#eligibility-rule-foundation)
+
+An official condition or exclusion with `blocks_potential: true` withholds a potential match if it remains unresolved. An already established exclusion still takes precedence over favorable answers. [Outcome rules](GOVERNMENT_SCHEMES.md#eligibility-rule-foundation)
+
+### Private saved schemes
+
+All three routes require a Firebase ID token, select ownership from the server-verified UID, and send `Cache-Control: no-store` on success. Bookmark writes use no body. Configured-origin CORS allows `GET` and `Authorization` on the collection and `PUT` / `DELETE` and `Authorization` on item paths.
+
+| Path | Response and behavior |
+| --- | --- |
+| `GET /api/v1/schemes/saved` | Returns `items` and `next_after`. The optional `limit` is 1–25 and defaults to 25. Pass `next_after` as `after` to continue in scheme ID order. Each item carries `scheme_id`, original `saved_at`, `catalog_state`, and a current bilingual summary when available. Catalog states are `current`, `removed`, and `catalog_unavailable`. |
+| `PUT /api/v1/schemes/saved/{scheme_id}` | Saves one current catalog entry and returns it. Duplicate saves return the original timestamp. Unknown scheme IDs return 404. A concurrent deletion between a duplicate check and readback may return 409. |
+| `DELETE /api/v1/schemes/saved/{scheme_id}` | Returns `{"deleted":true}`, including if the bookmark was already absent or the catalog record was removed. |
+
+The backend uses `users/{uid}/saved_schemes/{scheme_id}` in the default Firestore database. The ID appears in the document path and the only stored field is the server-assigned `saved_at`. Stale catalog entries never prevent bookmark removal. Authentication or storage failures use the shared error envelope. The Firestore rules continue to deny browser database access. [Configuration](CONFIGURATION.md#owner-verification-for-private-scheme-bookmarks)

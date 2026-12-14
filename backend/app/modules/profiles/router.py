@@ -1,11 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends
 
-from ...core.auth import VerifiedIdentity, require_identity
 from ...core.errors import ErrorResponse
+from ...core.firestore import FirestoreOwner, require_firestore_owner
 from .schemas import FarmDeletion, FarmInput, FarmerInput, FarmerProfile, FarmProfile
-from .storage import ProfileStorage, firestore_disabled
+from .storage import ProfileStorage
 
 router = APIRouter(tags=["Profiles"], responses={
     401: {"model": ErrorResponse, "description": "Missing or rejected Firebase ID token"},
@@ -19,16 +19,9 @@ _WRITE_ERRORS = {
 
 
 async def owner_storage(
-    request: Request, response: Response, identity: Annotated[VerifiedIdentity, Depends(require_identity)],
+    owner: Annotated[FirestoreOwner, Depends(require_firestore_owner)],
 ) -> ProfileStorage:
-    uid = identity.uid
-    if "/" in uid or uid in (".", "..") or (uid.startswith("__") and uid.endswith("__")):
-        raise HTTPException(403)
-    firebase = request.app.state.firebase_auth
-    if not request.app.state.settings.firestore_enabled or firebase is None or firestore_disabled():
-        raise HTTPException(503)
-    response.headers["Cache-Control"] = "no-store"
-    return ProfileStorage(firebase, uid, request.state.request_id)
+    return ProfileStorage(owner.firebase, owner.uid, owner.request_id)
 
 
 OwnerStorage = Annotated[ProfileStorage, Depends(owner_storage)]

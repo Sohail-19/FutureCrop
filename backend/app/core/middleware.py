@@ -13,6 +13,7 @@ PUBLIC_POST_PATHS = frozenset({
     "/api/v1/market/decision",
     "/api/v1/schemes/eligibility", "/api/v1/schemes/recommendations",
 })
+SAVED_SCHEMES_PATH = "/api/v1/schemes/saved"
 
 
 class ApiCorsMiddleware:
@@ -25,13 +26,21 @@ class ApiCorsMiddleware:
         self.default = CORSMiddleware(app, allow_methods=["GET", "PUT", "DELETE"],
                                       allow_headers=["Content-Type", "Authorization"], **policy)
         self.public_posts = CORSMiddleware(app, allow_methods=["POST"], allow_headers=["Content-Type"], **policy)
+        self.saved_list = CORSMiddleware(app, allow_methods=["GET"], allow_headers=["Authorization"], **policy)
+        self.saved_item = CORSMiddleware(app, allow_methods=["PUT", "DELETE"], allow_headers=["Authorization"], **policy)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         root = scope.get("root_path", "").rstrip("/")
         path = scope.get("path", "")
         if root and path.startswith(root + "/"):
             path = path.removeprefix(root)
-        middleware = self.public_posts if path in PUBLIC_POST_PATHS else self.default
+        middleware = self.default
+        if path in PUBLIC_POST_PATHS:
+            middleware = self.public_posts
+        elif path == SAVED_SCHEMES_PATH:
+            middleware = self.saved_list
+        elif path.startswith(SAVED_SCHEMES_PATH + "/") and len(path.split("/")) == 6:
+            middleware = self.saved_item
         await middleware(scope, receive, send)
 
 
