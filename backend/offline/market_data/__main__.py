@@ -17,6 +17,7 @@ from .archive import DEFAULT_OUTPUT, REPORT_URLS, acquire_daily, import_export, 
 from .ceda import ceda_input
 from .inputs import bundle_input, legacy_input
 from .read_model import DEFAULT_STORE, build_snapshot, snapshot_summary
+from .research import research_input
 
 
 class Credentials(BaseSettings):
@@ -44,6 +45,7 @@ def parser() -> argparse.ArgumentParser:
     build.add_argument("--bundle", type=Path, action="append", default=[])
     build.add_argument("--legacy-csv", type=Path)
     build.add_argument("--ceda-capture", type=Path, action="append", default=[])
+    build.add_argument("--research-capture", type=Path, action="append", default=[])
     build.add_argument("--output", type=Path, default=DEFAULT_STORE)
     build.add_argument("--built-at", type=datetime.fromisoformat)
     for command in (daily, export):
@@ -80,6 +82,7 @@ def main() -> int:
         if args.command == "build":
             inputs = [bundle_input(path) for path in args.bundle]
             inputs.extend(ceda_input(path) for path in args.ceda_capture)
+            inputs.extend(research_input(path) for path in args.research_capture)
             if args.legacy_csv:
                 inputs.append(legacy_input(args.legacy_csv))
             path, reused = build_snapshot(inputs, args.output, built_at=args.built_at)

@@ -162,3 +162,77 @@ uv run --locked --offline --no-sync uvicorn app.main:app --host 127.0.0.1 --port
 4. In production configuration, a correct checksum for the mixed snapshot still yields `production_blocked` and HTTP 503 from history, historical filters and series. A deployable snapshot needs explicit approval, its own pinned SHA-256, and only supported public sources and verified INR/quintal observations. Verify that `/health/ready` still succeeds. See [production settings](CONFIGURATION.md#market-data).
 
 The 14 December 2026 IST smoke test used the configured owner credential. A daily page returned 20 observations for 14 December. A repeat used the cache. A second exact-label query returned one matching observation. The distinct provider and snapshot scopes stayed separate. Local history returned the seven observed Roorkee potato dates with two unfilled boundary days. The production smoke rejected the actual restricted snapshot with its correct digest. No authorized CEDA token or permitted CEDA capture was available. The historical depth, measurement verification, source permissions and eligible deployment snapshot remain open requirements. [API routes and response details](API_CONTRACTS.md#market-intelligence-data)
+
+## Phase 9.1 historical resolution
+
+The retained 23,093-row legacy CSV matches Ansh Tanwar's public Kaggle v12 archive byte for byte after normalizing CRLF to LF. The original CRLF member has SHA-256 `e0e57f428b4bb2a5e10d3df5e2204ee1279624bb4ca7c113b7cd8ef291f57e8a`. The retained LF copy has SHA-256 `6cb065ec7df3a08c10d4267827d88b02753ddc26654ffd51531349f38d6a43c3`. This identifies the published copy the owner retained. The upload describes daily wholesale minimum, maximum and modal prices in INR per quintal and cites GODL–India. Keep the original seven reporting dates in the local snapshot. The original DMI export details and publication approval remain unresolved. The 34 invalid original records remain quarantined and the 48,076 synthetic SQLite rows remain excluded. The crop training CSV and weather CSV contain no additional historical market-price records. [Tanwar dataset v12](https://www.kaggle.com/datasets/anshtanwar/current-daily-price-of-various-commodities-india/versions/12)
+
+| Historical route | Phase 9.1 evidence |
+| --- | --- |
+| CEDA at Ashoka University | Its documented commodities endpoint returned HTTP 401 without a token. No owner token or permitted capture was present. Owners can enter their email and organization on the registration page, select **Request OTP**, enter the six-digit email code, and select **Verify & Generate Key**. Authorize the bearer token privately in the published Swagger UI, then save only the documented response bodies and the capture metadata described in Phase 8.2. Keep the token and request headers out of the capture. [Registration](https://api.ceda.ashoka.edu.in/) · [API contract](https://api.ceda.ashoka.edu.in/documentation/) · [Use terms](https://ceda.ashoka.edu.in/api-terms-conditions/) |
+| AGMARKNET official date-wise report | The public report returned HTTP 200. Its browser data requests failed and the state selector stayed in its loading state. No historical export was obtained through that interface. [Date-wise commodity report](https://agmarknet.gov.in/datewisespeccommdodityinput) |
+| Data.gov.in | The reviewed production API exposes current daily rows and exact market filters. The related variety-wise catalog entry establishes daily granularity, with no usable multi-year date-range interface verified in this check. [Current API contract](https://www.data.gov.in/backend/dataapi/v1/swagger/9ef84268-d588-465a-a308-a864a43d0070) · [Variety-wise catalog](https://data.gov.in/resource/variety-wise-daily-market-prices-data-commodity) |
+| NABARD and IISc research files | The study documents original AGMARKNET CSVs and a separate dataset with spline-imputed series. Its published raw-file folder returned HTTP 404. No imputed rows entered the pilot. [NABARD study, data extraction appendix](https://www.nabard.org/Hindi/auth/writereaddata/tender/0402254006NRS%2045_Enabling%20Farmers%20with%20Game%20Theory%20%26%20AI%20Based%20Services%201.pdf#page=115) |
+| Khandelwal historical compilation | The publisher's versioned release identifies the Government of India Open Data Platform as the source, declares GODL–India, and documents cleaned, deduplicated daily wholesale minimum, maximum and modal prices in INR per quintal. The downloaded files retain exact locality, mandi, commodity, variety, grade and commodity code. They contain no arrivals or publication timestamps. Five overlapping Agra and Samsabad potato records matched the retained genuine week on exact series/day and all three price values. The pilot uses the documented units for these selected source series, with no unit conversion. [Khandelwal v134 data release](https://www.kaggle.com/datasets/khandelwalmanas/daily-commodity-prices-india/versions/134) · [DMI modal-price reporting guidance](https://www.agmarknet.gov.in/DailyDataEntry/Docs/SOP_DEO.pdf#page=7) · [GODL–India](https://data.gov.in/government-open-data-license-india) |
+
+The v134 excerpt is for attributed local research evaluation. Public serving and redistribution remain subject to source and artifact approval. The excerpt retains raw field strings and original file row positions. Source-defined price series remain independent of the separately acquired legacy week and live official feed. The original file checksums and reviewed excerpt checksums are pinned by the importer. [Dataset preparation and evaluation contract](MARKET_FORECASTING_DATASET.md)
+
+### Verified pilot coverage
+
+Three official Kaggle file downloads for v134 supplied 15,779,672 source rows across the 2023–2025 annual files. Exact pilot filters retained **6,338** source rows across **11 series**. The normalizer accepted **6,297** and quarantined **41** invalid price triplets. It accepted no duplicate or conflicting pilot dates. The dated pilot observations run from **1 January 2023 to 5 November 2025**. The roughly 1.51 GB of annual CSVs were acquisition inputs. The retained local excerpt is about 555 KiB and includes a source manifest.
+
+The rebuilt local SQLite artifact, `15fff95b8cfa7d397655fa46ad041f86dd3a42beefd177ba4e2130add7662569.sqlite3`, contains **29,464 canonical observations and 12,379 series** in 41,742,336 bytes. It retains the Phase 8 legacy and Data.gov.in observations. The production repository rejected this snapshot even with its correct SHA-256. The Phase 8 inventory screen still returns zero under its original three-year screening rules. The Phase 9.1 offline screen returns the horizon-specific eligibility below. An independent rebuild was byte-identical. The snapshot SHA-256 is `e86e57df861d68eda96fccc9fa669983b9b444748138d759db03632d8d0dc501`. The complete backend and offline suites passed 400 tests.
+
+| Published state, district and market | Commodity / variety / grade | Observations | First through last report | Reporting / longest gap | Eligible local horizons |
+| --- | --- | ---: | --- | --- | --- |
+| Maharashtra, Pune, Pune (Pimpri) | Tomato / Local / FAQ | 710 | 2023-01-01–2025-01-26 | 93.8% / 3 days | 1, 3, 7 days |
+| Uttar Pradesh, Agra, Agra | Potato / Desi / FAQ | 904 | 2023-01-02–2025-11-04 | 87.1% / 6 days | 1, 3, 7 days |
+| Uttar Pradesh, Agra, Samsabad | Potato / Potato / FAQ | 858 | 2023-01-05–2025-11-05 | 82.8% / 10 days | 1, 3, 7 days |
+| Uttar Pradesh, Kanpur, Kanpur (Grain) | Potato / Desi / FAQ | 835 | 2023-01-02–2025-11-04 | 80.4% / 5 days | 1, 3, 7 days |
+| Maharashtra, Pune, Pune (Pimpri) | Onion / Local / FAQ | 655 | 2023-01-07–2025-01-26 | 87.2% / 8 days | 1, 3, 7 days |
+| Maharashtra, Pune, Pune (Khadiki) | Onion / Local / FAQ | 632 | 2023-01-01–2025-01-24 | 83.7% / 5 days | 1, 3, 7 days |
+| Maharashtra, Pune, Junnar (Narayangaon) | Tomato / Local / FAQ | 598 | 2023-01-01–2025-01-25 | 79.1% / 6 days | 1, 3, 7 days |
+| Madhya Pradesh, Indore, Indore | Soyabean / Yellow / FAQ | 463 | 2023-01-02–2025-11-04 | 44.6% / 42 days | None |
+| Madhya Pradesh, Indore, Sanwer | Soyabean / Yellow / FAQ | 297 | 2023-01-02–2025-09-09 | 30.2% / 89 days | None |
+| Maharashtra, Nashik, Lasalgaon | Onion / Red / FAQ | 273 | 2023-01-02–2025-01-25 | 36.2% / 201 days | None |
+| Punjab, Gurdaspur, Kahnuwan | Wheat / 147 Average / FAQ | 72 | 2023-04-17–2024-05-29 | 17.6% / 329 days | None |
+
+All seven eligible series pass the offline seasonal-data screen. Their one-day cohorts meet the interval data screen. Agra potato also meets the three-day interval data screen. No seven-day cohort provides enough separate calibration and held-out origins. No intervals or seasonal forecast values were produced. Pune (Pimpri) tomato was selected for the baseline smoke test because it had the highest reporting frequency among the eligible series. Agra potato has the longest eligible series by observation count.
+
+### Measured validation baselines
+
+Pune (Pimpri) Tomato / Local / FAQ. Errors are in INR per quintal. The horizons use their own fixed sets of non-overlapping validation origins. The held-out test contained 143, 49 and 21 origins respectively and remained unused. The exact prior-year date was missing for at least one validation origin at each horizon, so the seasonal-naive baseline was unavailable for these fixed cohorts.
+
+| Horizon | Validation origins | Last-observed MAE / RMSE | Trailing seven-day mean MAE / RMSE |
+| --- | ---: | --- | --- |
+| 1 day | 136 | 291.54 / 525.93 | 342.06 / 563.74 |
+| 3 days | 48 | 373.96 / 659.51 | 332.32 / 548.52 |
+| 7 days | 21 | 302.38 / 542.81 | 381.96 / 637.15 |
+
+These are retrospective baseline measurements. The pilot reports end in 2025 and have no publication or revision timestamps that could establish real-time availability. Current production prediction requires more recent comparable history, time-of-availability evidence, final model and interval validation, and owner approval of the deployment artifact and release terms.
+
+### Reproduce the pilot locally
+
+From `backend/`, download only the `csv/2023.csv`, `csv/2024.csv` and `csv/2025.csv` files from the [versioned Kaggle release](https://www.kaggle.com/datasets/khandelwalmanas/daily-commodity-prices-india/versions/134) into a temporary directory with names `2023.csv`, `2024.csv` and `2025.csv`. Save the table's published labels as a JSON array of six-element lists ordered state, district, market, commodity, variety and grade. The existing local `research-capture.json` supplies those exact selectors under `series`.
+
+```sh
+uv run --locked --offline --no-sync python -m offline.market_data.research \
+  --input "$ANNUAL_CSV_DIR" --selection "$PILOT_SELECTORS" \
+  --output offline/market_data_raw/khandelwal-v134-pilot \
+  --year 2023 --year 2024 --year 2025 --retrieved-at 2026-12-14T11:12:23Z
+```
+
+Reuse the reviewed excerpt if the destination already exists. The pinned timestamp reproduces the original acquisition manifest for this local pilot. To build a new dataset from a later authorized acquisition, record its actual retrieval time.
+
+```sh
+uv run --locked --offline --no-sync python -m offline.market_data build \
+  --legacy-csv ../backendPrice/models/Price_Agriculture_commodities_Week.csv \
+  --bundle offline/market_data_raw/dacb33b24c957887259ae68ec4f0ef852b1e2fa3b9b7d1890a5f37c08fe545ae \
+  --bundle offline/market_data_raw/bc65fab40662379b169cdc79f4f2ee6d743ce3afa52a54c196dafdb8efcc357d \
+  --research-capture offline/market_data_raw/khandelwal-v134-pilot \
+  --built-at 2026-12-14T11:13:19Z
+export SNAPSHOT=offline/market_store/15fff95b8cfa7d397655fa46ad041f86dd3a42beefd177ba4e2130add7662569.sqlite3
+export SERIES_ID=5b21ba539601cd7838c87e7dbc09e4d2707e4b7cef6f74b9920a6b93d4ed2f46
+```
+
+Assess and prepare the chosen series with the [forecasting dataset commands](MARKET_FORECASTING_DATASET.md#reproduction). The Agra potato series ID is `0db9659fa9d045f1eb6aa708f32179ae25c4a2c95250c338e85c1ee41692e831`. The pilot capture, versioned snapshot, prepared datasets and detailed assessment stay ignored by Git.

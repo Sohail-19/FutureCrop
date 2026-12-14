@@ -19,6 +19,11 @@ CEDA_TERMS = "https://ceda.ashoka.edu.in/api-terms-conditions/"
 CEDA_CONTRACT = "https://api.ceda.ashoka.edu.in/documentation/"
 DMI_PRICE = "dmi_reported_wholesale_min_modal_max"
 DMI_ATTRIBUTION = "Directorate of Marketing and Inspection (DMI), Ministry of Agriculture and Farmers Welfare"
+KHANDELWAL_URL = "https://www.kaggle.com/datasets/khandelwalmanas/daily-commodity-prices-india"
+KHANDELWAL_PRICE = "khandelwal_reported_wholesale_min_modal_max"
+KHANDELWAL_LOCAL = "godl_local_research_with_attribution"
+KHANDELWAL_TRAINING = "godl_local_research_evaluation_only"
+KHANDELWAL_ATTRIBUTION = f"{DMI_ATTRIBUTION}. Compiled by Manas Khandelwal, Daily Market Prices of Commodity India, version 134."
 
 
 @dataclass(frozen=True)
@@ -57,6 +62,7 @@ _LOCAL_POLICIES = {
     "ceda_api": ("noncommercial_under_terms", {CEDA_URL}, CEDA_TERMS,
                  "CEDA Agri Market Data (CEDA-AMD), 2000-2023; Centre for Economic Data & Analysis, Ashoka University"),
     "legacy_csv": ("owner_authorized", {None}, None, "Owner-retained original market CSV; publisher unverified"),
+    "khandelwal_v134": (KHANDELWAL_LOCAL, {KHANDELWAL_URL}, GODL, KHANDELWAL_ATTRIBUTION),
 }
 
 

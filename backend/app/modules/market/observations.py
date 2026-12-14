@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict
 
 SourceId = Literal["ogd_daily", "agmarknet_export"]
 INDIA = ZoneInfo("Asia/Kolkata")
-ObservationSourceId = Literal["ogd_daily", "agmarknet_export", "legacy_csv", "ceda_api"]
+ObservationSourceId = Literal["ogd_daily", "agmarknet_export", "legacy_csv", "ceda_api", "khandelwal_v134"]
 _NUMBER = re.compile(r"[+-]?(?:[0-9]{1,15}|[0-9]{1,3}(?:,[0-9]{3}){1,4})(?:\.[0-9]{1,8})?")
 _MISSING = {"", "na", "n/a", "nan", "null", "-", "--", "not reported", "not available"}
 
