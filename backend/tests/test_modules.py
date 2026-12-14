@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 EXPECTED_MODULES = {
     "crop": ("Crop Intelligence", 10, "partial"),
     "weather": ("AgriWeather Intelligence", 23, "available"),
-    "market": ("Market Intelligence", 8, "planned"),
+    "market": ("Market Intelligence", 8, "partial"),
     "schemes": ("Government Schemes Advisor", 12, "planned"),
     "assistant": ("AI Farming Assistant", 11, "planned"),
 }

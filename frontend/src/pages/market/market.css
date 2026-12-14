@@ -247,9 +247,20 @@
   scroll-margin-block-start: 10rem;
 }
 
-@media (min-width: 80rem) {
+@media (min-width: 80rem) and (min-height: 56rem) {
   .market-observation-grid > section:last-child {
     position: sticky;
     top: 6rem;
+  }
+}
+
+.market-section-links {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+@media (min-width: 48rem) {
+  .market-section-links {
+    flex-wrap: wrap;
   }
 }

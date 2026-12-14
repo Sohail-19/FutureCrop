@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import type { ReadOptions } from '../../api/client'
 import type { MarketSeries } from '../../api/market'
 import { getMarketSeasonality } from '../../api/marketAdvanced'
@@ -65,13 +65,14 @@ function SeasonalResults({ result }: { result: MarketSeasonality }) {
           </table>
         </div>
       </MarketExplanation>
-      <MarketSources sources={result.sources} />
+      <MarketSources sources={result.sources} compact />
     </>}
   </>
 }
 
-export function SeasonalMarket({ series, historyAllowed, research }: {
+export function SeasonalMarket({ series, historyAllowed, research, onEvidence }: {
   series: MarketSeries | undefined; historyAllowed: boolean; research: boolean
+  onEvidence: (seasonal: MarketSeasonality | null) => void
 }) {
   const { t } = useLocale('market')
   const [requested, setRequested] = useState('')
@@ -79,6 +80,7 @@ export function SeasonalMarket({ series, historyAllowed, research }: {
   const { state, retry } = useApiRequest(useCallback((options: ReadOptions) =>
     seriesId ? getMarketSeasonality(seriesId, options) : Promise.resolve(null), [seriesId]))
   const result = state.status === 'success' ? state.data : null
+  useEffect(() => { onEvidence(result) }, [result, onEvidence])
   return <MarketSection id="market-seasonal" title={t('season_title')}>
     {!historyAllowed ? <Alert variant="info">{t('season_restricted')}</Alert> : <>
       {research && <p className="text-sm text-muted">{t('local_history')}</p>}

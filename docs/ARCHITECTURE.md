@@ -129,6 +129,8 @@ flowchart LR
     ReadModel --> Runtime
 ```
 
+The Market dashboard derives deterministic insights from responses already loaded for the selected report or series. Its financial calculations remain separate from market evidence. The internal [Market context builder](../backend/app/modules/market/context.py) prepares bounded, typed evidence for a later read-only assistant tool. It accepts validated results from market services, matches exact series identity and units, and applies public source policy regardless of runtime mode. It has no HTTP route, model integration, or financial or account inputs.
+
 Market ingestion, evaluation, and training occur in separate offline or scheduled jobs. Normal API request handlers read released data and perform bounded inference only. Forecasting remains unavailable for series without adequate real history or an evaluated horizon. Legacy synthetic price records and untrusted serialized artifacts stay outside the serving pipeline.
 
 ## AI Farming Assistant

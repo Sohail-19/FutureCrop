@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import type { ReadOptions } from '../../api/client'
 import { getMarketHistory, getMarketSeries, isMarketDate } from '../../api/market'
 import type { MarketHistory, MarketStatus, SeriesSummary } from '../../api/market'
@@ -38,7 +38,9 @@ function ReportTable({ history }: { history: MarketHistory }) {
   </details>
 }
 
-function PriceHistory({ chosen, onQuote }: { chosen: SeriesSummary; onQuote: (quote: Quote) => void }) {
+function PriceHistory({ chosen, onQuote, onEvidence }: {
+  chosen: SeriesSummary; onQuote: (quote: Quote) => void; onEvidence: (history: MarketHistory | null) => void
+}) {
   const { t, locale } = useLocale('market')
   const last = chosen.quality.last_date ?? ''
   const first = chosen.quality.first_date ?? ''
@@ -53,6 +55,7 @@ function PriceHistory({ chosen, onQuote }: { chosen: SeriesSummary; onQuote: (qu
     ? getMarketHistory({ series_id, ...window, offset, limit: reportLimit }, options) : Promise.resolve(null),
   [series_id, window, offset]))
   const data = state.status === 'success' ? state.data : undefined
+  useEffect(() => { onEvidence(data ?? null) }, [data, onEvidence])
   const datesChanged = draft.start_date !== window.start_date || draft.end_date !== window.end_date
   const lastVisible = data?.records.at(-1)
 
@@ -133,10 +136,11 @@ function PriceHistory({ chosen, onQuote }: { chosen: SeriesSummary; onQuote: (qu
   </div>
 }
 
-function HistoryExplorer({ selected, onSelect, onQuote }: {
+function HistoryExplorer({ selected, onSelect, onQuote, onEvidence }: {
   selected: SeriesSummary | null
   onSelect: (series: SeriesSummary | null) => void
   onQuote: (quote: Quote) => void
+  onEvidence: (history: MarketHistory | null) => void
 }) {
   const { t, locale } = useLocale('market')
   const [draft, setDraft] = useState({ commodity: '', market: '' })
@@ -215,16 +219,17 @@ function HistoryExplorer({ selected, onSelect, onQuote }: {
         page(next)
       }} />
     </>}
-    {selected && <PriceHistory key={selected.series.series_id} chosen={selected} onQuote={onQuote} />}
+    {selected && <PriceHistory key={selected.series.series_id} chosen={selected} onQuote={onQuote} onEvidence={onEvidence} />}
   </div>
 }
 
-export function HistoryMarket({ status, loading, selected, onSelect, onQuote }: {
+export function HistoryMarket({ status, loading, selected, onSelect, onQuote, onEvidence }: {
   status?: MarketStatus
   loading: boolean
   selected: SeriesSummary | null
   onSelect: (series: SeriesSummary | null) => void
   onQuote: (quote: Quote) => void
+  onEvidence: (history: MarketHistory | null) => void
 }) {
   const { t } = useLocale('market')
   const available = !!status?.snapshot && (status.snapshot_state === 'local_only' || status.snapshot_state === 'public')
@@ -234,7 +239,7 @@ export function HistoryMarket({ status, loading, selected, onSelect, onQuote }: 
       {loading ? <Spinner label={t('history_loading')} /> : !available ? <Alert variant="info">{t('history_blocked')}</Alert> :
         <div className="grid gap-4">
           {status.snapshot_state === 'local_only' && <Alert variant="warning">{t('local_history')}</Alert>}
-          <HistoryExplorer selected={selected} onSelect={onSelect} onQuote={onQuote} />
+          <HistoryExplorer selected={selected} onSelect={onSelect} onQuote={onQuote} onEvidence={onEvidence} />
         </div>}
     </Card>
   </section>

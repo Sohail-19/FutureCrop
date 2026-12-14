@@ -29,7 +29,7 @@ test.each(registryModules.filter(({ id }) => id !== 'weather'))('$name renders i
   expect(screen.getByText(metadata.capabilities[0])).toBeInTheDocument()
   expect(screen.getByRole('status')).toHaveTextContent('Loading module status…')
   expect(await screen.findByText(`${entry.planned_features} planned features`)).toBeInTheDocument()
-  expect(screen.getByRole('status')).toHaveTextContent(entry.id === 'crop' ? 'Partially available' : 'Planned')
+  expect(screen.getByRole('status')).toHaveTextContent(entry.status === 'partial' ? 'Partially available' : 'Planned')
   expect(new URL(fetch.mock.calls[0][0].url).pathname).toBe(`/preview/api/v1/${entry.id}/status`)
   expect(fetch).toHaveBeenCalledOnce()
 })

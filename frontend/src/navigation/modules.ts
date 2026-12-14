@@ -34,7 +34,7 @@ const modules = {
   },
   market: {
     id: 'market', path: '/market', name: 'Market Intelligence', icon: 'market',
-    description: 'Verified mandi prices, historical trends, and forecasts where data supports them.',
+    description: 'Official mandi reports, historical evidence where permitted, and farm financial calculators.',
     capabilities: [
       'Browse verified mandi prices and compare historical and seasonal patterns within a market series.',
       'Review supported price forecasts and their uncertainty ranges.',

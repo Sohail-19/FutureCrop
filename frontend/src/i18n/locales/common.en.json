@@ -144,7 +144,7 @@
   "platform_label": "FutureCrop",
   "module_description_crop": "Source-backed crop suitability checks for your field conditions.",
   "module_description_weather": "Local forecasts and weather-based guidance for farming activities.",
-  "module_description_market": "Verified mandi prices, historical trends, and forecasts where data supports them.",
+  "module_description_market": "Official mandi reports, historical evidence where permitted, and farm financial calculators.",
   "module_description_schemes": "Find verified agricultural schemes and review eligibility and application steps.",
   "module_description_assistant": "Ask farming questions and get AI guidance grounded in agricultural sources.",
   "capability_crop_0": "Compare ranked crop recommendations for your soil, season, and location.",

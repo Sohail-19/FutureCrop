@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ReadOptions } from '../../api/client'
 import { getLatestMarketPrices, getMarketFilters, getMarketSeries, marketFields, marketSorts } from '../../api/market'
 import type { DailyMarketPrice, LatestMarketPrices, MarketField, MarketFilters, MarketSort, SeriesSummary } from '../../api/market'
@@ -13,8 +13,7 @@ import { useApiRequest } from '../../hooks/useApiRequest'
 import { useLocale } from '../../i18n/useLocale'
 import { marketDate, marketNumber, marketTime, priceColumns, priceLabels } from './marketFormat'
 import { MarketPagination, MarketSources, MarketUnit, PriceValue } from './MarketParts'
-import { observedQuote } from './marketFinance'
-import type { Quote } from './marketFinance'
+import type { SelectedReport } from './insightRules'
 
 const limit = 12
 const emptyFilters: MarketFilters = {}
@@ -90,6 +89,21 @@ function ObservationPrices({ data, selected, onSelect }: {
     aria-label={t('inspect_named', { ...row.series, date: marketDate(row.observation_date, locale) })}
     onClick={() => open(row)}>{t('inspect')}</Button>
 
+  const cards = (rows: DailyMarketPrice[]) => rows.map((row, index) => <li key={row.series.series_id + '-' + index} className="market-row">
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="min-w-0 wrap-anywhere">
+        <h3 className="font-bold">{row.series.commodity}</h3>
+        <p className="text-sm text-muted">{row.series.market} · {row.series.district} · {row.series.state}</p>
+        <p className="mt-0.5 text-xs text-muted">{row.series.variety ?? t('not_reported')} · {row.series.grade ?? t('not_reported')}</p>
+      </div>
+      <time className="text-sm text-muted" dateTime={row.observation_date}>{marketDate(row.observation_date, locale)}</time>
+    </div>
+    <dl className="market-price-grid">{priceColumns.map((metric, index) => <div key={metric}>
+      <dt>{t(priceLabels[index])}</dt><dd><PriceValue value={row[metric]} /></dd>
+    </div>)}</dl>
+    <div className="flex flex-wrap items-end justify-between gap-2"><MarketUnit series={row.series} />{select(row)}</div>
+  </li>)
+
   return <>
     <div className="market-daily-table-wrap" role="region" aria-label={t('scroll_prices')} tabIndex={0}>
       <table className="market-daily-table market-table">
@@ -117,29 +131,25 @@ function ObservationPrices({ data, selected, onSelect }: {
       </table>
     </div>
     <ul className="market-daily-cards" aria-label={t('latest_title')}>
-      {data.records.map((row, index) => <li key={row.series.series_id + '-' + index} className="market-row">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 wrap-anywhere">
-            <h3 className="font-bold">{row.series.commodity}</h3>
-            <p className="text-sm text-muted">{row.series.market} · {row.series.district} · {row.series.state}</p>
-            <p className="mt-0.5 text-xs text-muted">{row.series.variety ?? t('not_reported')} · {row.series.grade ?? t('not_reported')}</p>
-          </div>
-          <time className="text-sm text-muted" dateTime={row.observation_date}>{marketDate(row.observation_date, locale)}</time>
-        </div>
-        <dl className="market-price-grid">{priceColumns.map((metric, index) => <div key={metric}>
-          <dt>{t(priceLabels[index])}</dt><dd><PriceValue value={row[metric]} /></dd>
-        </div>)}</dl>
-        <div className="flex flex-wrap items-end justify-between gap-2"><MarketUnit series={row.series} />{select(row)}</div>
-      </li>)}
+      {cards(data.records.slice(0, 4))}
+      {data.records.length > 4 && <li>
+        <details className="rounded-control border border-line bg-surface">
+          <summary className="min-h-11 cursor-pointer px-3 py-3 text-sm font-semibold text-action-ink">
+            {t('more_daily_reports', { count: data.records.length - 4 })}
+          </summary>
+          <ul className="grid gap-2 px-2 pb-2">{cards(data.records.slice(4))}</ul>
+        </details>
+      </li>}
     </ul>
   </>
 }
 
-export function DailyMarket({ providerUnconfigured, canCheckHistory, onHistory, onQuote }: {
+export function DailyMarket({ providerUnconfigured, canCheckHistory, onHistory, onReport, onDaily }: {
   providerUnconfigured: boolean
   canCheckHistory: boolean
   onHistory: (series: SeriesSummary) => void
-  onQuote: (quote: Quote) => void
+  onReport: (report: SelectedReport) => void
+  onDaily: (page: LatestMarketPrices | null) => void
 }) {
   const { t, locale } = useLocale('market')
   const [draft, setDraft] = useState<MarketFilters>(emptyFilters)
@@ -154,6 +164,7 @@ export function DailyMarket({ providerUnconfigured, canCheckHistory, onHistory, 
     getLatestMarketPrices({ ...filters, limit, offset, sort }, options), [filters, offset, sort, providerUnconfigured]))
   const options = coverage.state.status === 'success' ? coverage.state.data?.options : undefined
   const data = latest.state.status === 'success' ? latest.state.data : undefined
+  useEffect(() => { onDaily(data ?? null) }, [data, onDaily])
   const draftChanged = marketFields.some((field) => draft[field] !== filters[field])
   const chosen = marketFields.some((field) => !!draft[field] || !!filters[field])
 
@@ -237,7 +248,7 @@ export function DailyMarket({ providerUnconfigured, canCheckHistory, onHistory, 
               })}</p>
               {data.records.length ? <ObservationPrices data={data} selected={selected} onSelect={(row) => {
                 setSelected({ row, page: data })
-                onQuote(observedQuote('official', row, row.series))
+                onReport({ row, freshness: data.freshness, source: data.source })
               }} /> :
                 <p className="text-sm text-muted">{t('latest_empty')}</p>}
               {data.invalid_or_out_of_scope > 0 && <p className="text-sm text-muted">{t('excluded_rows')} · {marketNumber(data.invalid_or_out_of_scope, locale)}</p>}
@@ -250,7 +261,6 @@ export function DailyMarket({ providerUnconfigured, canCheckHistory, onHistory, 
               }} />
               <div className="grid gap-2 border-t border-line pt-3 text-sm">
                 <MarketSources sources={[data.source]} />
-                <p className="text-muted">{t('observation_note')}</p>
               </div>
             </>}
           </div>

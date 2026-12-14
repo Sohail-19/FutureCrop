@@ -6,6 +6,8 @@ import { promisify } from 'node:util'
 import { glassTextContrast } from './componentChecks'
 import { dashboard, expect, expectRegistry, modules, readiness, test, setAppearance } from './fixtures'
 import { frontendDirectory, previewApi } from './servers'
+import { marketStatusFixture } from '../tests/fixtures/market'
+import { blockedStatus } from '../tests/fixtures/marketAdvanced'
 
 const execute = promisify(execFile)
 const observed: Record<string, unknown> = {
@@ -54,6 +56,26 @@ test('production does not expose the development showcase', async ({ page }) => 
   await page.goto('/dev/design-system')
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Use sample label' })).toBeHidden()
+})
+
+test('production Market shows partial availability and withholds restricted history and predictions', async ({ page, baseURL }) => {
+  const paths: string[] = []
+  await page.route(previewApi + '/api/v1/market/**', async (route) => {
+    const { pathname } = new URL(route.request().url())
+    paths.push(pathname)
+    const headers = { 'access-control-allow-origin': baseURL ?? '' }
+    if (pathname.endsWith('/data/status')) return route.fulfill({ headers, json: {
+      ...marketStatusFixture, provider: 'unconfigured', snapshot: null, snapshot_state: 'production_blocked',
+    } })
+    if (pathname.endsWith('/forecast/status')) return route.fulfill({ headers, json: blockedStatus })
+    if (pathname.endsWith('/filters') || pathname.endsWith('/prices/latest')) return route.fulfill({ headers, status: 503 })
+    return route.fallback()
+  })
+  await page.goto('/market')
+  await expect(page.getByText('Partially available', { exact: true })).toBeVisible()
+  await expect(page.getByText('Public historical data unavailable', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Market Insights' })).toContainText('Market evidence is unavailable')
+  expect(paths.some((path) => /\/(forecast|series|seasonality|prices\/history)$/.test(path))).toBe(false)
 })
 
 test('the built Dashboard ships local artwork and an opaque registry glass fallback', async ({ page }, testInfo) => {

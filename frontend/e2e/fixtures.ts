@@ -36,7 +36,7 @@ export async function setAppearance(toggle: Locator, appearance: string) {
 export const modules = [
   { id: 'crop', name: 'Crop Intelligence', status: 'partial', planned_features: 10 },
   { id: 'weather', name: 'AgriWeather Intelligence', status: 'available', planned_features: 23 },
-  { id: 'market', name: 'Market Intelligence', status: 'planned', planned_features: 8 },
+  { id: 'market', name: 'Market Intelligence', status: 'partial', planned_features: 8 },
   { id: 'schemes', name: 'Government Schemes Advisor', status: 'planned', planned_features: 12 },
   { id: 'assistant', name: 'AI Farming Assistant', status: 'planned', planned_features: 11 },
 ] as const

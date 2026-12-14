@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ReadOptions } from '../../api/client'
 import { calculateMarketDecision } from '../../api/marketAdvanced'
 import type { AvailableMarketForecast, MarketDecision, MarketDecisionInput } from '../../api/marketAdvanced'
@@ -13,6 +13,7 @@ import { PriceValue } from './MarketParts'
 import { marketDate, marketDecimal, marketSeriesLabel } from './marketFormat'
 import { fixedText, parseFixed } from './marketFinance'
 import type { Quote } from './marketFinance'
+import type { BreakEvenEvidence } from './insightRules'
 
 const defaultDraft = { price: '', confirmed: false, quantity: '', wait: '3', storage: '', transport: '', handling: '',
   loss: '', compare: false, source: null as Quote | null }
@@ -42,7 +43,9 @@ function DecisionResult({ result, days }: { result: MarketDecision; days: string
   </div>
 }
 
-export function DecisionMarket({ forecast, quotes }: { forecast: AvailableMarketForecast | undefined; quotes: readonly Quote[] }) {
+export function DecisionMarket({ forecast, quotes, onBreakEven }: {
+  forecast: AvailableMarketForecast | undefined; quotes: readonly Quote[]; onBreakEven: (evidence: BreakEvenEvidence | null) => void
+}) {
   const { t, locale } = useLocale('market')
   const [draft, setDraft] = useState(defaultDraft)
   const [error, setError] = useState(false)
@@ -53,6 +56,14 @@ export function DecisionMarket({ forecast, quotes }: { forecast: AvailableMarket
   const active = submitted && (!submitted.forecastKey || submitted.forecastKey === forecastKey) ? submitted : undefined
   const { state, retry } = useApiRequest(useCallback((options: ReadOptions) =>
     active ? calculateMarketDecision(active.input, options) : Promise.resolve(null), [active]))
+  const amounts = state.status === 'success' ? state.data?.amounts : undefined
+  const quoteSource = draft.source?.source
+  useEffect(() => {
+    const price = amounts?.break_even_future_price_inr_per_quintal
+    onBreakEven(active && price && amounts?.current_price_basis === 'user_entered' ? {
+      price, remaining: amounts.sellable_after_wait_quintals, days: Number(active.days), quoteSource,
+    } : null)
+  }, [active, amounts, onBreakEven, quoteSource])
   const forecastSelected = draft.compare && !!eligible
   const edit = (changes: Partial<typeof draft>) => {
     setDraft((current) => ({ ...current, ...changes }))

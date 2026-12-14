@@ -289,3 +289,28 @@ Use the same localhost setup with the verified snapshot and registry pins. The M
 5. Select a verified historical report and use the import action inside either calculator. The price, date and source should stay visible. A populated price field must be cleared before importing. An unverified daily denominator keeps its import action disabled. Try editing an input, then switch English/Hindi and Light/Dark. Edits invalidate the previous result. Presentation changes preserve inputs, results and opened explanations without another data request.
 
 The Profit and Expense Calculator performs no API calls and does not persist inputs. The Sell Now or Wait form sends the explicitly submitted values to the existing calculator endpoint. Account and farm profile storage are outside both flows.
+
+## Market Insights and feature availability
+
+The module registry reports Partially available. It exposes all eight approved feature slots and contributes to the same 64-feature total. Availability of any data-dependent action is determined by its source and release status.
+
+| Feature | Classification | Verified scope |
+| --- | --- | --- |
+| M1 Latest Mandi Prices | Implemented within approved scope | Official current reports with observation dates, source attribution, exact filters, freshness and explicit unknown-unit labels. |
+| M2 Crop Price Forecasting | Blocked | The interface follows backend eligibility. No current public model is approved, so fixture forecasts establish only contract and presentation behavior. |
+| M3 Historical Price Analysis | Partially implemented | Observed series, inclusive dates, gaps and table alternatives work with the permitted mixed snapshot on loopback. Public history still requires a separately approved snapshot. |
+| M6 Sell Now or Wait Advisor | Partially implemented | The decision endpoint verifies storage losses, expenses and break-even from submitted scenarios. Actual selling guidance awaits a released forecast with acceptable uncertainty. |
+| M7 Price Forecast Range | Blocked | The interface displays eligible bounds from the contract. No independently approved live interval is available. |
+| M11 Profit and Expense Calculator | Implemented within approved scope | Local metric-unit calculations, expenses, zero handling and conditional profit or loss. |
+| M14 Seasonal Price Patterns | Partially implemented | Local historical charts and matched-year findings are available. The Agra potato evidence describes two comparable years. Recurrence and public data approval remain unverified. |
+| M18 AI Market Insights | Partially implemented | Deterministic insights and a typed, public-safe context builder are available. Generative integration remains assigned to Phase 13. |
+
+### Market Insights evidence rules
+
+Expand an insight to see its scope, dates, source, measurement unit and limitations. Coverage counts describe the loaded daily page. A single report cannot identify price direction. Price movement and variability use the actual first, last and extrema of the visible historical modal prices for one compatible, verified series. Coverage counts describe the full requested date window. Missing dates have no implied prices or closures. Seasonal observations use backend matched-year evidence. Forecast insights report exact-series and horizon availability. The personal break-even insight appears only for a submitted independent calculation and disappears when inputs change.
+
+Future assistant integrations can use `build_market_context` from `app.modules.market.context`. Supply results from the existing validated daily, historical, seasonal and forecast status services for an exact series and horizon. The context contains up to five matching daily observations, attributed summaries, coverage and release status. Research-only evidence stays outside this public-safe context, and a request without eligible evidence does not echo a restricted series identity. Financial calculations and account data are outside the contract.
+
+### Local acceptance steps
+
+Repeat the [advanced workflow](#advanced-market-dashboard-verification). Apply one daily state filter and confirm that the result matches the state. Select a daily report and a permitted historical series, load seasonality, and expand the evidence cards. Submit a manual selling scenario and verify that the break-even insight disappears when any cost or loss assumption changes. Switch language and theme with a card open. Keep the actual screenshots and mixed research snapshot outside publication.

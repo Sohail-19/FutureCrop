@@ -130,7 +130,7 @@ def test_market_unconfigured_preserves_startup_and_never_fetches(client):
     for endpoint in ("/prices/latest", "/series", "/filters", "/filters?scope=daily_provider"):
         assert_error(client.get(BASE + endpoint), 503, "SERVICE_UNAVAILABLE")
     assert client.get("/health/ready").status_code == 200
-    assert client.get(BASE + "/status").json()["status"] == "planned"
+    assert client.get(BASE + "/status").json()["status"] == "partial"
 
 
 def test_market_all_invalid_upstream_rows_and_secret_echo_never_become_cached_empty(monkeypatch, caplog):

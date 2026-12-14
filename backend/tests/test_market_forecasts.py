@@ -119,7 +119,7 @@ def test_prediction_and_readiness_contract(evidence, tmp_path):
         assert status["evaluated_models"] == status["currently_forecastable_models"] == 1
         assert status["models"][0]["artifact_sha256"] == model.release.artifact_sha256
         assert "synthetic-test-only" not in response.text and str(tmp_path) not in response.text
-        assert client.get(BASE + "/status").json()["status"] == "planned"
+        assert client.get(BASE + "/status").json()["status"] == "partial"
 
 
 def test_invalid_registry_and_typed_query_fail_closed(evidence, tmp_path):
@@ -309,3 +309,69 @@ def test_seasonality_requires_observed_matched_years(tmp_path):
         assert partial["status"] == "monthly_only" and partial["comparable_years"] == []
         assert [month["period"] for month in partial["monthly"]] == ["2025-12"]
         assert client.get(BASE + "/seasonality", params={"series_id": series, "start_date": "2025-12-01"}).status_code == 422
+
+
+def test_context_reuses_public_evidence_for_only_one_exact_series(evidence, tmp_path):
+    from app.modules.market.context import build_market_context
+    from app.modules.market.forecast_schemas import StatusQuery
+    from app.modules.market.schemas import DailyFreshness, DailyPrice, HistoryQuery, LatestPrices, Pagination
+    from app.modules.market.seasonality import SeasonalityQuery, seasonal_history
+    from app.modules.market.sources import DAILY_ATTRIBUTION
+
+    settings, model, params = evidence
+    repo = MarketRepository(registry_settings(settings, tmp_path, [model]))
+    try:
+        identity = model.series
+        history = repo.history(HistoryQuery(series_id=identity.series_id, start_date=ago(8), end_date=ago(1), limit=6))
+        seasons = seasonal_history(repo, SeasonalityQuery(series_id=identity.series_id))
+        service = ForecastService(ForecastRegistry("loaded", {(identity.series_id, 3): model}), repo)
+        registry = service.status(StatusQuery(), research_visible=False, now=NOW)
+        rows = [DailyPrice(series=identity, observation_date=ago(days), modal_price="2100", min_price=None,
+                           max_price=None, days_since_observed=days) for days in range(1, 8)]
+        other = identity.model_copy(update={"series_id": "f" * 64})
+        rows.append(rows[0].model_copy(update={"series": other, "modal_price": Decimal("2400")}))
+        daily = LatestPrices(
+            records=rows, source=DAILY_ATTRIBUTION, freshness=DailyFreshness(
+                retrieved_at=NOW, cache="stale_fallback", age_seconds=301, ttl_seconds=300, latest_observation_date=NOW.date(),
+            ), pagination=Pagination(offset=0, limit=10, returned=8, total=8, next_offset=None),
+            invalid_or_out_of_scope=0,
+        )
+        context = build_market_context(identity, 3, daily=daily, history=history, seasonal=seasons, forecast=registry)
+        assert context.series == identity and context.forecast.available
+        assert len(context.current.observations) == 5 and all(row.modal_price == 2100 for row in context.current.observations)
+        assert context.current.freshness.latest_observation_date == ago(1)
+        assert context.current.freshness.cache == "stale_fallback"
+        assert context.historical.window.observed_days == 7 and context.historical.page_observations == 6
+        assert context.seasonal.observations == 7 and context.seasonal.recurring_pattern_validated is False
+        other_context = build_market_context(other, 7, daily=daily, history=history, seasonal=seasons, forecast=registry)
+        assert other_context.current.observations[0].modal_price == 2400
+        assert other_context.historical is None and other_context.seasonal is None and not other_context.forecast.available
+        serialized = context.model_dump_json()
+        assert "synthetic-test-only" not in serialized and "break_even" not in serialized and "quantity" not in serialized
+    finally:
+        repo.close()
+
+
+def test_market_context_withholds_local_history_and_unreviewed_models(evidence):
+    from app.modules.market.context import build_market_context
+    from app.modules.market.forecast_schemas import StatusQuery
+    from app.modules.market.schemas import HistoryQuery
+    from app.modules.market.seasonality import SeasonalityQuery, seasonal_history
+
+    settings, model, params = evidence
+    repo = MarketRepository(settings.model_copy(update={"environment": "development"}))
+    try:
+        identity = model.series
+        history = repo.history(HistoryQuery(series_id=identity.series_id, start_date=ago(7), end_date=ago(1)))
+        assert history.records and history.sources[0].public_display == "restricted"
+        history_sources = seasonal_history(repo, SeasonalityQuery(series_id=identity.series_id))
+        research = model.model_copy(update={"release": None})
+        registry = ForecastService(ForecastRegistry("loaded", {(identity.series_id, 3): research}), repo)
+        context = build_market_context(identity, 3, history=history, seasonal=history_sources,
+                                       forecast=registry.status(StatusQuery(), research_visible=True, now=NOW))
+        assert context.series is None and context.current is None and context.historical is None and context.seasonal is None
+        assert not context.forecast.available
+        assert {item.key for item in context.forecast.reasons} == {"market.evidence.model_unavailable"}
+        assert "2600" not in context.model_dump_json() and identity.series_id not in context.model_dump_json()
+    finally:
+        repo.close()

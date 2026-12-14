@@ -113,9 +113,10 @@ test('real shell and module status support responsive search, selection and stab
   await expect(page.getByRole('region', { name: 'अभी का मौसम' })).toContainText('31 °C')
   const hindiAdvisories = page.getByRole('region', { name: 'खेती के लिए मौसम की सलाह' })
   await expect(hindiAdvisories).toContainText('5 mm')
+  await page.evaluate(() => document.fonts.ready)
   for (const width of [320, 393, 1440]) {
     await page.setViewportSize({ width, height: 852 })
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   }
   await setAppearance(page.getByRole('switch', { name: 'गहरा मोड' }), 'dark')
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi')

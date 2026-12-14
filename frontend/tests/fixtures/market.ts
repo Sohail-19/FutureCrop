@@ -24,7 +24,7 @@ export const marketFixture: MarketSeries = {
   currency: 'INR', price_unit: null, price_unit_verified: false,
 }
 export const compatibleFixture: MarketSeries = {
-  ...marketFixture, series_id: id('d'), market_id: id('e'), district: 'Fixture South District', state: 'Fixture South',
+  ...marketFixture, series_id: id('d'), market_id: id('e'), commodity_id: id('7'), district: 'Fixture South District', state: 'Fixture South',
   market: 'Fixture Southern Mandi', commodity: 'Fixture Onion', variety: 'Local', price_unit_verified: true, price_unit: 'quintal',
 }
 export const historySeries: SeriesSummary = {

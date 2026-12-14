@@ -3,6 +3,11 @@
 from .forecast_schemas import Notice
 
 _TEXT = {
+    "context_observed_only": ("Reported observations describe the supplied dates.", "दर्ज रिपोर्ट दी गई तारीखों का वर्णन करती हैं।"),
+    "context_unverified_unit": ("The price unit is unverified. Exclude these amounts from comparisons.", "मूल्य इकाई सत्यापित नहीं है। इन भावों को तुलना से बाहर रखें।"),
+    "context_cached_source": ("The provider returned a stale fallback with its original retrieval time.", "प्रदाता से पुरानी सहेजी रिपोर्ट मिली है। उसका मूल प्राप्ति समय दिया गया है।"),
+    "context_history_page": ("Historical price comparisons use the supplied page. Coverage describes the full requested window.", "भाव की ऐतिहासिक तुलना दिए गए पेज की है। कवरेज पूरी माँगी गई अवधि का है।"),
+    "context_public_history_unavailable": ("Compatible public historical evidence is unavailable.", "संगत सार्वजनिक ऐतिहासिक साक्ष्य उपलब्ध नहीं हैं।"),
     "registry_unconfigured": ("The forecast registry is unconfigured.", "पूर्वानुमान रजिस्ट्री कॉन्फ़िगर नहीं है।"),
     "registry_invalid": ("The forecast registry failed verification.", "पूर्वानुमान रजिस्ट्री का सत्यापन विफल रहा।"),
     "unsupported_horizon": ("Forecasts use 1, 3, or 7 calendar days.", "पूर्वानुमान 1, 3 या 7 कैलेंडर दिनों के लिए हैं।"),

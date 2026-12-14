@@ -5,7 +5,7 @@ MODULE_REGISTRY = {
     for module_id, name, count, status in (
         (ModuleId.CROP, "Crop Intelligence", 10, "partial"),
         (ModuleId.WEATHER, "AgriWeather Intelligence", 23, "available"),
-        (ModuleId.MARKET, "Market Intelligence", 8, "planned"),
+        (ModuleId.MARKET, "Market Intelligence", 8, "partial"),
         (ModuleId.SCHEMES, "Government Schemes Advisor", 12, "planned"),
         (ModuleId.ASSISTANT, "AI Farming Assistant", 11, "planned"),
     )

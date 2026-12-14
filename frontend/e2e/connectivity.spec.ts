@@ -50,6 +50,8 @@ for (const module of modules) {
       await expect(main.getByRole('heading', { name: 'Select a location to see the forecast' })).toBeVisible()
     } else if (module.id === 'crop') {
       await expect(main.getByRole('heading', { name: 'Field conditions', exact: true })).toBeVisible()
+    } else if (module.id === 'market') {
+      await expect(main.getByRole('heading', { name: 'Latest mandi prices', exact: true })).toBeVisible()
     } else {
       await expect(main.getByRole('heading', { name: 'Planned capabilities' })).toBeVisible()
       await expect(main.getByRole('listitem')).toHaveCount(3)
