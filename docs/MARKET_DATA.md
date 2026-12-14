@@ -236,3 +236,32 @@ export SERIES_ID=5b21ba539601cd7838c87e7dbc09e4d2707e4b7cef6f74b9920a6b93d4ed2f4
 ```
 
 Assess and prepare the chosen series with the [forecasting dataset commands](MARKET_FORECASTING_DATASET.md#reproduction). The Agra potato series ID is `0db9659fa9d045f1eb6aa708f32179ae25c4a2c95250c338e85c1ee41692e831`. The pilot capture, versioned snapshot, prepared datasets and detailed assessment stay ignored by Git.
+
+## Phase 9.3 recent data verification
+
+A focused check on 14 December 2026 IST acquired no comparable recent observations for the evaluated historical series. The versioned Khandelwal publication was still at v134, last updated 23 April 2026. The configured official Data.gov.in resource returned HTTP 200 with zero results for both exact queries.
+
+| State | District | Market | Commodity | Variety | Grade |
+| --- | --- | --- | --- | --- | --- |
+| Uttar Pradesh | Agra | Agra | Potato | Desi | FAQ |
+| Maharashtra | Pune | Pune (Khadiki) | Onion | Local | FAQ |
+
+The ignored captures retain the exact filters, retrieval timestamps and response checksums. Zero results apply to those daily resource queries. Historical coverage remains unresolved. The documented CEDA commodities endpoint returned HTTP 401 without authorized access. The existing AGMARKNET historical-report browser check remains unresolved. The daily Data.gov.in schema supplies neither original publication and revision timestamps nor row-level measurement units. Verify both against source evidence before joining observations. Retrieval time does not establish when a price was first available. Keep DMI's standard quintal measurement and its per-number exceptions separate. [Khandelwal v134](https://www.kaggle.com/datasets/khandelwalmanas/daily-commodity-prices-india/versions/134) · [Data.gov.in resource contract](https://www.data.gov.in/backend/dataapi/v1/swagger/9ef84268-d588-465a-a308-a864a43d0070) · [CEDA API](https://api.ceda.ashoka.edu.in/documentation/) · [DMI reporting SOP](https://www.agmarknet.gov.in/DailyDataEntry/Docs/SOP_DEO.pdf#page=6) · [AGMARKNET user manual](https://agmarknet.gov.in/DailyDataEntry/UserManual.pdf#page=11)
+
+The existing mixed snapshot was retained. Local inspection of Agra Desi/FAQ potato used 904 observed reports across 1,038 calendar days (87.09% coverage). The comparable years were 2023 and 2024. July–October medians were above each year's reference median and January–April medians were below it in both years. This descriptive finding has no validated recurrence. Other series and date windows can have monthly results without comparable years. Historic prices and gaps are left as reported. The mixed snapshot stays limited to local development inspection.
+
+### Check the APIs locally
+
+From `backend/`, export the research registry using the [offline workflow](MARKET_MODEL_EVALUATION.md#phase-93-registry-and-release), then set `FUTURECROP_MARKET_SNAPSHOT_PATH` to the mixed snapshot, `FUTURECROP_MARKET_FORECAST_REGISTRY_PATH` to that registry and both SHA-256 settings to their measured values. Use development mode on loopback and run `uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers --no-access-log`. The following local requests use the exact Agra potato series.
+
+```sh
+base=http://127.0.0.1:8000/api/v1/market
+series=0db9659fa9d045f1eb6aa708f32179ae25c4a2c95250c338e85c1ee41692e831
+curl -fsS "$base/forecast/status?series_id=$series&horizon_days=7"
+curl -fsS "$base/forecast?series_id=$series&horizon_days=7"
+curl -fsS "$base/seasonality?series_id=$series"
+curl -fsS -H 'Content-Type: application/json' \
+  --data "{\"series_id\":\"$series\",\"horizon_days\":7}" "$base/decision"
+```
+
+Expect 21 evaluated research entries globally and zero currently forecastable, a forecast blocked by the release and stale evidence gates, descriptive seasonality, and a `forecast_unavailable` decision. The decision request above supplies no costs or quantity. To verify stand-alone calculator arithmetic, enter a personal quote explicitly marked INR/quintal, quantity and all waiting costs and losses. This yields only the applicable arithmetic until an eligible price and interval exist. The mixed snapshot receives HTTP 503 on the production seasonality route. [API contracts](API_CONTRACTS.md#market-forecasting-and-decision-support)

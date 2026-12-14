@@ -7,10 +7,11 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
+from app.modules.market.forecast_schemas import MAX_REPORT_AGE_DAYS, MIN_TEST_ORIGINS
 from app.modules.market.observations import DataError
 
 Split = Literal["train", "validation", "test"]
-HORIZONS = (1, 3, 7)
+HORIZONS = tuple(MAX_REPORT_AGE_DAYS)
 
 
 @dataclass(frozen=True)
@@ -41,9 +42,9 @@ class HorizonPolicy:
 
 
 POLICY = {
-    1: HorizonPolicy(270, .55, 90, 20, 20, 3, 30),
-    3: HorizonPolicy(365, .60, 120, 15, 15, 4, 30),
-    7: HorizonPolicy(540, .65, 180, 12, 12, 7, 45),
+    1: HorizonPolicy(270, .55, 90, 20, MIN_TEST_ORIGINS[1], MAX_REPORT_AGE_DAYS[1], 30),
+    3: HorizonPolicy(365, .60, 120, 15, MIN_TEST_ORIGINS[3], MAX_REPORT_AGE_DAYS[3], 30),
+    7: HorizonPolicy(540, .65, 180, 12, MIN_TEST_ORIGINS[7], MAX_REPORT_AGE_DAYS[7], 45),
 }
 
 

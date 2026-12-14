@@ -169,3 +169,46 @@ The full backend and offline suites passed 410 tests. The ordinary backend envir
 ## Release limitations
 
 As of 14 December 2026 IST, the last reports in the evaluated series were 404–689 days old. All 21 combinations remain ineligible for current public forecasts. Release needs fresh comparable observations, publication and revision timing evidence, independent confirmation of baseline-relative performance and interval behavior, operational validation, and owner authorization for the source and artifact. Market Intelligence remains Planned.
+
+## Phase 9.3 registry and release
+
+The registry records each exact series and 1-, 3- or 7-calendar-day horizon, per-series evaluation dataset version, SHA-256 of its observation snapshot, artifact SHA-256, model identity and training dates, latest evaluated observation, held-out MAE/RMSE and naive reference, calibration and drift indicators, source status, approval and current availability. The sealed Phase 9.2 run exports 21 historically evaluated records. It grants zero releases. All 21 current prices and intervals are withheld. The sole strongest-baseline improvement at Pune (Khadiki) onion remains historical. Current registry schema 1 can serve the last observed report or a seven-calendar-day trailing mean using at least four observed reports. Tree and other offline model artifacts are never deserialized by this service.
+
+### Release checks
+
+- Use a verified public snapshot with matching series identity, market and commodity identifiers, source policy, price definition and INR/quintal unit. Require the pinned snapshot digest and a pinned JSON registry containing a review and matching safe inference artifact. The current production source policy is limited to qualifying official Data.gov.in data.
+- Confirm original publication and exact-version availability for the previous seven-day input window. Forecast origin is midnight in India. Require each used report's publication and version to predate the origin. An approval signed after midnight is eligible from the next origin, subject to freshness. Maximum age of the most recent report is 3, 4 or 7 calendar days for 1-, 3- or 7-day forecasts, respectively.
+- Require fresh independent held-out performance, including at least 20, 15 or 12 observations, respectively. The last held-out target must be within 90 calendar days and MAE must match or improve on the strongest observed naive comparison. Include an explicit source, evaluation, timing and rights review. The historical holdout cannot serve as independent evidence after using it to choose a candidate.
+- Approve intervals separately. Require at least 30 chronological calibration observations after tuning and 30 independent test observations after calibration. Nominal coverage is 80% and measured independent coverage must be at least 75%. The calibrated radius and measured interval width must be positive. The implied width cannot exceed the training-period median. Withhold bounds if study or available recent-price medians move more than 20% from the training median, or if fewer than three current input reports support that check. The existing study estimates an absolute-error radius. A released interval applies that verified radius, clips its lower bound at zero and describes empirical uncertainty. Outcomes can fall outside that interval.
+- Missing, invalid, stale or unapproved evidence produces an explicit unavailable response. An approved point can remain available while bounds are withheld. A research release never activates by default.
+
+### Seasonal and decision methodology
+
+Seasonal analysis aggregates observed daily modal prices into month medians, quartiles and extrema, with counts relative to calendar days. Matched-year comparison requires at least 730 calendar days, at least 60% overall reporting, the existing whole-series seasonal screen, and at least two years with all twelve months meeting three observations and 50% month coverage. Each matched year uses its twelve monthly medians to calculate its own reference median. A relative high or low requires the same strict direction in every comparable year. The analysis describes reported prices from those years. No recurrence has been validated. [Observed Agra potato example](MARKET_DATA.md#phase-93-recent-data-verification)
+
+Sell Now or Wait calculates current gross as current price × quantity. The wait scenario applies the supplied physical loss percentage to quantity, multiplies the sellable quantity by the forecast price, then deducts storage and incremental transport and handling expenses. Break-even future price is (current gross + additional expenses) ÷ remaining sellable quantity. Net difference subtracts current gross from future proceeds after costs. The same calculation with the lower and upper uncertainty bounds gives downside and upside. Waiting is only potentially preferable when even the lower-bound case is positive. Selling now is preferable under the supplied assumptions when even the upper-bound case is negative. Equality and mixed signs yield `inconclusive`. Point-only evidence also yields `inconclusive`. Entered quotes can support gross and break-even calculations separately. All comparative outcomes depend on the actual market report, released uncertainty, and supplied costs and losses. [Farm storage revenue comparison](https://www.extension.iastate.edu/AGDM/crops/html/a2-33.html)
+
+### Manual refresh
+
+1. From `backend/`, reuse the [official acquisition and build commands](MARKET_DATA.md#phase-83-market-api). Record reporting dates, original publication and revision timestamps with time zones, price measurement, and public-use rights, and reconcile exact series identities. Build a new immutable SQLite version using eligible sources. The public source policy is independent of local acquisition eligibility.
+2. In the [locked offline training environment](#reproduction-and-artifact-review), assess each chosen series against the new snapshot. The snippets assume shell variables hold actual local paths, the exact series ID and the evaluation date. For one series, create the trainer's assessment input as follows. For multiple series, collect the corresponding assessment objects into its `series` array and use their shared snapshot ID.
+
+```sh
+python -m offline.market_forecasting assess --snapshot "$SNAPSHOT" --series-id "$SERIES_ID" > "$SERIES_ASSESSMENT"
+python -c 'import json,sys; r=json.load(open(sys.argv[1])); print(json.dumps({"snapshot":{"dataset_id":r["snapshot_version"]},"series":[r]}))' \
+  "$SERIES_ASSESSMENT" > "$ASSESSMENT"
+python -m offline.market_forecasting.train --snapshot "$SNAPSHOT" --assessment "$ASSESSMENT" --as-of "$EVALUATION_DATE"
+python -m offline.market_forecasting.model_registry export \
+  --run "$SEALED_RUN" --snapshot "$SNAPSHOT" --output "$RESEARCH_REGISTRY"
+```
+
+3. Freeze candidate choice before evaluating a new chronological holdout beyond previously exposed test outcomes. Review holdout origin-to-target dates, baseline-relative error, interval count/coverage/width, drift, and source timing. The current offline split is based on reporting dates. Establish actual feature and label availability for the independent evaluation from a separate publication and revision evidence record before attesting. Inspect the sealed run without deserializing a fitted artifact. Export verifies recorded checksums and can reproduce an identical registry byte for byte.
+4. Keep an approval JSON and its source-evidence record outside Git. Supply `model_id`, a unique `approval_id`, timezone-aware `approved_at`, `snapshot_version`, `snapshot_sha256`, `publication_evidence_sha256`, `independent_evaluation_reviewed: true`, `public_data_and_model_rights_confirmed: true`, explicit `interval_approved`, and `timings`. Each timing row has `date`, `first_published_at`, and `version_published_at`. The evidence record must substantiate these claimed times, the version actually used, and the availability of evaluation inputs. Use the already-reviewed registry as the input when staging additional approvals.
+
+```sh
+python -m offline.market_forecasting.model_registry stage-release \
+  --registry "$RESEARCH_REGISTRY" --registry-sha256 "$RESEARCH_REGISTRY_SHA256" \
+  --snapshot "$PUBLIC_SNAPSHOT" --approval "$APPROVAL_JSON" --output "$REVIEWED_REGISTRY"
+```
+
+5. Staging checks the candidate with the production source policy and current forecast/interval eligibility. It writes the result atomically and emits a digest. Deploy versioned files and update the paired registry and snapshot path/digest settings in a single rollout. The optional `--replace` flag atomically replaces a reviewed file in place. Existing app processes retain their loaded registry. Restart with the corresponding pins. A mismatched pair fails closed. Keep private review files and the research snapshot outside the public deployment. Verify the four endpoints and resource use on the target host before exposing any approved prices. [Runtime configuration](CONFIGURATION.md#market-data)

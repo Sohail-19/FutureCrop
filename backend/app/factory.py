@@ -13,6 +13,7 @@ from .core.auth import firebase_admin_app
 from .core.config import Settings, load_settings
 from .core.errors import ErrorResponse, handle_http_exception, handle_request_validation
 from .core.middleware import ApiCorsMiddleware, RequestIdMiddleware, UnexpectedErrorMiddleware
+from .modules.market.forecasts import ForecastRegistry, ForecastService
 from .modules.market.provider import create_ogd_client
 from .modules.market.repository import MarketRepository
 from .modules.market.service import MarketService
@@ -42,6 +43,9 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
                 market = MarketService(market_client, key, settings.market_cache_ttl_seconds, repository)
                 app.state.market = market
                 try:
+                    app.state.market_forecasts = ForecastService(
+                        await run_in_threadpool(ForecastRegistry.load, settings), repository,
+                    )
                     logger.info("FutureCrop API started.")
                     yield
                 finally:

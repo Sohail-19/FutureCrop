@@ -17,6 +17,8 @@ The backend uses process environment variables first, then the optional `backend
 | `FUTURECROP_MARKET_CACHE_TTL_SECONDS` | `300` | Whole seconds in `1–3600`. Used for successful daily-provider pages. |
 | `FUTURECROP_MARKET_SNAPSHOT_PATH` | Unset | Explicit SQLite file. Relative paths resolve under `backend/`. No directory discovery. |
 | `FUTURECROP_MARKET_SNAPSHOT_SHA256` | Unset | SHA-256 of the exact reviewed snapshot file. Required for production history. Optional integrity pin for local inspection. |
+| `FUTURECROP_MARKET_FORECAST_REGISTRY_PATH` | Unset | Explicit plain-JSON registry file, limited to 1 MiB. Relative paths resolve under `backend/`. |
+| `FUTURECROP_MARKET_FORECAST_REGISTRY_SHA256` | Unset | SHA-256 of the exact registry file. Required whenever a registry path is configured. |
 | `FUTURECROP_FIREBASE_PROJECT_ID` | Unset | Exact project ID of the owner-controlled Firebase Web app. Empty or malformed values leave verification disabled. |
 | `FUTURECROP_FIRESTORE_ENABLED` | `false` | Enables the server-side profile store on the project’s `(default)` Firestore database. |
 
@@ -138,3 +140,5 @@ Set the owner-controlled `FUTURECROP_OGD_API_KEY` in the ignored `backend/.env` 
 To inspect the mixed development snapshot, provide its exact path and start Uvicorn on loopback with `--no-proxy-headers` and `--no-access-log`. Connect directly over loopback. Development snapshot requests through a nonloopback peer, a nonlocal Host or forwarding headers are rejected. Use this mode only on a trusted workstation without a reverse proxy in front.
 
 In production, give the server the file and SHA-256 of a separately approved snapshot. A correct digest establishes integrity. The service separately checks source policy, price definition, verified INR/quintal units, provenance and SQLite integrity. The current production allowlist covers only the official Data.gov.in daily resource. Schema version 1 is supported. History remains unavailable for a missing file, bad digest, incompatible schema, or a mixed or unverified snapshot. Keep the deployed file immutable for the process lifetime and deploy a new file to refresh it. Acquisition and rebuilds happen offline. All other modules and startup remain independent of market configuration. [Setup and verification commands](MARKET_DATA.md#phase-83-market-api) · [API contracts](API_CONTRACTS.md#market-intelligence-data)
+
+Forecasting is optional. An unset, unreadable, invalid or digest-mismatched registry leaves current forecasts unavailable and the application ready. Exported research registries stay local. An operational release needs a separately approved registry and the exact approved market snapshot pinned together. The only added CORS permission is JSON POST on `/api/v1/market/decision` for already-configured origins. The browser receives no credentialed CORS permission. [Forecast review and activation](MARKET_MODEL_EVALUATION.md#phase-93-registry-and-release)

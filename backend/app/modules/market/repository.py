@@ -4,7 +4,8 @@ import hashlib
 import re
 import sqlite3
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from threading import Lock
 from time import monotonic
@@ -111,6 +112,7 @@ class MarketRepository:
     def __init__(self, settings: Settings):
         self.state = "unconfigured"
         self.metadata: SnapshotCoverage | None = None
+        self.verified_sha256: str | None = None
         self._db: sqlite3.Connection | None = None
         self._lock = Lock()
         path = settings.market_snapshot_path
@@ -150,6 +152,7 @@ class MarketRepository:
             db.set_progress_handler(None, 0)
             self._db, db = db, None
             self.metadata = metadata
+            self.verified_sha256 = expected.lower() if expected else None
             self.state = "public" if production else "local_only"
         except (OSError, sqlite3.Error, DataError, ValidationError, ValueError, TypeError):
             pass
@@ -167,7 +170,7 @@ class MarketRepository:
             db.set_progress_handler(lambda: monotonic() >= deadline, 1000)
             try:
                 yield db
-            except (sqlite3.Error, ValidationError, ValueError, TypeError):
+            except (sqlite3.Error, ValidationError, ValueError, TypeError, InvalidOperation):
                 raise HTTPException(503) from None
             finally:
                 db.set_progress_handler(None, 0)
@@ -187,6 +190,36 @@ class MarketRepository:
             """, (*parameters, query.limit, query.offset)).fetchall()
             return HistoricalSeries(dataset_version=self.metadata.dataset_version, records=[_summary(row) for row in rows],
                                     pagination=pagination(query.offset, query.limit, len(rows), count))
+
+    def _window_sources(self, db: sqlite3.Connection, parameters: tuple):
+        ids = {row[0] for row in db.execute("""
+            SELECT DISTINCT lower(hex(r.source_id))
+            FROM source_records AS r JOIN observation_provenance AS p ON p.source_record_id = r.id
+            WHERE r.series_id = ? AND r.observed_on BETWEEN ? AND ?
+        """, parameters)}
+        return [source for source in self.metadata.sources if source.identifier in ids]
+
+    def observed_modal_prices(self, series_id: Identity, first: date | None, last: date | None):
+        """Read up to ten years of actual daily observations for one exact series."""
+        series_key = bytes.fromhex(series_id)
+        with self._connection() as db:
+            row = db.execute(_SERIES_COLUMNS + _DIMENSIONS + " WHERE s.id = ? AND q.observations > 0",
+                             (series_key,)).fetchone()
+            if row is None:
+                raise HTTPException(404)
+            series = _summary(row)
+            last = last or series.quality.last_date
+            first = first or max(series.quality.first_date, last - timedelta(days=3659))
+            if not 0 <= (last - first).days < 3660:
+                raise HTTPException(422)
+            parameters = (series_key, first.isoformat(), last.isoformat())
+            prices = [(date.fromisoformat(item[0]), Decimal(item[1])) for item in db.execute("""
+                SELECT observed_on, modal_price FROM market_prices
+                WHERE series_id = ? AND observed_on BETWEEN ? AND ? ORDER BY observed_on LIMIT 3660
+            """, parameters)]
+            if any(not price.is_finite() or price <= 0 for _, price in prices):
+                raise HTTPException(503)
+            return series, prices, self._window_sources(db, parameters), first, last
 
     def history(self, query: HistoryQuery) -> PriceHistory:
         where, parameters = _where(query)
@@ -220,12 +253,7 @@ class MarketRepository:
             records = [HistoricalPrice(**{key: row[key] for key in ("observation_date", "min_price", "modal_price", "max_price")},
                                        source_ids=_SOURCE_IDS.validate_json(row["source_ids"])) for row in rows]
             # Report only attributable sources present in the requested window.
-            ids = {row[0] for row in db.execute("""
-                SELECT DISTINCT lower(hex(r.source_id))
-                FROM source_records AS r JOIN observation_provenance AS p ON p.source_record_id = r.id
-                WHERE r.series_id = ? AND r.observed_on BETWEEN ? AND ?
-            """, parameters)}
-            sources = [source for source in self.metadata.sources if source.identifier in ids]
+            sources = self._window_sources(db, parameters)
             return PriceHistory(dataset_version=self.metadata.dataset_version, series=series, records=records,
                                 sources=sources, window=_window(query, stats),
                                 pagination=pagination(query.offset, query.limit, len(rows), stats[0]))

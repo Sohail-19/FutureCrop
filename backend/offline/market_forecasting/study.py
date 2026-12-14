@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from app.modules.market.observations import DataError
+from app.modules.market.seasonality import matched_years
 
 from .chronology import POLICY, spaced_evaluation
 from .dataset import HistoricalDataset
@@ -249,23 +250,13 @@ def describe_seasonality(data: HistoricalDataset) -> dict:
         return {"descriptive_eligibility": False}
     history = data.calendar["modal_price"]
     monthly = _seasonal_table(history, "M")
-    by_year = {}
-    for month in monthly:
-        if month["count"] >= 3 and month["reporting_fraction"] >= .50:
-            by_year.setdefault(month["year"], {})[month["month"]] = month["median"]
-    comparable = {year: rows for year, rows in by_year.items() if len(rows) == 12}
-    references = {year: float(np.median(list(rows.values()))) for year, rows in comparable.items()}
-    monthly_differences = {
-        month: {year: float(rows[month] - references[year]) for year, rows in comparable.items()} for month in range(1, 13)
-    }
+    references, monthly_differences, highs, lows = matched_years(monthly)
     return {
-        "descriptive_eligibility": True, "complete_comparable_years": sorted(comparable),
+        "descriptive_eligibility": True, "complete_comparable_years": sorted(references),
         "meanings": "Calendar months and quarters. Matched monthly deviations use each year's median of monthly medians.",
         "monthly": monthly, "calendar_quarter": _seasonal_table(history, "Q-DEC"), "yearly": _seasonal_table(history, "Y-DEC"),
-        "recurring_above_year_reference": [month for month, values in monthly_differences.items()
-                                           if len(values) >= 2 and all(value > 0 for value in values.values())],
-        "recurring_below_year_reference": [month for month, values in monthly_differences.items()
-                                           if len(values) >= 2 and all(value < 0 for value in values.values())],
+        "recurring_above_year_reference": highs,
+        "recurring_below_year_reference": lows,
         "matched_monthly_deviations": monthly_differences,
         "statistically_established": False,
     }

@@ -8,7 +8,10 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from .errors import REQUEST_ID_HEADER, log_unexpected_error, unexpected_error_response
 
 
-CROP_POST_PATHS = frozenset({"/api/v1/crop/suitability", "/api/v1/crop/soil-health", "/api/v1/crop/fertilizer-advice"})
+PUBLIC_POST_PATHS = frozenset({
+    "/api/v1/crop/suitability", "/api/v1/crop/soil-health", "/api/v1/crop/fertilizer-advice",
+    "/api/v1/market/decision",
+})
 
 
 class ApiCorsMiddleware:
@@ -20,14 +23,14 @@ class ApiCorsMiddleware:
         }
         self.default = CORSMiddleware(app, allow_methods=["GET", "PUT", "DELETE"],
                                       allow_headers=["Content-Type", "Authorization"], **policy)
-        self.crop_assessments = CORSMiddleware(app, allow_methods=["POST"], allow_headers=["Content-Type"], **policy)
+        self.public_posts = CORSMiddleware(app, allow_methods=["POST"], allow_headers=["Content-Type"], **policy)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         root = scope.get("root_path", "").rstrip("/")
         path = scope.get("path", "")
         if root and path.startswith(root + "/"):
             path = path.removeprefix(root)
-        middleware = self.crop_assessments if path in CROP_POST_PATHS else self.default
+        middleware = self.public_posts if path in PUBLIC_POST_PATHS else self.default
         await middleware(scope, receive, send)
 
 

@@ -92,10 +92,13 @@ class Settings(BaseSettings):
     market_cache_ttl_seconds: int = Field(default=300, ge=1, le=3600)
     market_snapshot_path: Path | None = None
     market_snapshot_sha256: str | None = None
+    market_forecast_registry_path: Path | None = None
+    market_forecast_registry_sha256: str | None = None
     firebase_project_id: str | None = None
     firestore_enabled: bool = False
 
-    @field_validator("market_snapshot_path", "market_snapshot_sha256", mode="before")
+    @field_validator("market_snapshot_path", "market_snapshot_sha256", "market_forecast_registry_path",
+                     "market_forecast_registry_sha256", mode="before")
     @classmethod
     def blank_market_setting(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value

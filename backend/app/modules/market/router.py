@@ -7,10 +7,14 @@ from starlette.concurrency import run_in_threadpool
 from ...core.errors import ErrorResponse
 from ..schemas import ModuleId
 from ..status import create_status_router
+from .decisions import DecisionRequest, MarketDecision, assess_decision
+from .forecast_schemas import ForecastQuery, ForecastResult, ForecastStatus, StatusQuery
+from .forecasts import ForecastService
 from .schemas import (
     FilterOptions, FiltersQuery, HistoricalSeries, HistoryQuery, LatestPrices, LatestQuery, MarketDataStatus, PriceHistory,
     SeriesQuery,
 )
+from .seasonality import SeasonalHistory, SeasonalityQuery, seasonal_history
 from .service import MarketService
 
 router = create_status_router(ModuleId.MARKET)
@@ -96,3 +100,44 @@ async def data_status(request: Request, response: Response) -> MarketDataStatus:
     """Describe configured sources and the historical evidence without polling the provider."""
     service = _service(request, response)
     return service.status(_snapshot_allowed(request, service))
+
+
+def _forecasts(request: Request, response: Response) -> ForecastService:
+    response.headers["Cache-Control"] = "no-store"
+    return request.app.state.market_forecasts
+
+
+def _research_visible(request: Request) -> bool:
+    return request.app.state.settings.environment != "production" and _local_request(request)
+
+
+@router.get("/forecast/status", responses=_VALIDATION)
+async def forecast_status(request: Request, response: Response, query: Annotated[StatusQuery, Query()]) -> ForecastStatus:
+    """Explain the difference between retrospective evidence and a currently forecastable series."""
+    service = _forecasts(request, response)
+    return await run_in_threadpool(service.status, query, research_visible=_research_visible(request))
+
+
+@router.get("/forecast", responses=_VALIDATION)
+async def forecast(request: Request, response: Response, query: Annotated[ForecastQuery, Query()]) -> ForecastResult:
+    """Return a forecast only from a fresh, approved, integrity-checked release."""
+    service = _forecasts(request, response)
+    return await run_in_threadpool(service.get, query.series_id, query.horizon_days,
+                                   research_visible=_research_visible(request))
+
+
+@router.get("/seasonality", responses={
+    **_SNAPSHOT, 404: {"model": ErrorResponse, "description": "Historical series not found"},
+})
+async def seasonality(request: Request, response: Response, query: Annotated[SeasonalityQuery, Query()]) -> SeasonalHistory:
+    """Summarize actual reports and matched-year evidence under the snapshot's publication policy."""
+    service = _service(request, response)
+    _assert_snapshot_scope(request, service)
+    return await run_in_threadpool(seasonal_history, service.repository, query)
+
+
+@router.post("/decision", responses=_VALIDATION)
+async def decision(request: Request, response: Response, inputs: DecisionRequest) -> MarketDecision:
+    """Compare net proceeds under explicit costs and reviewed price uncertainty."""
+    service = _forecasts(request, response)
+    return await run_in_threadpool(assess_decision, inputs, service, research_visible=_research_visible(request))
