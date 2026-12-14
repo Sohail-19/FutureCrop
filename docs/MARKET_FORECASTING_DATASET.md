@@ -2,6 +2,8 @@
 
 Phase 9.1 prepares observed mandi series for offline evaluation. Market Intelligence remains Planned. No model, forecast, interval, seasonal advisory or selling recommendation is served. The runtime API keeps its existing source restrictions.
 
+Phase 9.2 reused these partitions for model comparison. The [market model evaluation](MARKET_MODEL_EVALUATION.md) records the frozen selections, held-out results, and unpublished artifacts.
+
 ## Preparation and provenance
 
 Select the exact 64-character series ID from a versioned market snapshot. A series retains marketplace and locality, commodity, variety, grade, currency, denominator and reported price definition. Paddy and rice stay separate. The target is the reported modal wholesale price in INR per quintal for measurements with that definition. The original source rows, prices, source positions and checksums remain in the snapshot. Prepared observations preserve the snapshot's canonical decimal strings. Features use numeric values internally.
