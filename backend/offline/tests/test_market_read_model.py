@@ -13,10 +13,12 @@ import pytest
 
 from offline.market_data import inputs
 from offline.market_data.archive import REPORT_URLS, import_export
-from offline.market_data.inputs import DMI_PRICE, Source, bundle_input, legacy_input, normalize_record
+from app.modules.market.normalization import canonical
+from app.modules.market.observations import DataError, RowLocation, normalize_record
+from app.modules.market.sources import DMI_PRICE, Source
+from offline.market_data.inputs import bundle_input, legacy_input
 from offline.market_data.read_model import build_snapshot, open_snapshot, snapshot_summary, verify_snapshot
-from offline.market_data.records import DataError, RowLocation
-from offline.market_data.series import canonical, coverage
+from offline.market_data.series import coverage
 
 STAMP = datetime(2025, 2, 1, tzinfo=timezone.utc)
 TEST_SOURCE = Source("test_provider", DMI_PRICE, None, None, "Test fixture", "test", "hold", "hold", "hold", "hold",

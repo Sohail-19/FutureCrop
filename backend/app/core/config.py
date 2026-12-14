@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, ValidationError, field_validator, model_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict, SettingsError
 
 BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
@@ -88,8 +88,17 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     cors_origins: tuple[str, ...] = LOCAL_CORS_ORIGINS
     weather_cache_ttl_seconds: int = Field(default=600, ge=1, le=3600)
+    ogd_api_key: SecretStr = SecretStr("")
+    market_cache_ttl_seconds: int = Field(default=300, ge=1, le=3600)
+    market_snapshot_path: Path | None = None
+    market_snapshot_sha256: str | None = None
     firebase_project_id: str | None = None
     firestore_enabled: bool = False
+
+    @field_validator("market_snapshot_path", "market_snapshot_sha256", mode="before")
+    @classmethod
+    def blank_market_setting(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator("firebase_project_id", mode="before")
     @classmethod

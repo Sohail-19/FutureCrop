@@ -10,13 +10,15 @@ from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .archive import INDIA, _json
-from .inputs import Record, Source
-from .records import DataError
-from .series import canonical, coverage, identifier
+
+from app.modules.market.normalization import canonical, identifier
+from app.modules.market.observations import INDIA, DataError, Record, stable_json
+from app.modules.market.snapshot import SCHEMA_VERSION, open_snapshot, verify_snapshot
+from app.modules.market.sources import Source
+
+from .series import coverage
 
 DEFAULT_STORE = Path(__file__).resolve().parents[1] / "market_store"
-SCHEMA_VERSION = 1
 RECIPE_VERSION = 1
 DIMENSIONS = ("locations", "markets", "commodities", "varieties", "grades", "series")
 
@@ -28,7 +30,7 @@ def _write_records(db: sqlite3.Connection, inputs):
         db.execute("INSERT INTO data_sources VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (
             source_key, source.kind, source.price_definition, source.url, source.terms, source.attribution,
             source.local_processing, source.public_display, source.redistribution, source.model_training,
-            source.model_publication, _json(source.manifest).decode().strip(),
+            source.model_publication, stable_json(source.manifest).decode().strip(),
         ))
         for record in records:
             series_id, observed_on = None, None
@@ -43,7 +45,7 @@ def _write_records(db: sqlite3.Connection, inputs):
             result = db.execute(
                 "INSERT INTO source_records (source_id, raw_file, raw_row, original_fields, series_id, observed_on)"
                 " VALUES (?, ?, ?, ?, ?, ?)",
-                (source_key, record.file, record.number, _json(record.labels).decode().strip(), series_id, observed_on),
+                (source_key, record.file, record.number, stable_json(record.labels).decode().strip(), series_id, observed_on),
             )
             row_id = result.lastrowid
             if record.issue:
@@ -94,25 +96,8 @@ def _write_coverage(db: sqlite3.Connection, duplicates: Counter, conflicts: Coun
         db.execute("INSERT INTO series_coverage VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (
             series_id, result["observations"], dates[0].isoformat() if dates else None,
             dates[-1].isoformat() if dates else None, result["latest_display"], result["historical_visualization"],
-            result["seasonal_analysis"], result["forecast_evaluation"], _json(result).decode().strip(),
+            result["seasonal_analysis"], result["forecast_evaluation"], stable_json(result).decode().strip(),
         ))
-
-
-def open_snapshot(path: Path) -> sqlite3.Connection:
-    # Do not create journals or require persistence on the host.
-    return sqlite3.connect(path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
-
-
-def verify_snapshot(path: Path, expected_id: str | None = None) -> str:
-    with closing(open_snapshot(path)) as db:
-        version = db.execute("PRAGMA user_version").fetchone()[0]
-        rows = db.execute("SELECT id, schema_version FROM dataset_versions").fetchall()
-        if (version != SCHEMA_VERSION or len(rows) != 1 or rows[0][1] != version
-                or (expected_id and rows[0][0] != expected_id)
-                or db.execute("PRAGMA quick_check").fetchall() != [("ok",)]
-                or db.execute("PRAGMA foreign_key_check").fetchone()):
-            raise DataError("Existing SQLite snapshot did not pass integrity verification.")
-        return rows[0][0]
 
 
 def build_snapshot(inputs: Iterable[tuple[Source, Iterable[Record]]], output: Path = DEFAULT_STORE, *,

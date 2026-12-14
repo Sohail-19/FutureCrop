@@ -2,60 +2,21 @@
 
 import csv
 import hashlib
-import math
-import re
 from collections.abc import Iterable
-from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Any
 
-from .archive import AGMARKNET_POLICY, INDIA, REPORT_URLS, _json, _read_export, verify_bundle
-from .provider import GODL, MAX_PAGE_BYTES, MAX_PAGE_SIZE, OGD_RESOURCE, OGD_SOURCE, api_filters, page_records
-from .records import FILTER_FIELDS, DataError, Observation, RowLocation, headings, name_key, observe
+from app.modules.market.observations import FILTER_FIELDS, INDIA, DataError, Record, RowLocation, normalize_record
+from app.modules.market.provider import GODL, MAX_PAGE_BYTES, MAX_PAGE_SIZE, OGD_RESOURCE, OGD_SOURCE, api_filters, page_records
+from app.modules.market.sources import AGMARKNET_POLICY, DMI_ATTRIBUTION, DMI_PRICE, OGD_DISPLAY_POLICY, REPORT_URLS, Source
+
+from .archive import _read_export, verify_bundle
 
 LEGACY_SHA256 = "6cb065ec7df3a08c10d4267827d88b02753ddc26654ffd51531349f38d6a43c3"
-DMI_PRICE = "dmi_reported_wholesale_min_modal_max"
-DMI_ATTRIBUTION = "Directorate of Marketing and Inspection (DMI), Ministry of Agriculture and Farmers Welfare"
-# Data values are copied only from recognized observation fields, never from arbitrary provider metadata.
 LEGACY_HEADER = [
     "State", "District", "Market", "Commodity", "Variety", "Grade", "Arrival_Date",
     "Min Price", "Max Price", "Modal Price",
 ]
-_PRIVATE_VALUE = re.compile(
-    r"https?://|-----BEGIN .+PRIVATE KEY-----|\bBearer\s+[\w.-]+|"
-    r"\b(?:api[-_ ]?key|access[-_ ]?token|password)\s*[:=]|\beyJ[\w-]+\.[\w-]+\.[\w-]+", re.IGNORECASE
-)
-
-
-@dataclass(frozen=True)
-class Source:
-    kind: str
-    price_definition: str
-    url: str | None
-    terms: str | None
-    attribution: str
-    local_processing: str
-    public_display: str
-    redistribution: str
-    model_training: str
-    model_publication: str
-    manifest: dict[str, Any]
-
-    @property
-    def id(self) -> str:
-        return hashlib.sha256(_json(self.__dict__)).hexdigest()
-
-
-@dataclass(frozen=True)
-class Record:
-    file: str
-    number: int
-    labels: dict
-    observation: Observation | None
-    currency: str | None
-    issue: str | None
-    provider_commodity_id: str | None = None
 
 
 def _report_rows(reader: csv.DictReader, max_rows: int = 100_000):
@@ -68,37 +29,6 @@ def _report_rows(reader: csv.DictReader, max_rows: int = 100_000):
             yield number, row
     except csv.Error:
         raise DataError("Invalid CSV row structure.") from None
-
-
-def normalize_record(row: dict, location: RowLocation, *, unit: str | None = None, currency: str | None = None,
-                     first: date | None = None, last: date | None = None,
-                     filters: dict[str, str] | None = None) -> Record:
-    # Preserve only recognized scalar observation fields and their original headers. Keep the
-    # archived file for byte-for-byte evidence, including unrecognized columns.
-    original = {}
-    try:
-        private = False
-        for key, value in row.items():
-            if not headings({key: value}) or type(value) not in (str, int, float, type(None)):
-                continue
-            if isinstance(value, str) and _PRIVATE_VALUE.search(value):
-                private = True
-                continue
-            original[key] = str(value) if type(value) is float and not math.isfinite(value) else value
-        if private:
-            raise DataError("Unexpected URL or credential-like observation field was removed.")
-        observation = observe(row, location, export_price_unit=unit)
-        observed = observation.observation_date
-        if (first and observed < first) or (last and observed > last):
-            raise DataError("Observation date outside the source range.")
-        if any(not getattr(observation, field) or name_key(getattr(observation, field)) != name_key(value)
-               for field, value in (filters or {}).items()):
-            raise DataError("Observation outside the requested filters.")
-        if headings(row).get("currency"):
-            currency = observation.currency
-        return Record(location.raw_file, location.raw_row, original, observation, currency, None)
-    except DataError as error:
-        return Record(location.raw_file, location.raw_row, original, None, currency, str(error))
 
 
 def legacy_input(path: Path) -> tuple[Source, Iterable[Record]]:
@@ -156,7 +86,7 @@ def bundle_input(path: Path) -> tuple[Source, Iterable[Record]]:
     source = Source(
         manifest.source_id, DMI_PRICE, OGD_SOURCE if ogd else manifest.source_url,
         GODL if ogd else AGMARKNET_POLICY, DMI_ATTRIBUTION,
-        "allowed", "godl_with_attribution_and_verified_units" if ogd else "review_export",
+        "allowed", OGD_DISPLAY_POLICY if ogd else "review_export",
         "godl_with_attribution" if ogd else "review_export",
         "godl_subject_to_measurement_review" if ogd else "review_export",
         "godl_subject_to_attribution_review" if ogd else "review_export",

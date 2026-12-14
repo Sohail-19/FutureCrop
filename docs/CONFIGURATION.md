@@ -13,6 +13,10 @@ The backend uses process environment variables first, then the optional `backend
 | `FUTURECROP_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL` |
 | `FUTURECROP_CORS_ORIGINS` | `["http://localhost:5173","http://127.0.0.1:5173"]` | JSON array of HTTP(S) origins. Production requires an explicit, nonempty HTTPS allowlist. |
 | `FUTURECROP_WEATHER_CACHE_TTL_SECONDS` | `600` | Whole seconds in `1–3600`. Forecasts also expire when their calendar or hourly window stops covering the request. |
+| `FUTURECROP_OGD_API_KEY` | Unset | Owner-controlled Data.gov.in key. An empty or malformed key disables live market prices. Keep it in backend secrets. |
+| `FUTURECROP_MARKET_CACHE_TTL_SECONDS` | `300` | Whole seconds in `1–3600`. Used for successful daily-provider pages. |
+| `FUTURECROP_MARKET_SNAPSHOT_PATH` | Unset | Explicit SQLite file. Relative paths resolve under `backend/`. No directory discovery. |
+| `FUTURECROP_MARKET_SNAPSHOT_SHA256` | Unset | SHA-256 of the exact reviewed snapshot file. Required for production history. Optional integrity pin for local inspection. |
 | `FUTURECROP_FIREBASE_PROJECT_ID` | Unset | Exact project ID of the owner-controlled Firebase Web app. Empty or malformed values leave verification disabled. |
 | `FUTURECROP_FIRESTORE_ENABLED` | `false` | Enables the server-side profile store on the project’s `(default)` Firestore database. |
 
@@ -127,24 +131,10 @@ Set the real public HTTPS API base URL in the frontend host's build environment.
 
 Terminate TLS at the hosting edge and restrict trusted proxy addresses in Uvicorn. The protected API requires the ASGI scheme to be HTTPS. When a proxy terminates TLS, configure trusted forwarded headers so Uvicorn can set that scheme. Use `--proxy-headers` and set `--forwarded-allow-ips` to the trusted proxy address or range. Keep direct backend ingress restricted. Add the four public Firebase values to the frontend build environment and supply private ADC only to the backend. [Uvicorn proxy settings](https://www.uvicorn.org/settings/#http)
 
-## Offline market acquisition
+## Market data
 
-Set the owner-controlled `FUTURECROP_OGD_API_KEY` in the local backend dotenv file or as an environment secret for the offline mandi acquisition command. Market acquisition uses separate settings and the key is optional for FastAPI startup. See [market acquisition and API setup](MARKET_DATA.md).
+Set the owner-controlled `FUTURECROP_OGD_API_KEY` in the ignored `backend/.env` or inject it as a process secret. Both the runtime and the offline acquisition tool use the same daily resource. The backend needs HTTPS egress to `api.data.gov.in` for live cache misses. The credential is sent only to that official endpoint. The application bypasses proxy defaults for the provider client, limits response sizes, and keeps the key outside standard HTTP client request logging. Disable raw access logs for API requests as specified above.
 
-## CORS and credentials
+To inspect the mixed development snapshot, provide its exact path and start Uvicorn on loopback with `--no-proxy-headers` and `--no-access-log`. Connect directly over loopback. Development snapshot requests through a nonloopback peer, a nonlocal Host or forwarding headers are rejected. Use this mode only on a trusted workstation without a reverse proxy in front.
 
-CORS uses the same configured origin allowlist throughout. The default policy permits GET, PUT and DELETE, with `Content-Type` and `Authorization` in addition to browser-safelisted headers. The exact crop paths `/api/v1/crop/suitability`, `/api/v1/crop/soil-health` and `/api/v1/crop/fertilizer-advice` permit POST with `Content-Type` and browser-safelisted headers. These assessments are read-only with respect to stored application data. A disallowed origin receives no origin permission on a normal request. Preflights with an unapproved origin, method or header return HTTP 400. Credentialed and cookie-based CORS are disabled.
-
-Allowed origins can read the response's `X-Request-ID`, including on handled application errors. Starlette preflight responses retain their plain-text format. See [API contracts](API_CONTRACTS.md) for the request ID and error behavior at middleware and hosting boundaries.
-
-CORS is a browser response policy. Clients can still send requests directly. The protected identity and profile routes verify Firebase ID tokens and check revocation regardless of the request origin.
-
-Every variable prefixed with `VITE_` is public and can appear in the browser bundle. Keep provider credentials in the backend host's secret store when those integrations are implemented. Server-side requests protect credentials from browser inspection and make provider usage controls enforceable. Commit only the safe templates. Keep real dotenv files and private credential files ignored.
-
-## Troubleshooting
-
-- If the backend exits at startup, check the setting named in the error, its supported value, and the JSON array syntax for CORS. An inherited process variable overrides the dotenv file.
-- If the header shows that it cannot connect, confirm the backend is listening at the configured URL and that `curl -i http://127.0.0.1:8000/health/ready` returns the expected local response. Compare the browser's full origin, including scheme and port, with the backend allowlist if curl works but the browser cannot read the API response. The allowlist expects origins without a final slash.
-- After restarting the backend, use **Retry connection** and the page's retry control to refresh their independent requests. The header reflects the most recent readiness check, and a page can show a metadata failure even after readiness succeeds.
-- If the frontend stops on configuration, supply a valid absolute base URL for the selected mode. For a build, confirm that an HTTPS value is explicitly available to Vite and contains no `/api/v1` suffix.
-- If the sign-in form reports that configuration is required, check the four Firebase Web settings and restart Vite. If sign-in succeeds but account verification is unavailable, confirm both services use the same project ID, check the backend ADC identity and IAM role, and confirm the emulator variable is unset. Use the request ID for support.
+In production, give the server the file and SHA-256 of a separately approved snapshot. A correct digest establishes integrity. The service separately checks source policy, price definition, verified INR/quintal units, provenance and SQLite integrity. The current production allowlist covers only the official Data.gov.in daily resource. Schema version 1 is supported. History remains unavailable for a missing file, bad digest, incompatible schema, or a mixed or unverified snapshot. Keep the deployed file immutable for the process lifetime and deploy a new file to refresh it. Acquisition and rebuilds happen offline. All other modules and startup remain independent of market configuration. [Setup and verification commands](MARKET_DATA.md#phase-83-market-api) · [API contracts](API_CONTRACTS.md#market-intelligence-data)

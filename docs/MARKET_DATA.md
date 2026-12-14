@@ -18,7 +18,7 @@ The daily API declares the Government Open Data License – India. Redistributio
 ## Owner setup and commands
 
 1. Sign in or register on the production [Data.gov.in portal](https://data.gov.in/). Open **My Account** and choose **Generate API Key**. The [official OGD help](https://data.gov.in/help) links to registration and API-key instructions.
-2. Store the owner key as `FUTURECROP_OGD_API_KEY` in the ignored `backend/.env`, using [the example](../backend/.env.example) for the variable name, or supply it through a process secret. The CLI reads it. FastAPI routes and frontend builds need no key.
+2. Store the owner key as `FUTURECROP_OGD_API_KEY` in the ignored `backend/.env`, using [the example](../backend/.env.example) for the variable name, or supply it through a process secret. The offline CLI and FastAPI daily market routes read it. FastAPI startup and frontend builds work without it.
 3. From `backend/`, run a focused capture. Use the provider's exact text labels. Public test access can be used for a single explicitly incomplete sample. Keep routine collection on the owner's key.
 
 ```sh
@@ -136,3 +136,29 @@ The most complete legacy series is Roorkee, Haridwar, Uttarakhand, Potato / Othe
 CEDA requires its prescribed dataset citation, a textual attribution to the Centre for Economic Data & Analysis at Ashoka University, the visualization credit, and no implied endorsement. Any proposed logo use goes through the publication asset review. [CEDA API terms](https://ceda.ashoka.edu.in/api-terms-conditions/) · [Government Open Data License – India](https://data.gov.in/Godl) · [AGMARKNET website policy](https://agmarknet.gov.in/websitepolicy)
 
 Raw captures, the mixed local snapshot and any derived reports stay Git-ignored. For a future release, build a separate snapshot exclusively from individually approved sources, bundle the frozen database and notice with the backend deployment, and verify its digest and schema during build or startup. Refresh by deploying a newer artifact. The backend can open it read-only on ephemeral free-tier storage without a writable persistent volume. Host image size, memory, startup and query latency still require measurement on the selected tier. Market Intelligence remains Planned.
+
+## Phase 8.3 market API
+
+The runtime market module serves the official daily feed and a separately configured immutable history snapshot. The provider protocol, observation validation, normalization and SQLite checks are shared with the offline tools. Acquisition, archival, signing off sources and database creation stay outside the request path. Running the backend requires only the application source and its existing dependencies.
+
+### Daily price measurements and freshness
+
+The exact Data.gov.in contract for resource `9ef84268-d588-465a-a308-a864a43d0070` documents the daily wholesale series, filters and pagination. It provides no denominator for the price fields. The DMI reference describes standard prices in rupees per quintal and exceptions for varieties priced by number. Those references establish INR reporting and leave the exact daily rows' denominator unverified. Live observations keep the original amounts and an unknown price unit unless the record explicitly supplies a compatible unit. Legacy observations retain unknown currency and denominator. No cross-market comparisons or conversions use the unverified values. [Exact Data.gov.in contract](https://www.data.gov.in/backend/dataapi/v1/swagger/9ef84268-d588-465a-a308-a864a43d0070) · [DMI data entry SOP](https://www.agmarknet.gov.in/DailyDataEntry/Docs/SOP_DEO.pdf#page=6) · [NIC reporting manual](https://www.agmarknet.gov.in/DailyDataEntry/UserManual.pdf#page=11)
+
+One process stores up to 64 successful pages in least-recently-used order and permits up to six distinct concurrent provider fetches. Matching requests share work even when one caller disconnects. The cache includes filters, provider offset and page size. The default reuse duration is 300 seconds. On failure, an otherwise expired page with observations can be returned for up to an additional hour with `cache: "stale_fallback"` and its original reporting and retrieval timestamps. Genuine empty successes can be cached during the normal TTL. Upstream failures never create successful entries. A bounded retry handles transient failures, and rate limits honor a parsed provider `Retry-After` when available. The application does not persist live query results or call Data.gov.in at startup.
+
+### Local verification and deployment gates
+
+Run from `backend/` with the owner key already in the ignored dotenv file. Replace the snapshot path with your approved local file for inspection.
+
+```sh
+export FUTURECROP_MARKET_SNAPSHOT_PATH=offline/market_store/113fd9721af8b9053053a5674e821637acafbda4dbf02527237ed752498327fa.sqlite3
+uv run --locked --offline --no-sync uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers --no-access-log
+```
+
+1. Request `http://127.0.0.1:8000/api/v1/market/prices/latest?limit=20` twice. Expect HTTP 200 with source attribution, the actual reporting date and a stable `retrieved_at` across a cache hit. The page can legitimately contain fewer records than its limit.
+2. Request `/api/v1/market/series?state=Uttarakhand&market=Roorkee&commodity=Potato`. Copy its series ID. With that ID, query `/api/v1/market/prices/history` using `start_date=2023-07-26`, `end_date=2023-08-03` and `limit=3`. Expect seven total reports across the window, two missing dates, and a page of three observations in chronological order.
+3. Query `/api/v1/market/data/status`. The mixed snapshot shows `local_only`, 23,167 prices, 12,368 series, and zero seasonal or forecasting candidates. Daily results do not update the versioned snapshot.
+4. In production configuration, a correct checksum for the mixed snapshot still yields `production_blocked` and HTTP 503 from history, historical filters and series. A deployable snapshot needs explicit approval, its own pinned SHA-256, and only supported public sources and verified INR/quintal observations. Verify that `/health/ready` still succeeds. See [production settings](CONFIGURATION.md#market-data).
+
+The 14 December 2026 IST smoke test used the configured owner credential. A daily page returned 20 observations for 14 December. A repeat used the cache. A second exact-label query returned one matching observation. The distinct provider and snapshot scopes stayed separate. Local history returned the seven observed Roorkee potato dates with two unfilled boundary days. The production smoke rejected the actual restricted snapshot with its correct digest. No authorized CEDA token or permitted CEDA capture was available. The historical depth, measurement verification, source permissions and eligible deployment snapshot remain open requirements. [API routes and response details](API_CONTRACTS.md#market-intelligence-data)

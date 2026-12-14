@@ -9,13 +9,12 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .archive import INDIA, MAX_EXPORT_BYTES, MAX_EXPORT_ROWS
-from .inputs import Record, Source, normalize_record
-from .records import DataError, RowLocation
 
-CEDA_URL = "https://ceda.ashoka.edu.in/agmarknet"
-CEDA_TERMS = "https://ceda.ashoka.edu.in/api-terms-conditions/"
-CEDA_CONTRACT = "https://api.ceda.ashoka.edu.in/documentation/"
+from app.modules.market.observations import INDIA, DataError, Record, RowLocation, normalize_record
+from app.modules.market.sources import CEDA_CONTRACT, CEDA_TERMS, CEDA_URL, Source
+
+from .archive import MAX_EXPORT_BYTES, MAX_EXPORT_ROWS
+
 CedaId = Annotated[int, Field(strict=True, gt=0, le=2_147_483_647)]
 
 

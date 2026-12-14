@@ -11,11 +11,12 @@ from pathlib import Path
 from pydantic import SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.modules.market.observations import FILTER_FIELDS, DataError
+
 from .archive import DEFAULT_OUTPUT, REPORT_URLS, acquire_daily, import_export, verify_bundle
 from .ceda import ceda_input
 from .inputs import bundle_input, legacy_input
 from .read_model import DEFAULT_STORE, build_snapshot, snapshot_summary
-from .records import FILTER_FIELDS, DataError
 
 
 class Credentials(BaseSettings):

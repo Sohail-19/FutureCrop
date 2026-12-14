@@ -9,8 +9,9 @@ import httpx
 import pytest
 
 from offline.market_data.archive import REPORT_URLS, acquire_daily, import_export, verify_bundle
-from offline.market_data.provider import OGD_ENDPOINT, OGD_RESOURCE, daily_pages, page_records
-from offline.market_data.records import DataError
+from app.modules.market.observations import DataError
+from app.modules.market.provider import OGD_ENDPOINT, OGD_RESOURCE, page_records
+from offline.market_data.provider import daily_pages
 
 FIXTURE_KEY = "synthetic-test-credential-67890"
 DAYS = (date(2023, 1, 1), date(2023, 1, 5))

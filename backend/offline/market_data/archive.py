@@ -4,33 +4,31 @@ import csv
 import errno
 import hashlib
 import io
-import json
 import re
 from contextlib import aclosing
 from datetime import date, datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Annotated, Literal
-from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, Field, ValidationError
 
-from .provider import GODL, MAX_PAGES, OGD_CONTRACT, OGD_ENDPOINT, OGD_RESOURCE, OGD_SOURCE, api_filters, daily_pages
-from .records import REQUIRED_COLUMNS, Coverage, DataError, RowLocation, SourceId, headings, name_key, observe
+
+from app.modules.market.observations import INDIA, REQUIRED_COLUMNS, DataError, RowLocation, SourceId, headings, name_key, observe
+from app.modules.market.observations import stable_json as _json
+from app.modules.market.provider import GODL, OGD_CONTRACT, OGD_ENDPOINT, OGD_RESOURCE, OGD_SOURCE, api_filters
+from app.modules.market.sources import AGMARKNET_POLICY, REPORT_URLS
+
+from .provider import MAX_PAGES, daily_pages
+from .records import Coverage
+
 
 DEFAULT_OUTPUT = Path(__file__).resolve().parents[1] / "market_data_raw"
 MAX_EXPORT_BYTES = 32 * 1024 * 1024
 MAX_EXPORT_ROWS = 100_000
 MAX_MANIFEST_BYTES = 256 * 1024
 ARTIFACT_NAMES = re.compile(r"(?:raw-[0-9]{4}\.(?:json|csv)|observations\.jsonl|quality\.json)")
-AGMARKNET_POLICY = "https://agmarknet.gov.in/websitepolicy"
-REPORT_URLS = {
-    "https://agmarknet.gov.in/marketwisedailyreportinput",
-    "https://agmarknet.gov.in/datewisespeccommdodityinput",
-    "https://agmarknet.gov.in/PriceAndArrivals/CommoditywiseDailyReport.aspx",
-}
 PUBLISHER = "Directorate of Marketing and Inspection (DMI), Department of Agriculture and Farmers Welfare, Government of India"
-INDIA = ZoneInfo("Asia/Kolkata")
 
 
 class FileDigest(BaseModel):
@@ -63,15 +61,6 @@ class Manifest(BaseModel):
     retrieved_at: datetime
     captures: Annotated[list[Capture], Field(min_length=1, max_length=MAX_PAGES)]
     artifacts: Annotated[list[FileDigest], Field(min_length=2, max_length=2)]
-
-
-def _json(value) -> bytes:
-    def dates(item):
-        if isinstance(item, (date, datetime)):
-            return item.isoformat()
-        raise TypeError("Expected JSON data.")
-
-    return (json.dumps(value, sort_keys=True, ensure_ascii=False, default=dates) + "\n").encode("utf-8")
 
 
 def _digest(path: Path) -> FileDigest:

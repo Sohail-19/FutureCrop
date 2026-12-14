@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.middleware import Middleware
 
@@ -12,6 +13,9 @@ from .core.auth import firebase_admin_app
 from .core.config import Settings, load_settings
 from .core.errors import ErrorResponse, handle_http_exception, handle_request_validation
 from .core.middleware import ApiCorsMiddleware, RequestIdMiddleware, UnexpectedErrorMiddleware
+from .modules.market.provider import create_ogd_client
+from .modules.market.repository import MarketRepository
+from .modules.market.service import MarketService
 from .modules.system.router import router as system_router
 from .modules.weather.service import WeatherService, create_weather_client
 
@@ -29,14 +33,23 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         with firebase_admin_app(app.state.settings.firebase_project_id) as firebase_auth:
             app.state.firebase_auth = firebase_auth
-            async with create_weather_client() as weather_client:
+            settings = app.state.settings
+            key = settings.ogd_api_key.get_secret_value()
+            async with create_weather_client() as weather_client, create_ogd_client(key) as market_client:
                 weather = WeatherService(weather_client, app.state.settings.weather_cache_ttl_seconds)
                 app.state.weather = weather
+                repository = await run_in_threadpool(MarketRepository, settings)
+                market = MarketService(market_client, key, settings.market_cache_ttl_seconds, repository)
+                app.state.market = market
                 try:
                     logger.info("FutureCrop API started.")
                     yield
                 finally:
-                    await weather.close()
+                    try:
+                        await market.close()
+                        await weather.close()
+                    finally:
+                        await run_in_threadpool(repository.close)
     finally:
         logger.removeHandler(handler)
         handler.close()
