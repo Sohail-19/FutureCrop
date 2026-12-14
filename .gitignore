@@ -91,6 +91,8 @@ Desktop.ini
 /backend/offline/crop_data/
 # Local mandi acquisition bundles keep provider captures and derived data outside Git.
 /backend/offline/market_data_raw/
+# Local market read models and generated coverage reports
+/backend/offline/market_store/
 
 # Legacy models and database held for artifact provenance and data review.
 /backendCrop/model.pkl

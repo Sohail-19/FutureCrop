@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import sqlite3
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -11,6 +12,9 @@ from pydantic import SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .archive import DEFAULT_OUTPUT, REPORT_URLS, acquire_daily, import_export, verify_bundle
+from .ceda import ceda_input
+from .inputs import bundle_input, legacy_input
+from .read_model import DEFAULT_STORE, build_snapshot, snapshot_summary
 from .records import FILTER_FIELDS, DataError
 
 
@@ -35,6 +39,12 @@ def parser() -> argparse.ArgumentParser:
     export.add_argument("--retrieved-at", type=datetime.fromisoformat, required=True)
     check = sub.add_parser("verify", help="Verify a bundle and display its coverage summary.")
     check.add_argument("bundle", type=Path)
+    build = sub.add_parser("build", help="Build a read-only market database from local source files.")
+    build.add_argument("--bundle", type=Path, action="append", default=[])
+    build.add_argument("--legacy-csv", type=Path)
+    build.add_argument("--ceda-capture", type=Path, action="append", default=[])
+    build.add_argument("--output", type=Path, default=DEFAULT_STORE)
+    build.add_argument("--built-at", type=datetime.fromisoformat)
     for command in (daily, export):
         for field in FILTER_FIELDS:
             command.add_argument("--" + field)
@@ -66,6 +76,14 @@ def main() -> int:
         if args.command == "verify":
             report(args.bundle)
             return 0
+        if args.command == "build":
+            inputs = [bundle_input(path) for path in args.bundle]
+            inputs.extend(ceda_input(path) for path in args.ceda_capture)
+            if args.legacy_csv:
+                inputs.append(legacy_input(args.legacy_csv))
+            path, reused = build_snapshot(inputs, args.output, built_at=args.built_at)
+            print(json.dumps({**snapshot_summary(path), "reused": reused}, ensure_ascii=False, indent=2))
+            return 0
         filters = {field: getattr(args, field) for field in FILTER_FIELDS if getattr(args, field) is not None}
         if args.command == "daily":
             path, reused = asyncio.run(acquire_daily(
@@ -80,8 +98,8 @@ def main() -> int:
         return 0
     except DataError as error:
         print(error, file=sys.stderr)
-    except (OSError, ValidationError):
-        print("Could not read the configuration or write the acquisition bundle.", file=sys.stderr)
+    except (OSError, ValidationError, ValueError, KeyError, TypeError, sqlite3.Error):
+        print("Could not read or verify the local market data inputs or outputs.", file=sys.stderr)
     return 1
 
 

@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 SourceId = Literal["ogd_daily", "agmarknet_export"]
+ObservationSourceId = Literal["ogd_daily", "agmarknet_export", "legacy_csv", "ceda_api"]
 _NUMBER = re.compile(r"[+-]?(?:[0-9]{1,15}|[0-9]{1,3}(?:,[0-9]{3}){1,4})(?:\.[0-9]{1,8})?")
 _MISSING = {"", "na", "n/a", "nan", "null", "-", "--", "not reported", "not available"}
 
@@ -43,8 +44,8 @@ class DataError(Exception):
 
 @dataclass(frozen=True)
 class RowLocation:
-    source_id: SourceId
-    retrieved_at: datetime
+    source_id: ObservationSourceId
+    retrieved_at: datetime | None
     raw_file: str
     raw_row: int
 
@@ -67,8 +68,8 @@ class Observation(BaseModel):
     price_unit: str | None
     arrival_quantity: Decimal | None
     arrival_unit: str | None
-    source_id: SourceId
-    retrieved_at: datetime
+    source_id: ObservationSourceId
+    retrieved_at: datetime | None
     raw_file: str
     raw_row: int
 

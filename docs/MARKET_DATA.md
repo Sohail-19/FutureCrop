@@ -60,3 +60,79 @@ The implemented daily adapter received **HTTP 200** on 14 December 2026 IST usin
 Read-only inspection of `backendPrice/data/prices.db` (11,317,248 bytes) found **71,169** records, of which **48,076** are synthetic and **23,093** are flagged observed. The flagged rows match the retained CSV (1,878,859 bytes) after parsing dates and prices. The supplier, original export and rights for this particular copy remain unresolved. The schema has names and variety/grade fields but no market IDs, currency, price units or arrivals. The flagged rows cover 27 states, 407 state/district pairs, 1,301 state/district/market combinations, 234 commodities and 12,279 labeled series over seven dates from 27 July to 2 August 2023. Exactly one series spans all seven dates. The flagged rows contain no missing schema fields or invalid dates. There are 34 flagged rows with a non-positive price and 28 with misordered price triplets. Neither flag group contains exact duplicates or conflicting series-date keys on its own. Combining both groups yields **7,076 conflicting series-date keys** after normalizing dates, which is another reason to keep the synthetic rows excluded.
 
 The legacy simulator generates backward random walks. The legacy trainer averages different varieties and grades and uses four lag features plus weekday and month, with a random split. Serving builds a padded value window from rows that can include synthetic data and supplies no calendar features. The trainer writes different artifact names to a different path from the serving code. The 15 retained joblib files stayed unopened, so the actual artifacts' fitted feature definitions and forecast performance remain unverified. [Legacy trainer](../backendPrice/train_contextual.py#L55) · [Legacy inference](../backendPrice/app.py#L224)
+
+## Phase 8.2 market read model
+
+### Historical access and reuse
+
+The owner confirmed they personally downloaded the retained datasets from sources they considered reliable. Read-only comparison found exact normalized multiset parity between the **23,093** original CSV rows and the SQLite records marked observed. The original publisher, export identifier, price currency and denominator, and redistribution terms remain unverified. The importer accepts only the retained CSV's exact SHA-256 and header. It never reads the mixed legacy database. All **48,076** simulated rows are excluded from processing, evaluation, and serving. Thirty-four original rows have a non-positive price, including all 28 rows that also violate price order. The importer retains their source evidence in quarantine and accepts **23,059** legacy rows. Both originals remained unchanged.
+
+| Historical source | Access and measurement evidence | Result |
+| --- | --- | --- |
+| CEDA Agri Market Data | CEDA attributes the underlying wholesale market data to DMI and describes national coverage since 2000/2001 with monthly updates. The API documents a bearer token, commodity IDs, census state/district IDs, market IDs, and date inputs for daily market observations. Its market response has separate min, modal, and max values. It supplies no variety, grade, currency, unit, or arrivals in the documented market-price response. The dashboard labels its displayed price in rupees per quintal. That label alone cannot establish a denominator for all API rows. A numeric quota was unavailable in the reviewed documents. | The documented API returned HTTP 401 without an owner token. The public dashboard loaded and accepted a Punjab/Ludhiana wheat query from 1 January 2022 through 30 October 2025, though the export control did not render for that selection. A follow-up browser load saw HTTP 500 on data requests. The portal's linked methodology README returned HTTP 404. No authorized historical file was obtained from CEDA. [Portal](https://ceda.ashoka.edu.in/data-portal/) · [Dashboard](https://ceda.ashoka.edu.in/agmarknet) · [API contract](https://api.ceda.ashoka.edu.in/documentation/) |
+| DMI/AGMARKNET fallback | The official date-wise commodity report is a separate avenue to primary observations. | The page returned HTTP 200 and kept the state selector in its loading state. Its data requests to the official API failed in the browser, so a date-range export could not be obtained. [Official date-wise commodity report](https://agmarknet.gov.in/datewisespeccommdodityinput) |
+| Retained original CSV | One owner-retained week of labeled wholesale price records. Known dates and prices are preserved. | Seven historic reporting dates, from 27 July to 2 August 2023, with 23,059 validated rows. Currency and unit remain unknown. |
+
+The owner-authorized Data.gov.in capture on 14 December 2026 IST returned **HTTP 200** with **100 valid rows** for 13 December 2026, across 9 states, 22 state/district pairs, 25 markets and 53 commodities. The original JSON is 41,061 bytes, and the response reported 9,237 total records for the unfiltered query. The single-page capture is deliberately incomplete. All 100 rows lacked market identifiers, price denominators and arrival values/units. INR is supported by DMI reporting documentation. The denominator remains unknown for both retained OGD bundles. No prices in the local snapshot were converted. The recommended next historical query, once access is available, is the same bounded CEDA wheat pilot. Expand to priority crops and markets only after measuring completeness.
+
+### Normalization and quarantine rules
+
+States, districts, markets, commodities, varieties and grades use stable SHA-256 identifiers. Labels are normalized for case, whitespace and Unicode NFC, with explicit Orissa/Odisha, Uttaranchal or Uttrakhand/Uttarakhand, and Soyabean or Soya Bean/Soybean aliases. The pipeline preserves the original recognized provider fields and their labels with a checksum, file name and one-based record position. It uses exact administrative paths for name-based markets and namespaces provider market and commodity IDs where available. Paddy, rice, varieties, grades and different price definitions remain distinct. Unknown or nonspecific varieties and grades stay visibly unresolved, and ambiguous series are isolated by source kind. Legacy and CEDA price definitions stay separate from the official DMI reporting series.
+
+INR prices with a verified kilogram, tonne or quintal denominator can be represented exactly as INR per quintal. Kilogram amounts are multiplied by 100 and tonne amounts by 0.1. Values with an unknown denominator or currency retain their original prices. Unsupported units stay separate with a quality finding. Unsupported explicit currencies enter quarantine. Original arrivals and their units stay paired. Zero remains an observed zero, and absent arrival quantities remain null.
+
+An observation's identity is its canonical series plus its ISO date. The series includes market, commodity, variety, grade, currency, price denominator and price definition. Equivalent min/modal/max and arrival tuples share one observation with links to all original records. Different tuples for the same identity are all quarantined. Invalid dates, missing identity fields, invalid prices and order violations remain distinguishable from market prices through the quality findings and source records. Coverage counts dates without a validated price inside each series' reporting span. These gaps can include absent reports, quarantined records and non-reporting days. The pilot supplied no verified closure calendar. The importer makes no inferences about closures and creates no prices for missing dates.
+
+### Building and checking a snapshot
+
+Run from `backend/` using the locally retained Phase 8.1 and 8.2 captures.
+
+```sh
+uv run --locked --offline --no-sync python -m offline.market_data build \
+  --legacy-csv ../backendPrice/models/Price_Agriculture_commodities_Week.csv \
+  --bundle offline/market_data_raw/dacb33b24c957887259ae68ec4f0ef852b1e2fa3b9b7d1890a5f37c08fe545ae \
+  --bundle offline/market_data_raw/bc65fab40662379b169cdc79f4f2ee6d743ce3afa52a54c196dafdb8efcc357d
+```
+
+For a future CEDA pilot, obtain owner-authorized access through the published API. Save the documented `commodities`, `geographies`, `markets` and `prices` response bodies in `offline/market_data_raw/<pilot>/` as `commodities.json`, `geographies.json`, `markets.json`, and `prices.json`. Use one commodity and district per capture, with price queries restricted to selected market IDs. Add a `capture.json` with `commodity_id`, `state_id`, `district_id`, `from_date`, `to_date`, and a timezone-aware `retrieved_at`. Keep keys, authorization headers and request URLs out of the files. Pass the directory as `--ceda-capture offline/market_data_raw/<pilot>`. Parsing was verified against offline fixtures derived from the published schema. An authenticated live response fixture is still needed to verify exact contract parity.
+
+Dataset IDs include the schema version, normalization recipe version and sorted input IDs. Each source entry holds its source checksums, terms, attribution and relevant acquisition metadata. The output records the build timestamp and reports freshness as of the newest evidence date. Pass the same timezone-aware `--built-at` to compare two independent builds byte for byte with the same inputs and SQLite version. Existing content-addressed snapshots pass integrity checks before reuse. New builds are verified with SQLite quick and foreign-key checks before atomic publication to their local path. Readers open snapshots in immutable read-only mode.
+
+| Tables | Purpose |
+| --- | --- |
+| `dataset_versions`, `data_sources` | Dataset and schema versions, build time, evidence date, checksums, acquisition metadata, and source-use controls |
+| `locations`, `markets`, `commodities`, `varieties`, `grades`, `series` | Canonical dimensions and comparable market series |
+| `market_prices`, `source_records`, `observation_provenance` | Deduplicated prices, original labels and source record pointers |
+| `quality_findings`, `series_coverage` | Validation, duplicate and conflict evidence, and per-series statistics and eligibility |
+
+Indexes cover dates, state and district, market names, commodity, variety and grade, and market/commodity/variety/grade lookup. The price primary key supports date-ordered reads of a single series. Stable relational keys use compact binary hashes. Prices are stored as exact decimal strings.
+
+### Measured snapshot and forecasting screen
+
+The SQLite build from the retained week and the two OGD captures is **37,085,184 bytes** (35.37 MiB), schema version 1. It contains **23,203 source records**, **23,167 canonical prices**, **23,169 provenance links**, **12,368 series**, **1,325 market identities**, **418 locations**, and **245 commodity identities**. There were 34 invalid original legacy rows, two equivalent observations across the two OGD captures, and zero conflicting series dates. The snapshot has eight distinct dates across its sources, with **no verified price-unit observations**. Across all series there are 10,258 dates without a validated price inside their individual spans. The longest within-series gap is five days. There were no verified closures.
+
+The sample snapshot passed integrity checks, an independent byte-identical rebuild and repeat-ingestion verification. The complete backend and offline suite passed 356 tests, including 15 focused read-model tests.
+
+Per-series statistics include date bounds, observation count, reporting proportion, missing days, longest gap, duplicates, conflicting dates, unit coverage, min/median/max modal price, median absolute deviation (MAD), month-by-year coverage and chronological holdout counts. For at least 20 observations and nonzero MAD, potential outliers exceed six MADs from the median. These flags retain the observation.
+
+| Use | Technical screen | Eligible in the current snapshot |
+| --- | --- | ---: |
+| Latest price display | Verified INR/quintal denominator and most recent observation within seven days of the evidence date. Use rights are checked separately. | 0 |
+| Historical visualization | Verified comparable unit, at least 30 reports over a span of 90 calendar days. | 0 |
+| Seasonal analysis | Verified comparable unit, at least 730 calendar days, at least 40% reporting density, a gap of at most 90 days, and evidence in every calendar month across at least two years. | 0 |
+| Forecast evaluation | Verified comparable unit, resolved variety and grade, at least 1,095 calendar days and 550 reports, at least 55% reporting density, no gap over 45 days, no unresolved conflicts, and at least 365 training and 90 held-out observations with the last 180 calendar days held out. Source rights and agronomic suitability remain separate checks. | 0 |
+
+The most complete legacy series is Roorkee, Haridwar, Uttarakhand, Potato / Other / FAQ, with seven consecutive reports and original modal values from 1,200 to 1,500 in an unknown unit. Sixty-three series have six reports. The full week is useful for checking ingestion and indexing. Multi-year daily data with verified measurement definitions is required before selecting a Phase 9 forecasting candidate.
+
+### Source rights and deployment
+
+| Source | Local processing | Public display | Raw or snapshot redistribution | Model training and publication |
+| --- | --- | --- | --- | --- |
+| Owner-retained CSV | Authorized by owner for local review and ingestion | Hold | Hold pending exact source and rights | Hold pending provenance, measurements and eligibility |
+| Data.gov.in daily source | Permitted under GODL–India | Conditional on verified units, attribution and owner approval | Conditional on GODL–India and owner approval | Review source attribution and measurement suitability before training or publication |
+| Official AGMARKNET CSV | Review the specific report and its terms | Conditional on valid measurements, acknowledgment, accuracy and applicable rights | Verify the report and third-party permissions | Review exact source rights and measurements |
+| CEDA API | Non-commercial use under CEDA's terms | Non-commercial use with required written credit and bottom-right CEDA logo, subject to verified measurements | Confirm standalone redistribution before sharing a database | Review methodology and obtain confirmation on publication of model outputs and artifacts |
+
+CEDA requires its prescribed dataset citation, a textual attribution to the Centre for Economic Data & Analysis at Ashoka University, the visualization credit, and no implied endorsement. Any proposed logo use goes through the publication asset review. [CEDA API terms](https://ceda.ashoka.edu.in/api-terms-conditions/) · [Government Open Data License – India](https://data.gov.in/Godl) · [AGMARKNET website policy](https://agmarknet.gov.in/websitepolicy)
+
+Raw captures, the mixed local snapshot and any derived reports stay Git-ignored. For a future release, build a separate snapshot exclusively from individually approved sources, bundle the frozen database and notice with the backend deployment, and verify its digest and schema during build or startup. Refresh by deploying a newer artifact. The backend can open it read-only on ephemeral free-tier storage without a writable persistent volume. Host image size, memory, startup and query latency still require measurement on the selected tier. Market Intelligence remains Planned.
