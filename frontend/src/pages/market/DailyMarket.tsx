@@ -13,6 +13,8 @@ import { useApiRequest } from '../../hooks/useApiRequest'
 import { useLocale } from '../../i18n/useLocale'
 import { marketDate, marketNumber, marketTime, priceColumns, priceLabels } from './marketFormat'
 import { MarketPagination, MarketSources, MarketUnit, PriceValue } from './MarketParts'
+import { observedQuote } from './marketFinance'
+import type { Quote } from './marketFinance'
 
 const limit = 12
 const emptyFilters: MarketFilters = {}
@@ -61,7 +63,7 @@ function ObservationDetails({ selected, canCheckHistory, onHistory }: {
           <dd><time dateTime={selected.page.freshness.retrieved_at}>{marketTime(selected.page.freshness.retrieved_at, locale)}</time></dd></div>
       </dl>
       <p className="text-sm text-muted">{t('freshness_' + selected.page.freshness.cache)}</p>
-      <MarketSources sources={[selected.page.source]} />
+      <MarketSources sources={[selected.page.source]} compact />
       {canCheckHistory && (state.status === 'loading' ? <Spinner label={t('checking_history')} /> :
         state.status === 'error' ? <ApiErrorState heading={t('check_history_error')} error={state.error} onRetry={retry}
           retryLabel={t('retry')} /> :
@@ -133,10 +135,11 @@ function ObservationPrices({ data, selected, onSelect }: {
   </>
 }
 
-export function DailyMarket({ providerUnconfigured, canCheckHistory, onHistory }: {
+export function DailyMarket({ providerUnconfigured, canCheckHistory, onHistory, onQuote }: {
   providerUnconfigured: boolean
   canCheckHistory: boolean
   onHistory: (series: SeriesSummary) => void
+  onQuote: (quote: Quote) => void
 }) {
   const { t, locale } = useLocale('market')
   const [draft, setDraft] = useState<MarketFilters>(emptyFilters)
@@ -232,7 +235,10 @@ export function DailyMarket({ providerUnconfigured, canCheckHistory, onHistory }
               <p className="text-sm font-semibold" role="status">{t('visible_count', {
                 shown: marketNumber(data.pagination.returned, locale), total: marketNumber(data.pagination.total, locale),
               })}</p>
-              {data.records.length ? <ObservationPrices data={data} selected={selected} onSelect={(row) => setSelected({ row, page: data })} /> :
+              {data.records.length ? <ObservationPrices data={data} selected={selected} onSelect={(row) => {
+                setSelected({ row, page: data })
+                onQuote(observedQuote('official', row, row.series))
+              }} /> :
                 <p className="text-sm text-muted">{t('latest_empty')}</p>}
               {data.invalid_or_out_of_scope > 0 && <p className="text-sm text-muted">{t('excluded_rows')} · {marketNumber(data.invalid_or_out_of_scope, locale)}</p>}
               <MarketPagination info={data.pagination} previousOffset={pages.at(-2) ?? 0} onPage={(page) => {

@@ -1,3 +1,5 @@
+import type { ForecastStatus } from '../../src/api/marketAdvanced'
+
 // Synthetic HTTP fixtures for frontend tests only. No fixtures are used to serve market data.
 import type { LatestMarketPrices, MarketHistory, MarketPageInfo, MarketSeries, MarketSource, MarketStatus,
   SeriesSummary } from '../../src/api/market'
@@ -93,6 +95,10 @@ export function historyMarketFixture(params: URLSearchParams, chosen = historySe
 export function fixtureMarketResponse(url: URL) {
   const params = url.searchParams
   if (url.pathname.endsWith('/data/status')) return marketStatusFixture
+  if (url.pathname.endsWith('/forecast/status')) return {
+    registry: 'unconfigured', registered_models: 0, evaluated_models: 0, release_reviewed_models: 0,
+    production_release_eligible_models: 0, currently_forecastable_models: 0, models: [], reasons: [],
+  } satisfies ForecastStatus
   if (url.pathname.endsWith('/prices/latest')) return dailyMarketFixture(params)
   if (url.pathname.endsWith('/filters')) {
     const data = dailyMarketFixture(params)

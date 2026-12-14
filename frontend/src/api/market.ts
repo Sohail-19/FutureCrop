@@ -108,7 +108,7 @@ export type MarketStatus = {
 
 const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= 1000
 const nullableText = (value: unknown) => value === null || text(value)
-const id = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
+export const isMarketId = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
 const count = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 const fraction = (value: unknown) => typeof value === 'number' && value >= 0 && value <= 1
 const bool = (value: unknown) => typeof value === 'boolean'
@@ -119,7 +119,7 @@ export function isMarketDate(value: unknown): value is string {
 }
 
 const nullableDate = (value: unknown) => value === null || isMarketDate(value)
-const stamp = (value: unknown) => typeof value === 'string' && isMarketDate(value.slice(0, 10)) &&
+export const isMarketTimestamp = (value: unknown) => typeof value === 'string' && isMarketDate(value.slice(0, 10)) &&
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value))
 
 function isSourceLink(value: unknown) {
@@ -133,7 +133,7 @@ function isSourceLink(value: unknown) {
   }
 }
 
-function isSource(value: unknown): value is MarketSource {
+export function isMarketSource(value: unknown): value is MarketSource {
   return isRecord(value) && text(value.identifier) && text(value.kind) && text(value.attribution) &&
     isSourceLink(value.source_url) && isSourceLink(value.license_url) && bool(value.local_inspection) &&
     ['attributed_raw', 'approved_snapshot', 'restricted'].some((scope) => value.public_display === scope) &&
@@ -141,8 +141,8 @@ function isSource(value: unknown): value is MarketSource {
     value.model_training === 'review_required'
 }
 
-function isSeries(value: unknown): value is MarketSeries {
-  return isRecord(value) && id(value.series_id) && id(value.market_id) && id(value.commodity_id) &&
+export function isMarketSeries(value: unknown): value is MarketSeries {
+  return isRecord(value) && isMarketId(value.series_id) && isMarketId(value.market_id) && isMarketId(value.commodity_id) &&
     [value.state, value.district, value.market, value.commodity, value.price_definition].every(text) &&
     [value.variety, value.grade, value.currency, value.price_unit, value.provider_commodity_id, value.provider_market_id].every(nullableText) &&
     bool(value.price_unit_verified) && (!value.price_unit_verified || !!value.currency && !!value.price_unit)
@@ -162,7 +162,7 @@ function matchesPage(page: MarketPageInfo, query: { offset: number; limit: numbe
 }
 
 function isFreshness(value: unknown): value is MarketFreshness {
-  return isRecord(value) && stamp(value.retrieved_at) && nullableDate(value.latest_observation_date) &&
+  return isRecord(value) && isMarketTimestamp(value.retrieved_at) && nullableDate(value.latest_observation_date) &&
     count(value.age_seconds) && count(value.ttl_seconds) && value.ttl_seconds > 0 &&
     ['miss', 'hit', 'stale_fallback'].some((kind) => kind === value.cache)
 }
@@ -177,18 +177,18 @@ function isPrice(value: unknown): value is MarketPrice {
 }
 
 function isDailyPrice(value: unknown): value is DailyMarketPrice {
-  return isRecord(value) && isSeries(value.series) && count(value.days_since_observed) && isPrice(value)
+  return isRecord(value) && isMarketSeries(value.series) && count(value.days_since_observed) && isPrice(value)
 }
 
 function isLatest(value: unknown): value is LatestMarketPrices {
-  return isRecord(value) && isPagination(value.pagination) && isSource(value.source) && isFreshness(value.freshness) &&
+  return isRecord(value) && isPagination(value.pagination) && isMarketSource(value.source) && isFreshness(value.freshness) &&
     value.source.public_display === 'attributed_raw' && count(value.invalid_or_out_of_scope) &&
     value.price_definition === 'reported_wholesale_observation' && value.sort_scope === 'provider_page' &&
     Array.isArray(value.records) && value.records.length <= value.pagination.limit && value.records.every(isDailyPrice)
 }
 
 function isSummary(value: unknown): value is SeriesSummary {
-  if (!isRecord(value) || !isSeries(value.series) || !isRecord(value.quality)) return false
+  if (!isRecord(value) || !isMarketSeries(value.series) || !isRecord(value.quality)) return false
   const q = value.quality
   return [q.observations, q.duration_days, q.missing_calendar_days, q.longest_gap_days, q.duplicates,
     q.conflict_dates, q.verified_unit_observations].every(count) && nullableDate(q.first_date) &&
@@ -198,26 +198,26 @@ function isSummary(value: unknown): value is SeriesSummary {
 }
 
 function isHistoricalSeries(value: unknown): value is HistoricalSeries {
-  return isRecord(value) && id(value.dataset_version) && isPagination(value.pagination) &&
+  return isRecord(value) && isMarketId(value.dataset_version) && isPagination(value.pagination) &&
     Array.isArray(value.records) && value.records.length <= value.pagination.limit && value.records.every(isSummary)
 }
 
 function isCoverage(value: unknown): value is MarketCoverage {
   if (!isRecord(value) || !isPagination(value.pagination) || !Array.isArray(value.options) ||
-      value.options.length > value.pagination.limit || !value.options.every(isSeries)) return false
+      value.options.length > value.pagination.limit || !value.options.every(isMarketSeries)) return false
   return value.scope === 'daily_provider' ? isFreshness(value.freshness) :
     value.scope === 'historical_snapshot' && value.freshness === null
 }
 
 function isHistoryPrice(value: unknown): value is MarketHistory['records'][number] {
   return isRecord(value) && Array.isArray(value.source_ids) && value.source_ids.length > 0 &&
-    value.source_ids.every(id) && isPrice(value)
+    value.source_ids.every(isMarketId) && isPrice(value)
 }
 
 function isHistory(value: unknown): value is MarketHistory {
-  if (!isRecord(value) || !id(value.dataset_version) || !isSummary(value.series) ||
+  if (!isRecord(value) || !isMarketId(value.dataset_version) || !isSummary(value.series) ||
       !isPagination(value.pagination) || !isRecord(value.window) || !Array.isArray(value.sources) ||
-      !value.sources.every(isSource) || !Array.isArray(value.records) || value.records.length > value.pagination.limit ||
+      !value.sources.every(isMarketSource) || !Array.isArray(value.records) || value.records.length > value.pagination.limit ||
       !value.records.every(isHistoryPrice)) return false
   const w = value.window
   const sources = new Set(value.sources.map((source) => source.identifier))
@@ -231,11 +231,11 @@ function isHistory(value: unknown): value is MarketHistory {
 }
 
 function isSnapshot(value: unknown): value is NonNullable<MarketStatus['snapshot']> {
-  return isRecord(value) && id(value.dataset_version) && count(value.schema_version) && stamp(value.built_at) &&
+  return isRecord(value) && isMarketId(value.dataset_version) && count(value.schema_version) && isMarketTimestamp(value.built_at) &&
     isMarketDate(value.as_of_date) && nullableDate(value.first_observation_date) && nullableDate(value.last_observation_date) &&
     [value.market_count, value.commodity_count, value.series_count, value.observation_count, value.verified_unit_observations,
       value.series_with_gaps, value.series_with_conflicts, value.seasonal_series_count, value.forecasting_candidate_count].every(count) &&
-    Array.isArray(value.sources) && value.sources.every(isSource)
+    Array.isArray(value.sources) && value.sources.every(isMarketSource)
 }
 
 function isMarketStatus(value: unknown): value is MarketStatus {

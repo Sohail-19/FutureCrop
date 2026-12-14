@@ -4,10 +4,13 @@ import { Button } from '../../components/ui/Button'
 import { useLocale } from '../../i18n/useLocale'
 import { marketDecimal, priceColumns } from './marketFormat'
 
-export function MarketSources({ sources }: { sources: readonly MarketSource[] }) {
+export function MarketSources({ sources, compact = false }: { sources: readonly MarketSource[]; compact?: boolean }) {
   const { t } = useLocale('market')
-  return sources.length > 0 && <ul className="grid gap-2 text-sm">
-    {sources.map((source) => <li key={source.identifier} className="wrap-anywhere">
+  if (!sources.length) return null
+  const unique = new Map(sources.map((source) => [JSON.stringify([source.source_url, source.license_url,
+    source.attribution, source.public_display]), source]))
+  const links = <ul className="grid gap-2 text-sm">
+    {[...unique.values()].map((source) => <li key={source.identifier} className="wrap-anywhere">
       <span className="font-semibold">
         {source.source_url
           ? <a href={source.source_url} className="text-action-ink underline underline-offset-4">{source.attribution}</a>
@@ -18,6 +21,10 @@ export function MarketSources({ sources }: { sources: readonly MarketSource[] })
       </p>
     </li>)}
   </ul>
+  return compact ? <details>
+    <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-action-ink">{t('sources_title')}</summary>
+    {links}
+  </details> : links
 }
 
 export function MarketUnit({ series }: { series: MarketSeries }) {

@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures'
 import { apiOrigin } from './servers'
 import { compatibleFixture, fixtureMarketResponse, marketStatusFixture } from '../tests/fixtures/market'
+import { approvedStatus, blockedStatus, decisionFixture, forecastFixture, seasonFixture } from '../tests/fixtures/marketAdvanced'
 
 test('market reports, exact chart and report table preserve state across theme and language', async ({ page }) => {
   const requests: string[] = []
@@ -79,4 +80,72 @@ test('production-blocked history and disconnected daily feed render unavailable 
   await expect(page.getByRole('region', { name: 'Latest mandi prices' })).toContainText('The official daily feed is not configured')
   await expect(page.locator('.recharts-surface')).toHaveCount(0)
   expect(historyRequests).toEqual([])
+})
+
+test('advanced market shows fixture uncertainty and seasonal evidence with accessible records', async ({ page }) => {
+  await page.route(apiOrigin + '/api/v1/market/**', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/forecast/status')) return route.fulfill({ json: approvedStatus })
+    if (url.pathname.endsWith('/forecast')) return route.fulfill({ json: forecastFixture })
+    if (url.pathname.endsWith('/seasonality')) return route.fulfill({ json: seasonFixture })
+    const result = fixtureMarketResponse(url)
+    return result === null ? route.continue() : route.fulfill({ json: result })
+  })
+  await page.goto('/market')
+  const forecast = page.getByRole('region', { name: 'Forecasts and uncertainty' })
+  await expect(forecast.getByText('Lower prediction bound', { exact: true })).toBeVisible()
+  await expect(forecast.getByText(/Observed coverage 82.5%/)).toBeVisible()
+  const history = page.getByRole('region', { name: 'Historical price analysis' })
+  await history.getByRole('combobox', { name: 'Exact market series' }).selectOption(compatibleFixture.series_id)
+  const season = page.getByRole('region', { name: 'Seasonal price patterns' })
+  await season.getByRole('button', { name: 'Load seasonal analysis' }).click()
+  await expect(season.getByText(/Matched-year evidence covers 2 years/)).toBeVisible()
+  await expect(season.locator('svg.recharts-surface')).toBeVisible()
+  await season.locator('summary', { hasText: 'Monthly figures and price variability' }).click()
+  await expect(season.locator('tbody tr')).toHaveCount(12)
+  for (const width of [320, 393, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= Math.ceil(innerWidth)),
+      { message: `Advanced market layout at ${width}px` }).toBe(true)
+  }
+})
+
+test('financial tools keep manual results in both themes with forecasts blocked', async ({ page }) => {
+  const requests: string[] = []
+  await page.route(apiOrigin + '/api/v1/market/**', async (route) => {
+    const url = new URL(route.request().url())
+    requests.push(url.pathname)
+    if (url.pathname.endsWith('/forecast/status')) return route.fulfill({ json: blockedStatus })
+    if (url.pathname.endsWith('/decision')) return route.fulfill({ json: decisionFixture(route.request().postDataJSON()) })
+    const result = fixtureMarketResponse(url)
+    return result === null ? route.continue() : route.fulfill({ json: result })
+  })
+  await page.goto('/market')
+  const decision = page.getByRole('region', { name: 'Sell Now or Wait Advisor' })
+  for (const [name, value] of [
+    ['Current selling price (INR per quintal)', '2000'], ['Quantity available for sale (quintals)', '10'],
+    ['Waiting storage expenses (INR)', '500'], ['Additional transport (INR)', '200'], ['Additional handling (INR)', '100'],
+    ['Expected quantity loss (%)', '5'],
+  ]) await decision.getByRole('textbox', { name, exact: true }).fill(value)
+  await decision.getByRole('checkbox', { name: /confirm this price/ }).check()
+  await decision.getByRole('button', { name: 'Calculate selling scenario' }).click()
+  await expect(decision.getByText('2,189.47 INR / quintal', { exact: true })).toBeVisible()
+  const profit = page.getByRole('region', { name: 'Profit and Expense Calculator' })
+  for (const [name, value] of [['Crop name', 'Fixture crop'], ['Saleable harvest quantity', '500'],
+    ['Expected or actual selling price (INR)', '2000'], ['Seed', '1000']]) {
+    await profit.getByRole('textbox', { name, exact: true }).fill(value)
+  }
+  await profit.getByRole('combobox', { name: 'Harvest quantity unit' }).selectOption('kg')
+  await profit.getByRole('combobox', { name: 'Selling price per confirmed unit' }).selectOption('quintal')
+  const count = requests.length
+  await profit.getByRole('button', { name: 'Calculate profit and costs' }).click()
+  await expect(profit.getByText('9,000.00 INR', { exact: true })).toBeVisible()
+  await profit.locator('summary', { hasText: 'How the calculations work' }).click()
+  await page.getByRole('switch', { name: 'Dark mode' }).click()
+  await page.getByRole('button', { name: 'हिंदी' }).click()
+  const translated = page.getByRole('region', { name: 'लाभ और खर्च कैलकुलेटर' })
+  await expect(translated.getByText('9,000.00 INR', { exact: true })).toBeVisible()
+  await expect(translated.locator('details', { hasText: 'गणना कैसे होती है' })).toHaveAttribute('open', '')
+  expect(requests).toHaveLength(count)
+  expect(requests.filter((path) => path.endsWith('/forecast'))).toHaveLength(0)
 })

@@ -211,3 +211,45 @@
     display: none;
   }
 }
+
+.market-daily-cards .market-price-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .35rem;
+}
+
+.market-daily-cards .market-price-grid > div {
+  padding-inline: .45rem;
+}
+
+.market-forecast-range {
+  position: relative;
+  height: .625rem;
+  margin-inline: .5rem;
+  border: 1px solid var(--fc-control);
+  border-radius: 999px;
+  background: var(--fc-info-soft);
+}
+
+.market-forecast-range > span {
+  position: absolute;
+  top: 50%;
+  width: .875rem;
+  height: .875rem;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--fc-surface);
+  outline: 1px solid var(--fc-primary);
+  border-radius: 50%;
+  background: var(--fc-primary);
+}
+
+#market-availability,
+#market-sources {
+  scroll-margin-block-start: 10rem;
+}
+
+@media (min-width: 80rem) {
+  .market-observation-grid > section:last-child {
+    position: sticky;
+    top: 6rem;
+  }
+}
