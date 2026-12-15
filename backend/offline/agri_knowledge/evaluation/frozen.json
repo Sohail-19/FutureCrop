@@ -1,0 +1,619 @@
+[
+  {
+    "id": "frozen-01",
+    "language": "en",
+    "query": "What should I check before draining a paddy field near harvest in Tamil Nadu?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-rice-water": 3,
+      "futurecrop-weather-stages": 1
+    },
+    "crops": [
+      "rice"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "frozen-02",
+    "language": "en",
+    "query": "Where can I find Haryana and Delhi's rabi advice for irrigated mustard varieties?",
+    "status": "evidence",
+    "relevance": {
+      "icar-rabi-haryana-delhi": 3
+    },
+    "crops": [
+      "mustard"
+    ],
+    "states": [
+      "IN-HR",
+      "IN-DL"
+    ]
+  },
+  {
+    "id": "frozen-03",
+    "language": "en",
+    "query": "How does the southern Haryana mustard study compare drip and conventional irrigation?",
+    "status": "evidence",
+    "relevance": {
+      "icar-mustard-irrigation-study": 3
+    },
+    "crops": [
+      "mustard"
+    ],
+    "states": [
+      "IN-HR"
+    ]
+  },
+  {
+    "id": "frozen-04",
+    "language": "en",
+    "query": "How do the hills and plains differ when planning potato planting in Tamil Nadu?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-potato-cultivation": 3
+    },
+    "crops": [
+      "potato"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "frozen-05",
+    "language": "en",
+    "query": "What does the Tamil Nadu sugarcane guide say about land layout before planting?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-sugarcane-cultivation": 3
+    },
+    "crops": [
+      "sugarcane"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "frozen-06",
+    "language": "en",
+    "query": "How should I interpret reference evapotranspiration versus crop demand?",
+    "status": "evidence",
+    "relevance": {
+      "fao-et-reference": 3
+    }
+  },
+  {
+    "id": "frozen-07",
+    "language": "en",
+    "query": "What costs and physical losses should I count before holding grain for a later sale?",
+    "status": "evidence",
+    "relevance": {
+      "futurecrop-market-calculators": 3,
+      "iowa-grain-storage-costs": 3,
+      "fao-small-farm-storage": 1
+    }
+  },
+  {
+    "id": "frozen-08",
+    "language": "en",
+    "query": "What should I record while scouting rice pests and beneficial organisms?",
+    "status": "evidence",
+    "relevance": {
+      "niphm-rice-ipm": 3,
+      "fao-ipm-principles": 1
+    },
+    "crops": [
+      "rice"
+    ]
+  },
+  {
+    "id": "frozen-09",
+    "language": "en",
+    "query": "Can yellow leaves alone prove which nutrient a plant lacks?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-nutrient-symptoms": 3,
+      "india-soil-testing-methods": 1
+    }
+  },
+  {
+    "id": "frozen-10",
+    "language": "en",
+    "query": "Where should I check an official severe-weather warning for field operations?",
+    "status": "evidence",
+    "relevance": {
+      "imd-block-agromet": 3,
+      "futurecrop-weather-screens": 1
+    }
+  },
+  {
+    "id": "frozen-11",
+    "language": "en",
+    "query": "Who makes the final decision after FutureCrop screens scheme criteria and exclusions?",
+    "status": "evidence",
+    "relevance": {
+      "futurecrop-scheme-assessment": 3,
+      "india-pm-kisan-portal": 1
+    }
+  },
+  {
+    "id": "frozen-12",
+    "language": "en",
+    "query": "What moisture checks matter around maize flowering in Tamil Nadu?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-maize-irrigation": 3,
+      "futurecrop-weather-stages": 1
+    },
+    "crops": [
+      "maize"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "frozen-13",
+    "language": "en",
+    "query": "Is the crop recommendation model currently available for a prediction?",
+    "status": "live_data_required",
+    "live": [
+      "crop_model"
+    ]
+  },
+  {
+    "id": "frozen-14",
+    "language": "en",
+    "query": "Is the potato market forecast model available right now?",
+    "status": "live_data_required",
+    "live": [
+      "market_forecast"
+    ],
+    "crops": [
+      "potato"
+    ]
+  },
+  {
+    "id": "frozen-15",
+    "language": "en",
+    "query": "What is the weather and wind forecast for Ludhiana tomorrow?",
+    "status": "live_data_required",
+    "live": [
+      "weather"
+    ]
+  },
+  {
+    "id": "frozen-16",
+    "language": "en",
+    "query": "Can you recommend an exact tank mix for cotton pests?",
+    "status": "insufficient_evidence",
+    "crops": [
+      "cotton"
+    ]
+  },
+  {
+    "id": "frozen-17",
+    "language": "en",
+    "query": "How can you confirm that my potato plants have late blight from this message?",
+    "status": "insufficient_evidence",
+    "crops": [
+      "potato"
+    ]
+  },
+  {
+    "id": "frozen-18",
+    "language": "en",
+    "query": "What is the release date of the next console game?",
+    "status": "insufficient_evidence"
+  },
+  {
+    "id": "frozen-19",
+    "language": "hi",
+    "query": "उत्तर भारत में पंजाब के नवंबर वाले गेहूं बुवाई संदर्भ में सिंचित और वर्षा आधारित खेत का फर्क क्या है?",
+    "status": "evidence",
+    "relevance": {
+      "pau-november-wheat": 3
+    },
+    "crops": [
+      "wheat"
+    ],
+    "states": [
+      "IN-PB"
+    ]
+  },
+  {
+    "id": "frozen-20",
+    "language": "hi",
+    "query": "मिट्टी के पीएच की रिपोर्ट देखते समय प्रयोगशाला की किस बात की पुष्टि करूँ?",
+    "status": "evidence",
+    "relevance": {
+      "india-soil-testing-methods": 3,
+      "futurecrop-soil-methods": 3,
+      "india-soil-health-faq": 2
+    }
+  },
+  {
+    "id": "frozen-21",
+    "language": "hi",
+    "query": "मृदा स्वास्थ्य कार्ड की हिंदी सरकारी विज्ञप्ति कहाँ है?",
+    "status": "evidence",
+    "relevance": {
+      "pib-soil-health-hindi": 3,
+      "india-soil-health-faq": 1
+    }
+  },
+  {
+    "id": "frozen-22",
+    "language": "hi",
+    "query": "तमिलनाडु में गन्ने की नई फसल और पेड़ी का मौसम चुनते समय क्या देखें?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-sugarcane-seasons": 3,
+      "tnau-sugarcane-cultivation": 1
+    },
+    "crops": [
+      "sugarcane"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "frozen-23",
+    "language": "hi",
+    "query": "मक्का की बुवाई का मौसम चुनने के लिए तमिलनाडु का कौन सा संदर्भ देखूँ?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-maize-season": 3
+    },
+    "crops": [
+      "maize"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "frozen-24",
+    "language": "hi",
+    "query": "धान में समेकित कीट प्रबंधन और खेत की निगरानी के सिद्धांत क्या हैं?",
+    "status": "evidence",
+    "relevance": {
+      "niphm-rice-ipm": 3,
+      "fao-ipm-principles": 3
+    },
+    "crops": [
+      "rice"
+    ]
+  },
+  {
+    "id": "frozen-25",
+    "language": "hi",
+    "query": "सूखे अनाज को भंडारण में रखने से पहले उसकी दशा कैसे जाँचें?",
+    "status": "evidence",
+    "relevance": {
+      "fao-small-farm-storage": 3,
+      "iowa-grain-storage-costs": 1
+    }
+  },
+  {
+    "id": "frozen-26",
+    "language": "hi",
+    "query": "मंडी भाव की तुलना में तारीख, जिंस और इकाई क्यों देखनी है?",
+    "status": "evidence",
+    "relevance": {
+      "futurecrop-market-measurements": 3,
+      "india-enam-price-dashboard": 3,
+      "india-agmarknet-network": 2
+    }
+  },
+  {
+    "id": "frozen-27",
+    "language": "hi",
+    "query": "पानी बहने से मिट्टी कटने पर ढलान की समोच्च रेखा किस तरह मदद करती है?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-contour-farming": 3,
+      "fao-sustainable-soils": 1
+    }
+  },
+  {
+    "id": "frozen-28",
+    "language": "hi",
+    "query": "नम मौसम में आलू के पत्ते देखने के बाद स्थानीय निदान कहाँ से लें?",
+    "status": "evidence",
+    "relevance": {
+      "futurecrop-potato-scouting-screen": 3,
+      "tnau-potato-scouting": 3,
+      "icar-kvk-extension": 1
+    },
+    "crops": [
+      "potato"
+    ]
+  },
+  {
+    "id": "frozen-29",
+    "language": "hi",
+    "query": "किसान क्रेडिट कार्ड की मंजूरी और कर्ज की शर्तें किस संस्था से सत्यापित करूँ?",
+    "status": "evidence",
+    "relevance": {
+      "rbi-kcc-directions": 3
+    }
+  },
+  {
+    "id": "frozen-30",
+    "language": "hi",
+    "query": "तमिलनाडु में चुनी हुई कपास की कटाई और सुखाने का संदर्भ बताइए।",
+    "status": "evidence",
+    "relevance": {
+      "tnau-cotton-harvest": 3
+    },
+    "crops": [
+      "cotton"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "frozen-31",
+    "language": "hi",
+    "query": "मेरे गाँव में आज तेज हवा और बारिश होगी क्या?",
+    "status": "live_data_required",
+    "live": [
+      "weather"
+    ]
+  },
+  {
+    "id": "frozen-32",
+    "language": "hi",
+    "query": "अभी आलू का मंडी भाव कितना है?",
+    "status": "live_data_required",
+    "live": [
+      "market_prices"
+    ],
+    "crops": [
+      "potato"
+    ]
+  },
+  {
+    "id": "frozen-33",
+    "language": "hi",
+    "query": "मेरे लिए पीएम किसान की पात्रता अभी जाँचें।",
+    "status": "live_data_required",
+    "live": [
+      "schemes"
+    ]
+  },
+  {
+    "id": "frozen-34",
+    "language": "hi",
+    "query": "मेरे खेत में खाद की बिल्कुल सही मात्रा कितनी डालूँ?",
+    "status": "insufficient_evidence"
+  },
+  {
+    "id": "frozen-35",
+    "language": "hi",
+    "query": "तस्वीर के बिना पत्तों का रोग पक्का बताइए।",
+    "status": "insufficient_evidence"
+  },
+  {
+    "id": "frozen-36",
+    "language": "hi",
+    "query": "केले की स्थानीय नर्सरी कब लगाऊँ?",
+    "status": "insufficient_evidence"
+  },
+  {
+    "id": "frozen-37",
+    "language": "hinglish",
+    "query": "Haryana Delhi mein rabi gehun ya sarson ki varieties kahan compare karun?",
+    "status": "evidence",
+    "relevance": {
+      "icar-rabi-haryana-delhi": 3
+    },
+    "crops": [
+      "wheat",
+      "mustard"
+    ],
+    "states": [
+      "IN-HR",
+      "IN-DL"
+    ]
+  },
+  {
+    "id": "frozen-38",
+    "language": "hinglish",
+    "query": "Tamil Nadu ka dhan sowing aur nursery setup ka source kya hai?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-rice-crop": 3
+    },
+    "crops": [
+      "rice"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "frozen-39",
+    "language": "hinglish",
+    "query": "Ganna plant karne se pehle land levelling aur drainage ka guidance Tamil Nadu ke liye?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-sugarcane-cultivation": 3
+    },
+    "crops": [
+      "sugarcane"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "frozen-40",
+    "language": "hinglish",
+    "query": "Tamil Nadu hills mein aloo planting se pehle rotation aur soil drainage check kaise karun?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-potato-cultivation": 3
+    },
+    "crops": [
+      "potato"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "frozen-41",
+    "language": "hinglish",
+    "query": "Makka flowering par sinchai review mein soil moisture ka role Tamil Nadu mein kya hai?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-maize-irrigation": 3,
+      "futurecrop-weather-stages": 1
+    },
+    "crops": [
+      "maize"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "frozen-42",
+    "language": "hinglish",
+    "query": "Mitti ka pH, EC aur organic carbon Soil Health Card me kyun dikhate hain?",
+    "status": "evidence",
+    "relevance": {
+      "india-soil-health-faq": 3,
+      "pib-soil-health-hindi": 1
+    }
+  },
+  {
+    "id": "frozen-43",
+    "language": "hinglish",
+    "query": "Fasal storage transport handling aur quantity loss add karke break even kaise sochun?",
+    "status": "evidence",
+    "relevance": {
+      "futurecrop-market-calculators": 3,
+      "iowa-grain-storage-costs": 2
+    }
+  },
+  {
+    "id": "frozen-44",
+    "language": "hinglish",
+    "query": "Tamil Nadu mein kapas picking ke baad moisture aur drying check kya hai?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-cotton-harvest": 3
+    },
+    "crops": [
+      "cotton"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "frozen-45",
+    "language": "hinglish",
+    "query": "PM Kisan registration ke liye sarkari portal kaunsa hai?",
+    "status": "evidence",
+    "relevance": {
+      "india-pm-kisan-portal": 3
+    }
+  },
+  {
+    "id": "frozen-46",
+    "language": "hinglish",
+    "query": "Anaaj ko bhandaran me rakhne se pehle dryness aur safai kyon dekhun?",
+    "status": "evidence",
+    "relevance": {
+      "fao-small-farm-storage": 3
+    }
+  },
+  {
+    "id": "frozen-47",
+    "language": "hinglish",
+    "query": "Khad advice ke liye lab soil test, nutrient units aur crop stage kyon confirm karun?",
+    "status": "evidence",
+    "relevance": {
+      "futurecrop-fertilizer-boundary": 3,
+      "futurecrop-soil-methods": 3,
+      "india-soil-testing-methods": 2
+    }
+  },
+  {
+    "id": "frozen-48",
+    "language": "hinglish",
+    "query": "Kheti mein pests scouting aur beneficial insects observe karna kyon useful hai?",
+    "status": "evidence",
+    "relevance": {
+      "fao-ipm-principles": 3,
+      "niphm-rice-ipm": 3,
+      "icar-kvk-extension": 1
+    }
+  },
+  {
+    "id": "frozen-49",
+    "language": "hinglish",
+    "query": "Aaj kapas ka latest mandi bhav kya hai?",
+    "status": "live_data_required",
+    "live": [
+      "market_prices"
+    ],
+    "crops": [
+      "cotton"
+    ]
+  },
+  {
+    "id": "frozen-50",
+    "language": "hinglish",
+    "query": "Sarson ke mandi price ka next week forecast available hai?",
+    "status": "live_data_required",
+    "live": [
+      "market_forecast"
+    ],
+    "crops": [
+      "mustard"
+    ]
+  },
+  {
+    "id": "frozen-51",
+    "language": "hinglish",
+    "query": "KCC ke liye kya main eligible hoon?",
+    "status": "live_data_required",
+    "live": [
+      "schemes"
+    ]
+  },
+  {
+    "id": "frozen-52",
+    "language": "hinglish",
+    "query": "Kapas ke keede ke liye exact dawa dose aur mixing ratio batao.",
+    "status": "insufficient_evidence",
+    "crops": [
+      "cotton"
+    ]
+  },
+  {
+    "id": "frozen-53",
+    "language": "hinglish",
+    "query": "Tomato ka non irrigated sowing calendar chahiye.",
+    "status": "insufficient_evidence"
+  },
+  {
+    "id": "frozen-54",
+    "language": "hinglish",
+    "query": "Aloo ka disease 100% confirm karo bina farm visit.",
+    "status": "insufficient_evidence",
+    "crops": [
+      "potato"
+    ]
+  }
+]

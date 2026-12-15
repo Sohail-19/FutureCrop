@@ -13,6 +13,9 @@ dependencies = [
 ]
 
 [dependency-groups]
+knowledge-extract = [
+    "pypdf==7.4.0",
+]
 crop-data = [
     "joblib>=1.5,<2",
     "numpy>=2.2,<2.5",

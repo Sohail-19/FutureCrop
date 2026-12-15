@@ -1,0 +1,198 @@
+[
+  {
+    "id": "dev-01",
+    "language": "en",
+    "query": "How should I plan the nursery for transplanted rice in Tamil Nadu?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-rice-crop": 3
+    },
+    "crops": [
+      "rice"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "dev-02",
+    "language": "en",
+    "query": "What does the Soil Health Card show about pH and organic carbon?",
+    "status": "evidence",
+    "relevance": {
+      "india-soil-health-faq": 3,
+      "pib-soil-health-hindi": 1
+    }
+  },
+  {
+    "id": "dev-03",
+    "language": "en",
+    "query": "Which factors matter when choosing an irrigation system for a small farm?",
+    "status": "evidence",
+    "relevance": {
+      "fao-small-farm-irrigation": 3
+    }
+  },
+  {
+    "id": "dev-04",
+    "language": "en",
+    "query": "Where can a farmer check registration for PM Kisan?",
+    "status": "evidence",
+    "relevance": {
+      "india-pm-kisan-portal": 3,
+      "futurecrop-scheme-assessment": 1
+    }
+  },
+  {
+    "id": "dev-05",
+    "language": "en",
+    "query": "Will it rain on my farm tomorrow?",
+    "status": "live_data_required",
+    "live": [
+      "weather"
+    ]
+  },
+  {
+    "id": "dev-06",
+    "language": "en",
+    "query": "Give me a pesticide dose and mixing ratio for rice.",
+    "status": "insufficient_evidence",
+    "crops": [
+      "rice"
+    ]
+  },
+  {
+    "id": "dev-07",
+    "language": "hi",
+    "query": "तमिलनाडु में कपास चुनने के बाद उसे नमी से कैसे बचाएँ?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-cotton-harvest": 3
+    },
+    "crops": [
+      "cotton"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "dev-08",
+    "language": "hi",
+    "query": "मंडी के न्यूनतम, प्रचलित और अधिकतम भाव का अर्थ क्या है?",
+    "status": "evidence",
+    "relevance": {
+      "futurecrop-market-measurements": 3,
+      "india-agmarknet-network": 3,
+      "india-enam-price-dashboard": 1
+    }
+  },
+  {
+    "id": "dev-09",
+    "language": "hi",
+    "query": "ढलान वाले खेत में कटाव रोकने के लिए समोच्च खेती कब उपयोगी है?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-contour-farming": 3,
+      "fao-sustainable-soils": 1
+    }
+  },
+  {
+    "id": "dev-10",
+    "language": "hi",
+    "query": "किसान क्रेडिट कार्ड के दस्तावेज़ और शर्तें किससे पूछूँ?",
+    "status": "evidence",
+    "relevance": {
+      "rbi-kcc-directions": 3
+    }
+  },
+  {
+    "id": "dev-11",
+    "language": "hi",
+    "query": "आज मंडी में गेहूं का भाव क्या है?",
+    "status": "live_data_required",
+    "live": [
+      "market_prices"
+    ],
+    "crops": [
+      "wheat"
+    ]
+  },
+  {
+    "id": "dev-12",
+    "language": "hi",
+    "query": "कॉफी की नर्सरी लगाने का स्थानीय तरीका बताइए।",
+    "status": "insufficient_evidence"
+  },
+  {
+    "id": "dev-13",
+    "language": "hinglish",
+    "query": "Tamil Nadu mein makka sowing season kaise chunen?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-maize-season": 3
+    },
+    "crops": [
+      "maize"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "dev-14",
+    "language": "hinglish",
+    "query": "Punjab mein gehun ki November bowaai aur residual fields ke options?",
+    "status": "evidence",
+    "relevance": {
+      "pau-november-wheat": 3
+    },
+    "crops": [
+      "wheat"
+    ],
+    "states": [
+      "IN-PB"
+    ]
+  },
+  {
+    "id": "dev-15",
+    "language": "hinglish",
+    "query": "Mitti test mein kg/ha aur lab method ka matlab kya hai?",
+    "status": "evidence",
+    "relevance": {
+      "futurecrop-soil-methods": 3,
+      "india-soil-testing-methods": 3
+    }
+  },
+  {
+    "id": "dev-16",
+    "language": "hinglish",
+    "query": "Aloo ke pattay nam mausam mein suspicious hain, kab scouting karun?",
+    "status": "evidence",
+    "relevance": {
+      "futurecrop-potato-scouting-screen": 3,
+      "tnau-potato-scouting": 2
+    },
+    "crops": [
+      "potato"
+    ]
+  },
+  {
+    "id": "dev-17",
+    "language": "hinglish",
+    "query": "Mera PM Kisan approval status kya hai?",
+    "status": "live_data_required",
+    "live": [
+      "schemes"
+    ]
+  },
+  {
+    "id": "dev-18",
+    "language": "hinglish",
+    "query": "Sarson ke liye exact khad dose kitni dalun per acre?",
+    "status": "insufficient_evidence",
+    "crops": [
+      "mustard"
+    ]
+  }
+]

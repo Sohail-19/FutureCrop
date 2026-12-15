@@ -1,11 +1,13 @@
 """Run source review commands from backend with python -m offline.agri_knowledge."""
 
 import argparse
+import hashlib
 import json
 import sys
 from collections import Counter
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from time import perf_counter
 
 from pydantic import ValidationError
 
@@ -15,6 +17,8 @@ from .schema import Manifest, Source
 DIRECTORY = Path(__file__).resolve().parent
 ROOT = DIRECTORY.parent.parent.parent
 LOCAL_ARTIFACTS = DIRECTORY / ".local"
+PUBLIC_INDEX = LOCAL_ARTIFACTS / "public-v1.sqlite3"
+PUBLIC_RELEASE = LOCAL_ARTIFACTS / "public-v1.release.json"
 
 
 def audit(manifest: Manifest, artifact_root: Path) -> dict:
@@ -57,6 +61,50 @@ def audit(manifest: Manifest, artifact_root: Path) -> dict:
     }
 
 
+def _retrieval_command(args, manifest: Manifest) -> dict:
+    if args.action == "extract-research":
+        from .extraction import extract_research
+
+        return extract_research(manifest, LOCAL_ARTIFACTS)
+
+    from .index import IndexRelease, build_public_index
+
+    if args.action == "build-index":
+        started = perf_counter()
+        release = build_public_index(manifest, PUBLIC_INDEX)
+        with NamedTemporaryFile(dir=PUBLIC_RELEASE.parent, delete=False) as staging:
+            temporary = Path(staging.name)
+            try:
+                staging.write((release.model_dump_json(indent=2) + "\n").encode("utf-8"))
+                staging.close()
+                temporary.replace(PUBLIC_RELEASE)
+            finally:
+                temporary.unlink(missing_ok=True)
+        return {**release.model_dump(mode="json"), "index_bytes": PUBLIC_INDEX.stat().st_size,
+                "build_ms": (perf_counter() - started) * 1000}
+
+    from .retrieval import Filters, PublicRetriever
+
+    release = IndexRelease.model_validate_json(PUBLIC_RELEASE.read_bytes())
+    if release.manifest_sha256 != hashlib.sha256(manifest.canonical_bytes()).hexdigest():
+        raise ValueError("The public index does not match this manifest. Rebuild it before lookup or evaluation.")
+    with PublicRetriever(PUBLIC_INDEX, release.index_sha256) as retriever:
+        if args.action == "lookup":
+            result = retriever.search(args.query, k=args.limit, filters=Filters(language=args.language))
+            return {"query": result.original_query, "language": result.language, "status": result.status,
+                    "requires": result.requires, "reason": result.reason,
+                    "hits": [{"chunk": hit.chunk.model_dump(mode="json"), "applicability": hit.applicability,
+                              "score": hit.score} for hit in result.hits]}
+
+        from .evaluate import benchmark, evaluate, load_questions
+
+        questions = load_questions(args.split, manifest)
+        report = evaluate(retriever, manifest, questions)
+    if args.benchmark:
+        report["benchmark"] = benchmark(PUBLIC_INDEX, release.index_sha256, questions)
+    return report
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=DIRECTORY / "sources.json")
@@ -69,11 +117,22 @@ def main() -> int:
     local_import = actions.add_parser("import")
     local_import.add_argument("source_id")
     local_import.add_argument("file", type=Path)
+    actions.add_parser("extract-research")
+    actions.add_parser("build-index")
+    lookup = actions.add_parser("lookup")
+    lookup.add_argument("query")
+    lookup.add_argument("--limit", type=int, default=5)
+    lookup.add_argument("--language", choices=("en", "hi"))
+    evaluation = actions.add_parser("evaluate")
+    evaluation.add_argument("--split", choices=("dev", "frozen"), required=True)
+    evaluation.add_argument("--benchmark", action="store_true")
     args = parser.parse_args()
     try:
         manifest = Manifest.read(args.manifest)
         if args.action == "audit":
             print(json.dumps(audit(manifest, LOCAL_ARTIFACTS), ensure_ascii=False, indent=2))
+        elif args.action in {"extract-research", "build-index", "lookup", "evaluate"}:
+            print(json.dumps(_retrieval_command(args, manifest), ensure_ascii=False, indent=2))
         elif args.action == "register":
             source = Source.model_validate_json(args.record.read_bytes())
             updated = Manifest(sources=(*manifest.sources, source))
@@ -98,6 +157,9 @@ def main() -> int:
         return 1
     except ValidationError:
         print("Source metadata is invalid. Check the metadata contract and registered provenance.", file=sys.stderr)
+        return 1
+    except ValueError as error:
+        print(error, file=sys.stderr)
         return 1
     except OSError:
         print("Could not read or write source metadata.", file=sys.stderr)
