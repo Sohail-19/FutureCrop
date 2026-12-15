@@ -1,5 +1,6 @@
 """Read-only public evidence retrieval. No provider or extraction dependency."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -7,7 +8,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from .index import COLUMN_WEIGHTS, MAX_CANDIDATES, MIN_EVIDENCE_SCORE, RELATIVE_EVIDENCE_SCORE, open_verified_index
+from .index import COLUMN_WEIGHTS, MAX_CANDIDATES, MIN_EVIDENCE_SCORE, RELATIVE_EVIDENCE_SCORE, open_verified_index, read_release
 from .processing import PublicChunk
 from .schema import Category, Contract, Crop, Language, Slug
 from .terminology import (
@@ -32,6 +33,7 @@ class Applicability(str, Enum):
 class Filters(Contract):
     crop: Crop | None = None
     state: str | None = Field(default=None, pattern=r"^IN-[A-Z]{2}$")
+    country: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
     category: Category | None = None
     language: Language | None = None
     source_id: Slug | None = None
@@ -42,6 +44,7 @@ class Hit:
     chunk: PublicChunk
     applicability: Applicability
     score: float
+    matched_topics: frozenset[str]
 
 
 @dataclass(frozen=True)
@@ -66,7 +69,7 @@ def _applicability(chunk: PublicChunk, query: Query, filters: Filters) -> Applic
         return None
     if states and scope.states and not set(states).intersection(scope.states):
         return None
-    countries = query.countries or (("IN",) if states else ())
+    countries = (filters.country,) if filters.country else query.countries or (("IN",) if states else ())
     if countries and scope.countries and not set(countries).intersection(scope.countries):
         return None
     if (states and scope.scope == "state" and chunk.kind == "original_summary"
@@ -117,8 +120,9 @@ def _rank(candidate: _Candidate, query: Query, filters: Filters, fit: Applicabil
 class PublicRetriever:
     """A reusable, bounded reader. The index connection is scoped to this instance/thread."""
 
-    def __init__(self, path: Path, expected_sha256: str):
-        self._db = open_verified_index(path, expected_sha256)
+    def __init__(self, path: Path, expected_sha256: str, *, cross_thread: bool = False):
+        self._db = open_verified_index(path, expected_sha256, cross_thread=cross_thread)
+        self.release = read_release(self._db, expected_sha256)
         self._candidates: dict[str, _Candidate] = {}
 
     def __enter__(self):
@@ -130,18 +134,27 @@ class PublicRetriever:
     def close(self) -> None:
         self._db.close()
 
+    def set_query_deadline(self, interrupted: Callable[[], bool] | None) -> None:
+        self._db.set_progress_handler(interrupted, 1000)
+
     def search(self, text: str, *, k: int = 5, filters: Filters | None = None) -> Result:
+        filters = filters or Filters()
+        query = process_query(text, filters.language)
+        return self.search_processed(query, k=k, filters=filters)
+
+    def search_processed(self, query: Query, *, k: int = 5, filters: Filters | None = None) -> Result:
         if not 1 <= k <= MAX_RESULTS:
             raise ValueError("Requested evidence count is outside the supported range.")
         filters = filters or Filters()
-        query = process_query(text, filters.language)
+        text = query.original
         if query.live:
             return Result(text, query.language, "live_data_required", requires=query.live, reason="current_module_evidence")
         if query.restricted_intent:
             return Result(text, query.language, "insufficient_evidence", reason="outside_scope_or_requires_local_assessment")
         if (filters.crop and query.crops and filters.crop not in query.crops
             or filters.state and query.states and filters.state not in query.states
-            or filters.state and query.countries and "IN" not in query.countries):
+            or filters.state and query.countries and "IN" not in query.countries
+            or filters.country and query.countries and filters.country not in query.countries):
             return Result(text, query.language, "insufficient_evidence", reason="conflicting_applicability")
         expression = fts_expression(query.terms)
         if not expression:
@@ -154,7 +167,7 @@ class PublicRetriever:
             fit = _applicability(candidate.chunk, query, filters)
             score = None if fit is None else _rank(candidate, query, filters, fit, -rank)
             if score is not None and fit is not None:
-                scored.append(Hit(candidate.chunk, fit, round(score, 8)))
+                scored.append(Hit(candidate.chunk, fit, round(score, 8), candidate.topics.intersection(query.topics)))
         results = []
         seen_sources = set()
         seen_content = set()

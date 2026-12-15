@@ -10,10 +10,10 @@ from typing import Literal
 
 from pydantic import Field, TypeAdapter, model_validator
 
-from .processing import Citation, PublicChunk
-from .retrieval import Applicability, PublicRetriever, Result
-from .schema import Contract, Crop, Manifest, Slug
-from .terminology import LiveModule, QueryLanguage
+from app.modules.assistant.knowledge_records.processing import Citation, PublicChunk
+from app.modules.assistant.knowledge_records.retrieval import Applicability, PublicRetriever, Result
+from app.modules.assistant.knowledge_records.schema import Contract, Crop, Manifest, Slug
+from app.modules.assistant.knowledge_records.terminology import LiveModule, QueryLanguage
 
 EVALUATION_DIR = Path(__file__).resolve().parent / "evaluation"
 
@@ -25,17 +25,20 @@ class Question(Contract):
     status: Literal["evidence", "insufficient_evidence", "live_data_required"]
     relevance: dict[Slug, Literal[1, 2, 3]] = Field(default_factory=dict)
     live: tuple[LiveModule, ...] = ()
+    operations: tuple[str, ...] = ()
     crops: tuple[Crop, ...] = ()
     states: tuple[str, ...] = ()
 
     @model_validator(mode="after")
     def describe_expected_behavior(self):
-        if bool(self.relevance) != (self.status == "evidence") or bool(self.live) != (self.status == "live_data_required"):
+        if (bool(self.relevance) != (self.status == "evidence")
+            or bool(self.live or self.operations) != (self.status == "live_data_required")
+            or self.live and self.operations):
             raise ValueError("Expected outcomes require matching relevance judgments or module requirements.")
         return self
 
 
-def load_questions(split: Literal["dev", "frozen"], manifest: Manifest) -> tuple[Question, ...]:
+def load_questions(split: Literal["dev", "frozen", "independent"], manifest: Manifest) -> tuple[Question, ...]:
     rows = TypeAdapter(tuple[Question, ...]).validate_json((EVALUATION_DIR / f"{split}.json").read_bytes())
     source_ids = {source.id for source in manifest.sources}
     if (len({row.id for row in rows}) != len(rows) or len({row.query for row in rows}) != len(rows)

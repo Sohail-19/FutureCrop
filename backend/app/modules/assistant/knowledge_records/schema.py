@@ -11,6 +11,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstrai
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1200)]
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=82)]
 Digest = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
+DEFAULT_MANIFEST = Path(__file__).with_name("sources.json")
 Language = Literal["en", "hi"]
 Crop = Literal["rice", "wheat", "maize", "mustard", "potato", "cotton", "sugarcane"]
 Category = Literal["cultivation", "soil_nutrients", "water_weather", "crop_health", "markets", "government_support"]

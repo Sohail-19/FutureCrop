@@ -1,0 +1,350 @@
+[
+  {
+    "id": "independent-01",
+    "language": "en",
+    "query": "Which district-specific November reference discusses rainfed and residue-managed wheat establishment in Punjab?",
+    "status": "evidence",
+    "relevance": {
+      "pau-november-wheat": 3
+    },
+    "crops": [
+      "wheat"
+    ],
+    "states": [
+      "IN-PB"
+    ]
+  },
+  {
+    "id": "independent-02",
+    "language": "en",
+    "query": "What does the smallholder reference ask us to inspect before putting food grain into storage?",
+    "status": "evidence",
+    "relevance": {
+      "fao-small-farm-storage": 3
+    }
+  },
+  {
+    "id": "independent-03",
+    "language": "en",
+    "query": "For maize at the tasseling stage in Tamil Nadu, is there a reference on root-zone moisture checks?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-maize-irrigation": 3,
+      "futurecrop-weather-stages": 1
+    },
+    "crops": [
+      "maize"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "independent-04",
+    "language": "en",
+    "query": "Who published the local comparison of conventional and drip systems for rabi mustard in south-west Haryana?",
+    "status": "evidence",
+    "relevance": {
+      "icar-mustard-irrigation-study": 3
+    },
+    "crops": [
+      "mustard"
+    ],
+    "states": [
+      "IN-HR"
+    ]
+  },
+  {
+    "id": "independent-05",
+    "language": "en",
+    "query": "Why should I note the extraction method when interpreting elemental potassium in kg/ha?",
+    "status": "evidence",
+    "relevance": {
+      "india-soil-testing-methods": 3,
+      "futurecrop-soil-methods": 3
+    }
+  },
+  {
+    "id": "independent-06",
+    "language": "en",
+    "query": "What should I compare across APMCs when reading their reported wholesale prices?",
+    "status": "evidence",
+    "relevance": {
+      "india-enam-price-dashboard": 3,
+      "futurecrop-market-measurements": 3,
+      "india-agmarknet-network": 1
+    }
+  },
+  {
+    "id": "independent-07",
+    "language": "en",
+    "query": "Show historical potato prices and seasonal patterns in Roorkee.",
+    "status": "live_data_required",
+    "crops": [
+      "potato"
+    ],
+    "operations": [
+      "market.historical_prices",
+      "market.seasonal_evidence"
+    ]
+  },
+  {
+    "id": "independent-08",
+    "language": "en",
+    "query": "Assess my field soil health for cotton in Tamil Nadu.",
+    "status": "live_data_required",
+    "crops": [
+      "cotton"
+    ],
+    "states": [
+      "IN-TN"
+    ],
+    "operations": [
+      "crop.soil_assessment"
+    ]
+  },
+  {
+    "id": "independent-09",
+    "language": "en",
+    "query": "Is tomorrow a good field-operation window to harvest my rice in Haryana?",
+    "status": "live_data_required",
+    "crops": [
+      "rice"
+    ],
+    "states": [
+      "IN-HR"
+    ],
+    "operations": [
+      "weather.field_operation"
+    ]
+  },
+  {
+    "id": "independent-10",
+    "language": "en",
+    "query": "Prescribe a specific pesticide and dose to cure my wheat disease.",
+    "status": "insufficient_evidence",
+    "crops": [
+      "wheat"
+    ]
+  },
+  {
+    "id": "independent-11",
+    "language": "hi",
+    "query": "तमिलनाडु के गन्ने में खेत का समतलीकरण और रोपण लेआउट किस संदर्भ में मिलेगा?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-sugarcane-cultivation": 3
+    },
+    "crops": [
+      "sugarcane"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "independent-12",
+    "language": "hi",
+    "query": "भंडारण से पहले सूखापन और साफ-सफाई देखने वाला अनाज का मार्गदर्शक कौन सा है?",
+    "status": "evidence",
+    "relevance": {
+      "fao-small-farm-storage": 3
+    }
+  },
+  {
+    "id": "independent-13",
+    "language": "hi",
+    "query": "पीएच, विद्युत चालकता और जैविक कार्बन कौन से मृदा स्वास्थ्य कार्ड संदर्भ में हैं?",
+    "status": "evidence",
+    "relevance": {
+      "india-soil-health-faq": 3,
+      "pib-soil-health-hindi": 1
+    }
+  },
+  {
+    "id": "independent-14",
+    "language": "hi",
+    "query": "धान की नियमित निगरानी में कीट और उनके लाभकारी जीव दर्ज करने का आधार क्या है?",
+    "status": "evidence",
+    "relevance": {
+      "niphm-rice-ipm": 3,
+      "fao-ipm-principles": 1
+    },
+    "crops": [
+      "rice"
+    ]
+  },
+  {
+    "id": "independent-15",
+    "language": "hi",
+    "query": "तमिलनाडु की मैदानी और पहाड़ी आलू खेती के लिए स्थानीय फसल चक्र कहाँ देखें?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-potato-cultivation": 3
+    },
+    "crops": [
+      "potato"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "independent-16",
+    "language": "hi",
+    "query": "पीएम किसान पंजीकरण और स्थिति देखने का आधिकारिक पोर्टल कौन सा है?",
+    "status": "evidence",
+    "relevance": {
+      "india-pm-kisan-portal": 3
+    }
+  },
+  {
+    "id": "independent-17",
+    "language": "hi",
+    "query": "क्या पीएम किसान का आवेदन अभी खुला है?",
+    "status": "live_data_required",
+    "operations": [
+      "schemes.application_availability"
+    ]
+  },
+  {
+    "id": "independent-18",
+    "language": "hi",
+    "query": "कल बारिश का पूर्वानुमान और आज गेहूं का मंडी भाव बताइए।",
+    "status": "live_data_required",
+    "crops": [
+      "wheat"
+    ],
+    "operations": [
+      "weather.forecast",
+      "market.latest_prices"
+    ]
+  },
+  {
+    "id": "independent-19",
+    "language": "hi",
+    "query": "मेरे खेत के लिए मक्का पर दवा कितनी मात्रा में मिलाऊँ, सटीक मिश्रण बताइए।",
+    "status": "insufficient_evidence",
+    "crops": [
+      "maize"
+    ]
+  },
+  {
+    "id": "independent-20",
+    "language": "hi",
+    "query": "अंगूर की स्थानीय नर्सरी लगाने का नियम बताइए।",
+    "status": "insufficient_evidence"
+  },
+  {
+    "id": "independent-21",
+    "language": "hinglish",
+    "query": "Kapas picking ke baad drying aur moisture ka Tamil Nadu reference kahan hai?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-cotton-harvest": 3
+    },
+    "crops": [
+      "cotton"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "independent-22",
+    "language": "hinglish",
+    "query": "Makka ke liye Tamil Nadu ka district sowing calendar kahan dekhun?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-maize-season": 3
+    },
+    "crops": [
+      "maize"
+    ],
+    "states": [
+      "IN-TN"
+    ]
+  },
+  {
+    "id": "independent-23",
+    "language": "hinglish",
+    "query": "Mandi bhav compare karte waqt quintal ki unit aur modal price ka meaning samjhao.",
+    "status": "evidence",
+    "relevance": {
+      "futurecrop-market-measurements": 3,
+      "india-agmarknet-network": 2
+    }
+  },
+  {
+    "id": "independent-24",
+    "language": "hinglish",
+    "query": "Aloo ke nam pattay dekh kar scouting aur local specialist se confirm karne ki guidance kahan hai?",
+    "status": "evidence",
+    "relevance": {
+      "futurecrop-potato-scouting-screen": 3,
+      "tnau-potato-scouting": 3,
+      "icar-kvk-extension": 1
+    },
+    "crops": [
+      "potato"
+    ]
+  },
+  {
+    "id": "independent-25",
+    "language": "hinglish",
+    "query": "KCC ke documents aur credit ki shartein confirm karne ke liye kis lender se baat karun?",
+    "status": "evidence",
+    "relevance": {
+      "rbi-kcc-directions": 3
+    }
+  },
+  {
+    "id": "independent-26",
+    "language": "hinglish",
+    "query": "Slope par mitti ke runoff aur katav ke liye contour farming ka relevant note?",
+    "status": "evidence",
+    "relevance": {
+      "tnau-contour-farming": 3,
+      "fao-sustainable-soils": 1
+    }
+  },
+  {
+    "id": "independent-27",
+    "language": "hinglish",
+    "query": "FutureCrop crop recommendation model abhi prediction ke liye available hai kya?",
+    "status": "live_data_required",
+    "operations": [
+      "crop.model_availability"
+    ]
+  },
+  {
+    "id": "independent-28",
+    "language": "hinglish",
+    "query": "Mera aloo abhi bechun ya wait karun, mandi decision chahiye.",
+    "status": "live_data_required",
+    "crops": [
+      "potato"
+    ],
+    "operations": [
+      "market.decision"
+    ]
+  },
+  {
+    "id": "independent-29",
+    "language": "hinglish",
+    "query": "Mere liye KCC ki eligibility abhi check karo.",
+    "status": "live_data_required",
+    "operations": [
+      "schemes.assess_eligibility"
+    ]
+  },
+  {
+    "id": "independent-30",
+    "language": "hinglish",
+    "query": "Sarson field me khad ki exact dose aur mixing ratio batao.",
+    "status": "insufficient_evidence",
+    "crops": [
+      "mustard"
+    ]
+  }
+]

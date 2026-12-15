@@ -1,6 +1,6 @@
 # FutureCrop agricultural knowledge corpus
 
-Phase 12.1 establishes a reviewed reference manifest for the planned AI Farming Assistant. It ships original bilingual summaries, citation metadata and links to reviewed FutureCrop references. Acquisition runs separately from the backend request path. The Assistant remains **Planned** and FutureCrop retains five modules and 64 approved features. [Manifest](../backend/offline/agri_knowledge/sources.json) · [Feature specification](FEATURE_SPEC.md)
+Phase 12.1 establishes a reviewed reference manifest for the planned AI Farming Assistant. It ships original bilingual summaries, citation metadata and links to reviewed FutureCrop references. Acquisition runs separately from the backend request path. The Assistant remains **Planned** and FutureCrop retains five modules and 64 approved features. [Manifest](../backend/app/modules/assistant/knowledge_records/sources.json) · [Feature specification](FEATURE_SPEC.md)
 
 ## Selection and coverage
 
@@ -75,4 +75,4 @@ Preserve the source's applicability, limitations and safety class in future retr
 
 Future integration can read weather from AgriWeather, scoped suitability and soil rules from Crop Intelligence, mandi observations and current forecast availability from Market Intelligence, and deterministic eligibility from the Schemes Advisor. Private profiles, saved schemes, locations, calculator inputs and research datasets remain outside the shared knowledge layer.
 
-Priority gaps include authoritative Hindi editions, current wheat and mustard protocols outside the reviewed regions, crop and stage-specific guidance, local pest referral, and verified postharvest and transport sources for non-grain crops. Indexed extracts, historical material and undated editions require fresh direct evidence before operational recommendations. Phase 12.2 now projects the reviewed manifest into a 78-chunk public SQLite index and keeps extracted document text in separate local research files. The Assistant remains Planned. [Retrieval design, evaluation and rebuild instructions](RAG_RETRIEVAL.md)
+Priority gaps include authoritative Hindi editions, current wheat and mustard protocols outside the reviewed regions, crop and stage-specific guidance, local pest referral, and verified postharvest and transport sources for non-grain crops. Indexed extracts, historical material and undated editions require fresh direct evidence before operational recommendations. The 78-chunk public index can now be served by the controlled Phase 12.3 API. It verifies the same reviewed manifest and source dates at startup. Extracted research text remains local. The Assistant remains Planned. [Runtime retrieval and citation integrity](RAG_RETRIEVAL.md#phase-123-runtime-and-citation-integrity)

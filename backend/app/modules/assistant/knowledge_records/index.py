@@ -11,7 +11,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from pydantic import Field, ValidationError, __version__ as pydantic_version
+from pydantic import AwareDatetime, Field, ValidationError, __version__ as pydantic_version
 
 from .processing import CHUNK_SCHEMA, MAX_WORDS, PublicChunk, public_chunks, sha256_text
 from .schema import Contract, Digest, Manifest
@@ -57,6 +57,10 @@ class IndexRelease(Contract):
     processing: dict
     retrieval: dict
     versions: dict[str, str]
+
+
+class BuildReceipt(IndexRelease):
+    built_at: AwareDatetime
 
 
 def file_sha256(path: Path) -> str:
@@ -134,13 +138,14 @@ def read_release(db: sqlite3.Connection, checksum: str) -> IndexRelease:
     return IndexRelease.model_validate({**json.loads(row[0]), "index_sha256": checksum})
 
 
-def open_verified_index(path: Path, expected_sha256: str) -> sqlite3.Connection:
+def open_verified_index(path: Path, expected_sha256: str, *, cross_thread: bool = False) -> sqlite3.Connection:
     """Open only a pinned immutable public artifact. The caller owns the connection."""
     db = None
     try:
         if not path.is_file() or not 0 < path.stat().st_size <= MAX_INDEX_BYTES or file_sha256(path) != expected_sha256:
             raise KnowledgeIndexError("Public knowledge index digest or size did not pass verification.")
-        db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
+        db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro&immutable=1",
+                             uri=True, check_same_thread=not cross_thread)
         db.execute("PRAGMA query_only=ON")
         db.execute("PRAGMA trusted_schema=OFF")
         if (db.execute("PRAGMA application_id").fetchone()[0] != APPLICATION_ID

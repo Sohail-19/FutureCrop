@@ -11,13 +11,13 @@ import pytest
 
 from offline.agri_knowledge import __main__ as cli
 from offline.agri_knowledge.evaluate import evaluate, load_questions, relevance_metrics
-from offline.agri_knowledge.index import KnowledgeIndexError, build_public_index, file_sha256, open_verified_index
-from offline.agri_knowledge.processing import normalize_text, public_chunks, section_chunks, sha256_text
-from offline.agri_knowledge.retrieval import Applicability, Filters, PublicRetriever
-from offline.agri_knowledge.schema import Localized, Manifest
-from offline.agri_knowledge.terminology import fts_expression, process_query, words
+from app.modules.assistant.knowledge_records.index import KnowledgeIndexError, build_public_index, file_sha256, open_verified_index
+from app.modules.assistant.knowledge_records.processing import normalize_text, public_chunks, section_chunks, sha256_text
+from app.modules.assistant.knowledge_records.retrieval import Applicability, Filters, PublicRetriever
+from app.modules.assistant.knowledge_records.schema import DEFAULT_MANIFEST, Localized, Manifest
+from app.modules.assistant.knowledge_records.terminology import fts_expression, process_query, words
 
-MANIFEST = Path(__file__).parents[1] / "agri_knowledge" / "sources.json"
+MANIFEST = DEFAULT_MANIFEST
 
 
 @pytest.fixture(scope="module")
@@ -241,7 +241,7 @@ def test_eval_metrics_and_split_provenance(engine, manifest):
     assert len(dev) == 18 and len(frozen) == 54
     assert {row.query for row in dev}.isdisjoint(row.query for row in frozen)
     # Preserve the frozen set authored before ranking. Scores are reported separately, not used as tuned gates.
-    evaluation_path = MANIFEST.parent / "evaluation" / "frozen.json"
+    evaluation_path = Path(__file__).parents[1] / "agri_knowledge" / "evaluation" / "frozen.json"
     assert hashlib.sha256(evaluation_path.read_bytes()).hexdigest() == "3ef8e84d7331b15ecd5be635144eb4b5f1e9ba83a4f2b581f7251103cf5032fa"
     measured = evaluate(engine, manifest, dev)["overall"]
     assert measured["citation_matches"] == measured["hits"]

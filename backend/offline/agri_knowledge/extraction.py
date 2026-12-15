@@ -10,8 +10,8 @@ from tempfile import NamedTemporaryFile
 from typing import Literal
 
 from .acquire import read_artifact
-from .processing import normalize_text
-from .schema import Contract, Digest, Language, Manifest, Slug, Source
+from app.modules.assistant.knowledge_records.processing import normalize_text
+from app.modules.assistant.knowledge_records.schema import Contract, Digest, Language, Manifest, Slug, Source
 
 MAX_PAGES = 150
 MAX_PAGE_TEXT = 150_000

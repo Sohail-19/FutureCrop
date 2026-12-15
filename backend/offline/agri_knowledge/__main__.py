@@ -5,6 +5,7 @@ import hashlib
 import json
 import sys
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import perf_counter
@@ -12,7 +13,7 @@ from time import perf_counter
 from pydantic import ValidationError
 
 from .acquire import AcquisitionError, acquire, read_artifact
-from .schema import Manifest, Source
+from app.modules.assistant.knowledge_records.schema import DEFAULT_MANIFEST, Manifest, Source
 
 DIRECTORY = Path(__file__).resolve().parent
 ROOT = DIRECTORY.parent.parent.parent
@@ -67,25 +68,28 @@ def _retrieval_command(args, manifest: Manifest) -> dict:
 
         return extract_research(manifest, LOCAL_ARTIFACTS)
 
-    from .index import IndexRelease, build_public_index
+    from app.modules.assistant.knowledge_records.index import BuildReceipt, IndexRelease, build_public_index
 
     if args.action == "build-index":
         started = perf_counter()
         release = build_public_index(manifest, PUBLIC_INDEX)
+        receipt = BuildReceipt(**release.model_dump(), built_at=datetime.now(timezone.utc))
         with NamedTemporaryFile(dir=PUBLIC_RELEASE.parent, delete=False) as staging:
             temporary = Path(staging.name)
             try:
-                staging.write((release.model_dump_json(indent=2) + "\n").encode("utf-8"))
+                staging.write((receipt.model_dump_json(indent=2) + "\n").encode("utf-8"))
                 staging.close()
                 temporary.replace(PUBLIC_RELEASE)
             finally:
                 temporary.unlink(missing_ok=True)
-        return {**release.model_dump(mode="json"), "index_bytes": PUBLIC_INDEX.stat().st_size,
+        return {**receipt.model_dump(mode="json"), "index_bytes": PUBLIC_INDEX.stat().st_size,
                 "build_ms": (perf_counter() - started) * 1000}
 
-    from .retrieval import Filters, PublicRetriever
+    from app.modules.assistant.knowledge_records.retrieval import Filters, PublicRetriever
 
-    release = IndexRelease.model_validate_json(PUBLIC_RELEASE.read_bytes())
+    payload = json.loads(PUBLIC_RELEASE.read_bytes())
+    # Older local receipts can still drive the Phase 12.2 audit. Runtime deployment requires a new dated receipt.
+    release = (BuildReceipt if "built_at" in payload else IndexRelease).model_validate(payload)
     if release.manifest_sha256 != hashlib.sha256(manifest.canonical_bytes()).hexdigest():
         raise ValueError("The public index does not match this manifest. Rebuild it before lookup or evaluation.")
     with PublicRetriever(PUBLIC_INDEX, release.index_sha256) as retriever:
@@ -107,7 +111,7 @@ def _retrieval_command(args, manifest: Manifest) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", type=Path, default=DIRECTORY / "sources.json")
+    parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     actions = parser.add_subparsers(dest="action", required=True)
     actions.add_parser("audit")
     register = actions.add_parser("register")

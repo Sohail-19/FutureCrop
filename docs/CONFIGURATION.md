@@ -21,12 +21,23 @@ The backend uses process environment variables first, then the optional `backend
 | `FUTURECROP_MARKET_FORECAST_REGISTRY_SHA256` | Unset | SHA-256 of the exact registry file. Required whenever a registry path is configured. |
 | `FUTURECROP_FIREBASE_PROJECT_ID` | Unset | Exact project ID of the owner-controlled Firebase Web app. Empty or malformed values leave verification disabled. |
 | `FUTURECROP_FIRESTORE_ENABLED` | `false` | Enables the server-side profile store on the project’s `(default)` Firestore database. |
+| `FUTURECROP_KNOWLEDGE_INDEX_PATH` | Unset | Explicit approved SQLite artifact path. The dated release receipt uses the same basename with `.release.json`. |
+| `FUTURECROP_KNOWLEDGE_INDEX_SHA256` | Unset | Lowercase SHA-256 of the approved SQLite file. |
+| `FUTURECROP_KNOWLEDGE_MANIFEST_SHA256` | Unset | Lowercase SHA-256 of the canonical checked-in corpus manifest. |
 
 Use origins such as `https://frontend.example.com` with an optional port. Exclude paths, trailing slashes, query strings, fragments, embedded credentials, and wildcards. Origins are normalized to lowercase hosts with default ports omitted. Production rejects localhost names, literal loopback addresses including IPv4-mapped IPv6, and unspecified addresses. Production origins should be explicitly approved by the operator. Validation checks syntax and policy without network access.
 
 Settings are validated before the app begins serving requests. Errors identify the setting or production rule without displaying the rejected value. The configured log level applies to the `futurecrop` application logger. Uvicorn manages its own server and access logging. The local command uses `--no-access-log` to avoid recording raw request targets. Apply the same protection or sanitize access logs in hosting infrastructure.
 
 Weather uses the keyless non-commercial Open-Meteo endpoints. A runtime serving forecasts and place search needs HTTPS egress to `api.open-meteo.com` and `geocoding-api.open-meteo.com`, and an IANA timezone database for Python's `zoneinfo`. Startup and readiness do not require provider access. Coordinates and search terms are sent to Open-Meteo on cache misses. Keep raw query strings out of access logs. Device location requires a browser secure context and permission. Search and manual coordinates remain available if device access fails. [Weather API contracts](API_CONTRACTS.md#weather-location-search) · [Browser geolocation requirements](https://developer.mozilla.org/en-US/docs/Web/API/Geolocation/getCurrentPosition)
+
+### Approved agricultural knowledge index
+
+Leave all three settings unset to disable retrieval. To enable it, build from the checked-in public corpus with `uv run --locked --offline --no-sync python -m offline.agri_knowledge build-index` from `backend/`. Copy `public-v1.sqlite3` and `public-v1.release.json` together from `offline/agri_knowledge/.local/` to a read-only location in the deployment image. Set the absolute artifact path and both reviewed digests printed by the build. Keep the pins in deployment configuration independent of the files at startup.
+
+The build uses reviewed summaries bundled with the application source. It needs no downloaded documents, private datasets, extraction dependency or persistent storage. Python's SQLite build must enable FTS5. Startup verifies both pins, schema, logical contents and the dated build receipt. Missing, corrupt, incompatible or unapproved releases leave public readiness and other modules available while authenticated retrieval returns 503. A dated receipt requires a rebuild if the existing artifact predates this release format.
+
+The status route is public. Raw retrieval is opt-in through the index settings and requires the existing Firebase bearer verification. Production uses a configured HTTPS origin and forwards neither account details nor question text to external generation or module services. Rate limits outside the single bounded reader are a hosting or later assistant policy decision. [API contract](API_CONTRACTS.md#assistant-knowledge-retrieval) · [Retrieval build and verification](RAG_RETRIEVAL.md#phase-123-runtime-and-citation-integrity)
 
 ## Frontend settings
 

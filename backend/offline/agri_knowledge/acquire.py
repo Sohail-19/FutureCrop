@@ -10,7 +10,7 @@ from time import monotonic
 
 import httpx
 
-from .schema import Receipt, Source
+from app.modules.assistant.knowledge_records.schema import Receipt, Source
 
 MAX_BYTES = 16 * 1024 * 1024
 CHUNK_BYTES = 64 * 1024

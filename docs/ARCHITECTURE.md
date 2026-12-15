@@ -135,6 +135,10 @@ Market ingestion, evaluation, and training occur in separate offline or schedule
 
 ## AI Farming Assistant
 
+Phase 12.3 adds controlled evidence retrieval inside the assistant module. The app package owns the reviewed source manifest, typed knowledge records, query normalization and read-only SQLite reader. Offline acquisition, extraction, build and evaluation reuse these contracts. Startup verifies the configured public index against the bundled corpus and its reviewed digests. An unavailable index leaves the rest of the modular monolith ready.
+
+The provider-independent evidence context bounds public summary and citation data, records required domain operations and unresolved inputs, and resolves only citation IDs present in that context. Returned summaries are untrusted evidence. The retrieval route verifies Firebase identity without reading profile data. The diagram below describes the later generation and tool orchestration boundaries. The module registry remains Planned. [Retrieval API](API_CONTRACTS.md#assistant-knowledge-retrieval) · [Knowledge release and evaluation](RAG_RETRIEVAL.md#phase-123-runtime-and-citation-integrity)
+
 ```mermaid
 flowchart LR
     Request["Authenticated chat request"] --> Assistant["Assistant orchestration and context policy"]

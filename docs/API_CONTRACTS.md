@@ -34,6 +34,8 @@ The React application shell and module pages use the modular FastAPI backend for
 | `GET /api/v1/schemes/status` | Government Schemes Advisor module metadata |
 | `GET /api/v1/schemes/saved`, `PUT /api/v1/schemes/saved/{scheme_id}`, `DELETE /api/v1/schemes/saved/{scheme_id}` | Authenticated owner-only scheme bookmarks |
 | `GET /api/v1/assistant/status` | AI Farming Assistant module metadata |
+| `GET /api/v1/assistant/knowledge/status` | Public status of the approved knowledge release |
+| `POST /api/v1/assistant/knowledge/retrieve` | Bearer-protected evidence retrieval for controlled integration |
 
 For example, AgriWeather Intelligence returns `{"id":"weather","name":"AgriWeather Intelligence","status":"available","planned_features":23}`. Crop Intelligence reports `partial`, shown as Partially available in the UI. Its regional screening, soil analysis, fertilizer guidance and comparison are available. Production model prediction stays blocked. Market Intelligence also reports `partial`. It offers official reports, evidence-based insights and financial calculators. Public price forecasts and uncertainty ranges remain gated. Government Schemes Advisor reports `partial` with the curated directory, deterministic screening and private bookmarks. Coverage, incomplete official guidance and live bookmark verification are documented separately. AI Farming Assistant reports `planned`. Each module status agrees with discovery. The backend registry is authoritative for the approved feature counts exposed under the existing `planned_features` field. Readiness covers the local application and does not probe the forecast provider.
 
@@ -312,3 +314,34 @@ All three routes require a Firebase ID token, select ownership from the server-v
 | `DELETE /api/v1/schemes/saved/{scheme_id}` | Returns `{"deleted":true}`, including if the bookmark was already absent or the catalog record was removed. |
 
 The backend uses `users/{uid}/saved_schemes/{scheme_id}` in the default Firestore database. The ID appears in the document path and the only stored field is the server-assigned `saved_at`. Stale catalog entries never prevent bookmark removal. Authentication or storage failures use the shared error envelope. The Firestore rules continue to deny browser database access. [Configuration](CONFIGURATION.md#owner-verification-for-private-scheme-bookmarks)
+
+## Assistant knowledge retrieval
+
+The module registry remains Planned. `GET /api/v1/assistant/knowledge/status` is public and returns HTTP 200 with `status: available` and the approved index version, schema, build timestamp, latest source verification date and coverage counts. An absent or unverified release returns `status: unavailable` with `index: null`. Internal paths, failed integrity values, and account status are outside this response.
+
+`POST /api/v1/assistant/knowledge/retrieve` is for controlled integration. It requires a verified Firebase bearer token and a configured index. Use HTTPS in production. CORS is limited to the configured origins and POST with Content-Type and Authorization. Successful requests use `Cache-Control: no-store`. The application keeps the question transient and leaves it out of the HTTP response and application logs.
+
+```json
+{
+  "question": "मक्का की सिंचाई तमिलनाडु में",
+  "language": "hi",
+  "crop": "maize",
+  "region": {"country": "IN", "state": "IN-TN"},
+  "evidence_limit": 2
+}
+```
+
+Only the question is required. It can contain up to 512 characters, within a 4,096-byte request body. The language preference accepts `en`, `hi` or `hinglish`. Evidence remains in its English or Hindi summary edition. Optional crop context accepts the seven registered crop names. Optional country uses a two-letter code and Indian state context uses `IN-XX`. The evidence limit is a strict integer from 1 to 5 with a default of 5. Sensitive identifiers and extra fields are rejected. Malformed data returns the standard 422 envelope, excessive bodies return 413, failed authentication returns 401 or 403 as appropriate, and a disabled or unavailable index returns 503. Request and response validation use the shared safe error conventions.
+
+| Outcome | Meaning |
+| --- | --- |
+| `evidence` | The index contains relevant published summaries. |
+| `general_guidance_only` | Retrieved guidance lacks enough applicable detail for the requested crop or region. |
+| `review_required` | The top evidence carries a source review requirement. |
+| `additional_information_required` | A field-specific crop operation needs more inputs. |
+| `live_data_required` | One or more validated future module operations are needed. Pure live requests contain no static observations. |
+| `insufficient_evidence` | The approved corpus lacks adequate support or the request requires professional field assessment. |
+
+The response carries an opaque `query_id`, detected and requested response languages, bounded evidence and citations, `requirements`, `missing_inputs`, safety flags, index version and the measured evidence budget. Evidence carries stable chunk and source IDs, applicability, crop and geography, stages, limitations, safety and verification metadata. Citation records consolidate publisher references by stable ID. Internal records link to official evidence without inventing a URL for a local file. Only verified locators are returned. Publisher-indexed excerpts omit page and section claims.
+
+Each module requirement names a typed operation and unresolved inputs. Some operations need a fresh result even when their known fields are complete. Mixed requests may return separate educational evidence. Future orchestration needs to validate tool arguments before using them. Evidence and citation records together are limited to 12,288 UTF-8 JSON bytes. Generated agricultural answers, account data access and module tool calls are outside this endpoint's contract. [Retrieval verification](RAG_RETRIEVAL.md#phase-123-runtime-and-citation-integrity)

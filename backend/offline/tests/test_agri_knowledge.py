@@ -11,9 +11,9 @@ from pydantic import ValidationError
 
 from offline.agri_knowledge.__main__ import audit, main
 from offline.agri_knowledge.acquire import AcquisitionError, acquire
-from offline.agri_knowledge.schema import Manifest, Source
+from app.modules.assistant.knowledge_records.schema import DEFAULT_MANIFEST, Manifest, Source
 
-MANIFEST = Path(__file__).parents[1] / "agri_knowledge" / "sources.json"
+MANIFEST = DEFAULT_MANIFEST
 PDF = b"%PDF-1.4\nSynthetic test payload only.\n%%EOF\n"
 HTML = b"<!doctype html><html><title>Synthetic test fixture only</title></html>"
 
