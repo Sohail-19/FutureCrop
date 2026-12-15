@@ -7,6 +7,6 @@ MODULE_REGISTRY = {
         (ModuleId.WEATHER, "AgriWeather Intelligence", 23, "available"),
         (ModuleId.MARKET, "Market Intelligence", 8, "partial"),
         (ModuleId.SCHEMES, "Government Schemes Advisor", 12, "partial"),
-        (ModuleId.ASSISTANT, "AI Farming Assistant", 11, "planned"),
+        (ModuleId.ASSISTANT, "AI Farming Assistant", 11, "partial"),
     )
 }

@@ -27,3 +27,29 @@ export function assistantReply(language: 'en' | 'hi' = 'en'): ChatReply {
     }],
   }
 }
+
+export const sampleChatTime = '2026-12-15T12:00:00Z'
+
+export const sampleContext = {
+  crop: 'wheat', state: 'IN-PB', soil_type: 'loamy', irrigation_method: null, stage: null, season: null, topic: 'soil',
+  provenance: { crop: 'conversation', state: 'conversation', soil_type: 'farm', topic: 'current' },
+  missing: [], farm: 'applied',
+} as const
+
+export function savedWheatReply(language: 'en' | 'hi'): ChatReply {
+  const response = assistantReply(language)
+  return {
+    ...response, persistence: 'saved', conversation_title: language === 'hi' ? 'पंजाब में गेहूँ' : 'Wheat in Punjab',
+    context: { ...sampleContext, missing: [] },
+    claims: [{ ...response.claims[0], evidence_id: 'pau-wheat-soils:en:1', crops: ['wheat'], scope: 'matched_region',
+      text: language === 'hi'
+        ? 'पंजाब में गेहूँ के लिए उपजाऊ मिट्टी अच्छी रहती है, जिसमें पानी आसानी से निकल जाए।'
+        : 'In Punjab, wheat generally does well in fertile soil that drains freely.',
+      limitations: [language === 'hi' ? 'Check your local soil test before making a decision for a specific field.' : 'Use a local soil test for a field-specific decision.'],
+    }],
+    citations: [{ ...response.citations[0], title: 'Wheat cultivation practices', publisher: 'Punjab Agricultural University',
+      url: 'https://pau.edu/content/ccil/pf/10.pdf#page=6', geography: { scope: 'state', countries: ['IN'], states: ['IN-PB'], regions: [] },
+      limitations: ['Check your local soil test and drainage.'],
+    }],
+  }
+}

@@ -14,9 +14,9 @@ Gemini assembles an answer by choosing and ordering up to three compatible revie
 
 The wheat question previously had generic soil guidance with no applicable wheat soil record. The rice question matched irrigation terms but surfaced generic sources because the crop-specific entry omitted direct irrigation wording. Live replay confirmed that both valid model drafts were discarded by the former first-position rule. The potato result led with a short forecast-screen summary. The updated corpus adds PAU wheat soils and CIP potato scouting, and expands the reviewed TNAU rice guidance and the Soil Health Card summary. [Punjab wheat guidance](https://pau.edu/content/ccil/pf/10.pdf#page=6) · [TNAU water management](https://agritech.tnau.ac.in/expert_system/paddy/cultivationpractices3.html) · [CIP late blight manual](https://cipotato.org/wp-content/uploads/2014/08/005446.pdf#page=17) · [PIB announcement](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2104471&lang=2&reg=48)
 
-Assistant consent and the transcript live in the authenticated React view. Changing language or theme preserves the draft and transcript. Navigating away, refreshing, signing out, changing accounts or starting a new conversation clears the conversation. Each turn retrieves evidence independently. Private profile reads, live module calls, persisted history, backend memory and voice are outside this phase.
+The authenticated workspace defaults to temporary chat. Theme and interface language preserve the draft, selected conversation and citation disclosures. Sign-out and account changes clear the browser's private state and cancel pending local operations. Conversation context supports follow-ups, with fresh retrieval for every substantive answer. Current-data requests still return typed requirements and links. Emergency poisoning copy directs users to immediate professional help. [India Emergency Response Support System](https://112.gov.in/)
 
-One request per user may run at a time. The request ledger stores keyed UID digests and transient v4 request IDs, with no prompts or answers. Global counters enforce generation concurrency and rolling minute/day ceilings per process, reset on restart and do not coordinate across instances. The provider still enforces shared project quota. In-flight cancellations may consume provider quota where Google already accepted the call. Emergency poisoning copy directs users to immediate medical help and India's 112 emergency number. [India Emergency Response Support System](https://112.gov.in/)
+One generation can run per user. Global counters enforce process-local concurrency and rolling minute/day ceilings. Restarting resets these counters. The provider also enforces its project quota. Browser cancellation can stop local work when a disconnect is observed. A call already accepted by Google can consume quota.
 
 ## Controlled answer evaluation
 
@@ -41,7 +41,7 @@ npm run test:e2e -- assistant.spec.ts
 | A2. RAG-Based Agricultural Knowledge Base | Reviewed SQLite release contains 41 sources and 82 chunks. Frozen retrieval cases and index integrity were rechecked. |
 | A3. Source Citations | Approved claim references and source limitations checked against live answers. Browser citation and readable geography behavior was verified with fixtures. |
 
-The module stays Planned and the overall 64-feature scope is unchanged.
+The scope remains 64 approved features. The table above records the Phase 13.1 acceptance baseline.
 
 
 ## Live answer evaluation
@@ -49,6 +49,32 @@ The module stays Planned and the overall 64-feature scope is unchanged.
 The two pre-correction probes returned HTTP 200 with schema-valid drafts. Both were discarded because the approved statements appeared in a different order. The corrected evaluation used the existing owner key and public agricultural questions with isolated local identity. The eight supported examples returned reviewed answers in English, Hindi and Hinglish. A field-specific urea request received a local safety response, the current mandi-price request linked to the market module, and the unrelated programming request abstained.
 
 Across the corrected runs, 12 requests reached Gemini. Nine returned validated answers, including a final rice check after restoring the harvest-drainage guidance. Three returned upstream HTTP 503 and recovered on one manual retry each. Three local burst-limit deferrals were handled in a later batch and never reached Google. No corrected provider draft was rejected. The evaluation checked claim text against the sources, complete citation sets, regional labels, missing field information and relevant cautions. These results describe the small set of reviewed prompts and observed provider behavior.
+
+
+## Private conversations and farm context
+
+Temporary mode sends an opaque random session ID. The server pairs it with a keyed identity digest and keeps up to 256 structured context records for 30 minutes of inactivity. A new temporary chat uses a fresh ID. The record contains only the latest approved crop, Indian state, topic or activity, season and stage. The raw transcript stays in the page until navigation, sign-out or refresh. A server restart clears temporary context. The resolver favors current explicit details, uses known pronouns and topic cues, asks for clarification when a reference is ambiguous, and clears incompatible crop, stage or regional information. A contextual question retrieves fresh approved evidence. Previous answers never enter the evidence set.
+
+Saved mode starts only when the user creates or opens a saved conversation. Admin Firestore stores each conversation in `users/{uid}/conversations/{id}`, with a transaction-maintained quota counter at `users/{uid}/assistant_private/history`. Each conversation contains its server-generated UUID, display title, timestamps, validated context, and a bounded binary JSON transcript. A transaction reserves a short lease before generation, then commits the user turn, validated answer, citation snapshots, context and activity timestamp together. No raw provider prompts or responses are stored. Known sensitive, injection, and medical-emergency submissions stay outside saved history. The Firebase identity controls every path. Browser Firestore access remains denied.
+
+One document contains the entire transcript, so deleting that conversation atomically removes all messages and their citation snapshots. An in-flight request cannot recreate a deleted conversation. A duplicate saved request ID returns the existing turn. The request fingerprint prevents reusing an ID for different input. A successful answer with a transient persistence failure appears as unsaved. The save-only endpoint mode can recover it for up to five minutes in the same process and never generates a second answer. The process cache retains up to 128 pending results, subject to deletion and expiry. A refresh can reopen persisted turns. If a process stops before an unsaved result commits, the result may be lost.
+
+History lists up to 10 titles per page and reads up to 10 turns per detail response. Limits are 20 saved conversations per account, 24 turn pairs per conversation, 512 input characters, 20 KiB per stored turn and 90 seconds per active lease. A conversation document therefore stays around 480 KiB of transcript data at maximum capacity, within Firestore's 1 MiB document limit. Firestore downloads one bounded conversation document before the server slices the requested turn page. Storage reads use collection projection for history lists and bounded transactions for writes. Users choose which conversation to delete when reaching a limit. Citation snapshots retain their original metadata. The UI identifies references that differ from the current approved catalog, have passed a year since verification, or need review because the index is unavailable. [Firestore limits](https://firebase.google.com/docs/firestore/quotas) · [Atomic transactions](https://firebase.google.com/docs/firestore/manage-data/transactions)
+
+Use my farm context is off for each new chat and each reopened conversation. A relevant question can read a projection of the owner's current crop list, broad state, season, soil type and irrigation method. A missing farm state can fall back to the farmer profile's state. Crop and region affect retrieval. Recognized stage and season can be included in the evidence request. Reported soil and irrigation details are shown as context. Soil measurements and profile objects stay outside the assistant and provider payload. The app never infers a single crop from multiple recognized saved crops. Changing the explicit crop or state can exclude an incompatible farm profile. Farm-derived values do not enter conversational memory, so switching off consent excludes them from subsequent requests.
+
+### Phase 13.2 verification
+
+A live temporary conversation used the existing Gemini project and the verified Phase 13.1 index. “I grow wheat in Punjab” updated context locally. “What soil is suitable for it?” inherited wheat and Punjab, made one provider request, and returned the reviewed PAU guidance with its citation. No Firebase or Firestore resources were touched during that probe. Tests with controlled Firebase identity and an isolated Firestore transaction adapter cover private CRUD, pagination, leases, retries, citation snapshots, deletion, stale-response protection and farm opt-in. Actual Owner-project Firestore acceptance remains pending.
+
+| Capability | Assessment |
+|---|---|
+| A4 Conversation context | Implemented. Controlled English, Hindi and Hinglish resolution cases and a live English follow-up passed. |
+| A5 Chat history | Implemented and tested with controlled storage. Live Firebase and Firestore acceptance pending. |
+| A10 Farm personalization | Implemented for available categorical fields with explicit opt-in. Controlled profile resolution passed. Live owner profile acceptance pending. |
+
+The registry reports Partially available. The overall five-module, 64-feature scope remains intact.
+
 
 ## Owner acceptance
 

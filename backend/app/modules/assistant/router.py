@@ -2,16 +2,21 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from fastapi.routing import APIRoute
 from starlette.concurrency import run_in_threadpool
 
 from ...core.auth import VerifiedIdentity, require_identity
 from ...core.errors import ErrorResponse
+from ...core.firestore import FirestoreOwner, firestore_owner, require_firestore_owner
 from ..schemas import ModuleId
 from ..status import create_status_router
 from .chat import ChatFailure
-from .chat_contracts import ChatAnswer, ChatAvailability, ChatRequest
+from .chat_contracts import ChatAnswer, ChatAvailability, ChatRequest, UUID4_PATTERN
+from .history import (
+    MAX_TURNS, PAGE_LIMIT, Conversation, ConversationPage, Deleted, FirestoreHistory,
+    HistoryError, HistoryPage, HistoryTurn, Rename,
+)
 from .knowledge import KnowledgeUnavailable
 from .knowledge_contracts import MAX_BODY_BYTES, KnowledgeRequest, KnowledgeStatus, RetrievalResponse
 
@@ -101,7 +106,14 @@ async def _wait_for_disconnect(request: Request) -> None:
 async def ask_assistant(body: ChatRequest, request: Request, response: Response,
                         identity: Annotated[VerifiedIdentity, Depends(require_identity)]) -> ChatAnswer:
     response.headers["Cache-Control"] = "no-store"
-    work = asyncio.create_task(request.app.state.assistant.ask(identity.uid, body))
+    owner = None
+    if body.conversation_id or body.use_farm_context:
+        try:
+            owner = firestore_owner(request, identity)
+        except HTTPException as error:
+            if error.status_code != 503 or body.conversation_id:
+                raise HTTPException(error.status_code, headers={"X-Assistant-Error": "history-unavailable"}) from None
+    work = asyncio.create_task(request.app.state.chat_sessions.ask(request.app.state.assistant, identity.uid, body, owner))
     disconnected = asyncio.create_task(_wait_for_disconnect(request))
     try:
         done, _ = await asyncio.wait((work, disconnected), return_when=asyncio.FIRST_COMPLETED)
@@ -109,8 +121,12 @@ async def ask_assistant(body: ChatRequest, request: Request, response: Response,
             raise HTTPException(499)
         return work.result()
     except ChatFailure as error:
-        headers = {"Retry-After": str(error.retry_after)} if error.retry_after else None
+        headers = {"Retry-After": str(error.retry_after)} if error.retry_after else {}
+        if error.reason:
+            headers["X-Assistant-Error"] = error.reason
         raise HTTPException(error.status, headers=headers) from None
+    except HistoryError as error:
+        raise history_failure(error) from None
     finally:
         for task in (work, disconnected):
             if not task.done():
@@ -119,3 +135,66 @@ async def ask_assistant(body: ChatRequest, request: Request, response: Response,
 
 
 router.include_router(chat)
+
+history_routes = APIRouter(prefix="/conversations", route_class=_BoundedAssistantRoute)
+Owner = Annotated[FirestoreOwner, Depends(require_firestore_owner)]
+ConversationId = Annotated[str, Path(pattern=UUID4_PATTERN)]
+Limit = Annotated[int, Query(ge=1, le=PAGE_LIMIT)]
+
+
+def history_failure(error: HistoryError) -> HTTPException:
+    headers = {"X-Assistant-Error": "history-unavailable"} if error.status == 503 else None
+    return HTTPException(error.status, headers=headers)
+
+
+@history_routes.get("", response_model=HistoryPage)
+async def history_list(owner: Owner, limit: Limit = PAGE_LIMIT,
+                       after: Annotated[str | None, Query(pattern=UUID4_PATTERN)] = None):
+    try:
+        return await FirestoreHistory(owner).list(limit, after)
+    except HistoryError as error:
+        raise history_failure(error) from None
+
+
+@history_routes.post("", response_model=Conversation, status_code=201)
+async def history_create(owner: Owner):
+    try:
+        return await FirestoreHistory(owner).create()
+    except HistoryError as error:
+        raise history_failure(error) from None
+
+
+@history_routes.get("/{conversation_id}", response_model=ConversationPage)
+async def history_read(conversation_id: ConversationId, owner: Owner, request: Request,
+                       limit: Limit = PAGE_LIMIT, before: Annotated[int | None, Query(ge=1, le=MAX_TURNS)] = None):
+    try:
+        saved = await FirestoreHistory(owner).read(conversation_id)
+    except HistoryError as error:
+        raise history_failure(error) from None
+    end = min(before - 1, len(saved.turns)) if before else len(saved.turns)
+    start = max(0, end - limit)
+    return ConversationPage(conversation=saved.summary, next_before=start + 1 if start else None,
+                            turns=tuple(HistoryTurn(id=turn.id, question=turn.question, answer=turn.answer,
+                                created_at=turn.created_at, review_citations=request.app.state.knowledge.review_citations(
+                                    turn.answer.citations)) for turn in saved.turns[start:end]))
+
+
+@history_routes.patch("/{conversation_id}", response_model=Conversation)
+async def history_rename(conversation_id: ConversationId, body: Rename, owner: Owner):
+    try:
+        return await FirestoreHistory(owner).rename(conversation_id, body.title)
+    except HistoryError as error:
+        raise history_failure(error) from None
+
+
+@history_routes.delete("/{conversation_id}", response_model=Deleted)
+async def history_delete(conversation_id: ConversationId, owner: Owner, request: Request):
+    try:
+        await FirestoreHistory(owner).delete(conversation_id)
+    except HistoryError as error:
+        raise history_failure(error) from None
+    request.app.state.chat_sessions.forget(owner.uid, conversation_id)
+    return Deleted()
+
+
+router.include_router(history_routes)

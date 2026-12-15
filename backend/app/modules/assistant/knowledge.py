@@ -5,6 +5,7 @@ import logging
 import re
 import sqlite3
 from collections.abc import Iterable
+from datetime import date, timedelta
 from pathlib import Path
 from threading import Lock
 from time import monotonic
@@ -183,6 +184,11 @@ class KnowledgeService:
     def close(self) -> None:
         if self._reader is not None:
             self._reader.close()
+
+    def review_citations(self, citations: tuple[CitationRecord, ...]) -> tuple[str, ...]:
+        cutoff = date.today() - timedelta(days=365)
+        return tuple(ref.citation_id for ref in citations if
+                     ref.verified_on < cutoff or ref.review_required or self._sources.get(ref.source_id) != ref)
 
     def retrieve(self, request: KnowledgeRequest) -> EvidenceContext:
         if self._reader is None or self._version is None:

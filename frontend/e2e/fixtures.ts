@@ -38,7 +38,7 @@ export const modules = [
   { id: 'weather', name: 'AgriWeather Intelligence', status: 'available', planned_features: 23 },
   { id: 'market', name: 'Market Intelligence', status: 'partial', planned_features: 8 },
   { id: 'schemes', name: 'Government Schemes Advisor', status: 'partial', planned_features: 12 },
-  { id: 'assistant', name: 'AI Farming Assistant', status: 'planned', planned_features: 11 },
+  { id: 'assistant', name: 'AI Farming Assistant', status: 'partial', planned_features: 11 },
 ] as const
 
 export const readinessPath = '/health/ready'

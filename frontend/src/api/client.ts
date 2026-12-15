@@ -56,7 +56,7 @@ async function readResponse<T>(
   const contentType = (response.headers.get('content-type') ?? '').split(';', 1)[0].trim()
   if (!jsonContentType.test(contentType)) {
     void response.body?.cancel().catch(() => undefined)
-    if (!response.ok) throw responseError(response.status, metadata.requestId)
+    if (!response.ok) throw responseError(response.status, metadata.requestId, undefined, metadata.assistantError)
     throw clientError('invalid_response', metadata)
   }
 
@@ -64,17 +64,17 @@ async function readResponse<T>(
   try {
     text = await response.text()
   } catch {
-    if (!response.ok) throw responseError(response.status, metadata.requestId)
+    if (!response.ok) throw responseError(response.status, metadata.requestId, undefined, metadata.assistantError)
     throw clientError('network', metadata)
   }
   let data: unknown
   try {
     data = JSON.parse(text)
   } catch {
-    if (!response.ok) throw responseError(response.status, metadata.requestId)
+    if (!response.ok) throw responseError(response.status, metadata.requestId, undefined, metadata.assistantError)
     throw clientError('invalid_response', metadata)
   }
-  if (!response.ok) throw responseError(response.status, metadata.requestId, data)
+  if (!response.ok) throw responseError(response.status, metadata.requestId, data, metadata.assistantError)
   if (!guard(data)) throw clientError('invalid_response', metadata)
   return data
 }
@@ -129,7 +129,9 @@ export async function requestJson<T>(
       throw clientError('network')
     }
     request.signal.throwIfAborted()
-    metadata = { status: response.status, requestId: readRequestId(response.headers.get('X-Request-ID')) }
+    const reason = response.headers.get('X-Assistant-Error')
+    metadata = { status: response.status, requestId: readRequestId(response.headers.get('X-Request-ID')),
+      ...(reason === 'provider-quota' || reason === 'history-unavailable' ? { assistantError: reason } : {}) }
     return readResponse(response, guard, metadata)
   }
 

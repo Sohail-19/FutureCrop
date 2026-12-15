@@ -15,6 +15,7 @@ from .core.errors import ErrorResponse, handle_http_exception, handle_request_va
 from .core.middleware import ApiCorsMiddleware, RequestIdMiddleware, UnexpectedErrorMiddleware
 from .modules.assistant.chat import ChatService
 from .modules.assistant.knowledge import KnowledgeService
+from .modules.assistant.sessions import ChatSessions
 from .modules.market.forecasts import ForecastRegistry, ForecastService
 from .modules.market.provider import create_ogd_client
 from .modules.market.repository import MarketRepository
@@ -56,6 +57,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
                         yield
                     finally:
                         try:
+                            await app.state.chat_sessions.close()
                             await app.state.assistant.close()
                         finally:
                             await run_in_threadpool(app.state.knowledge.close)
@@ -96,6 +98,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.scheme_catalog = SchemeCatalog.load()
     application.state.knowledge = KnowledgeService()
     application.state.assistant = ChatService(application.state.knowledge)
+    application.state.chat_sessions = ChatSessions()
     application.include_router(system_router)
     application.include_router(api_router)
     return application

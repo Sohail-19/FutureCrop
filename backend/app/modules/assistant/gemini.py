@@ -8,6 +8,7 @@ from typing import Protocol
 import httpx
 from pydantic import ValidationError
 
+from .context import Season, Stage
 from .chat_contracts import ApprovedClaim, ProviderResult, TokenUsage
 from .knowledge_records.terminology import QueryLanguage
 
@@ -66,6 +67,8 @@ class GenerationRequest:
     crops: tuple[str, ...]
     indian_states: tuple[str, ...]
     evidence: tuple[ApprovedClaim, ...]
+    growth_stage: Stage | None = None
+    season: Season | None = None
 
 
 class AnswerProvider(Protocol):
@@ -97,6 +100,8 @@ class GeminiProvider:
             "contents": [{"role": "user", "parts": [{"text": json.dumps({
                 "language": request.language, "agricultural_concepts": request.concepts,
                 "crops": request.crops, "indian_states": request.indian_states,
+                **({"growth_stage": request.growth_stage} if request.growth_stage else {}),
+                **({"season": request.season} if request.season else {}),
                 "reviewed_evidence": [item.model_dump(mode="json", exclude={"language"}) for item in request.evidence],
             }, ensure_ascii=False, separators=(",", ":"))}]}],
             "generationConfig": {

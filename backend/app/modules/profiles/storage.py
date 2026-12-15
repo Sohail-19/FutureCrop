@@ -47,6 +47,14 @@ class ProfileStorage:
         except Exception:
             raise self._unavailable("read") from None
 
+    async def read_fields(self, fields: tuple[str, ...], *, farm: bool = False) -> dict:
+        try:
+            async with timeout(_RPC_TIMEOUT):
+                snapshot = await self._document(farm).get(field_paths=fields, retry=None, timeout=_RPC_TIMEOUT)
+                return snapshot.to_dict() if snapshot.exists else {}
+        except Exception:
+            raise self._unavailable("read_context") from None
+
     async def save(self, draft: BaseModel, model: type[Profile], *, farm: bool = False) -> Profile:
         try:
             async with timeout(2 * _RPC_TIMEOUT):

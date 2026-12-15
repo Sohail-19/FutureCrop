@@ -11,7 +11,7 @@ EXPECTED_MODULES = {
     "weather": ("AgriWeather Intelligence", 23, "available"),
     "market": ("Market Intelligence", 8, "partial"),
     "schemes": ("Government Schemes Advisor", 12, "partial"),
-    "assistant": ("AI Farming Assistant", 11, "planned"),
+    "assistant": ("AI Farming Assistant", 11, "partial"),
 }
 
 

@@ -159,6 +159,13 @@ Bookmarks reuse the same default Firestore database, IAM, Admin ADC and `FUTUREC
 3. Sign out and confirm the private list clears and the catalog remains usable. Sign in as test account B. It must not see account A's bookmark. Save and remove the same scheme for B. Sign in again as A and verify A's bookmark is still present.
 4. Remove the test bookmark from A and confirm that both test accounts are clear. Restrict cleanup to these test bookmarks.
 
+
+## Owner verification for private Assistant history
+
+Use the existing Firebase project, Firestore default database, server-side ADC and `FUTURECROP_FIRESTORE_ENABLED=true`. Keep the deny-all browser rules. No new database, Firebase web variable or service plan is required. Private Assistant document writes need the same Admin document permissions as the existing profiles. A temporary conversation remains available when Firestore is disabled or unavailable. [Conversation storage and limits](AI_ASSISTANT.md#private-conversations-and-farm-context)
+
+With two authorized test accounts, create a saved chat in the first account, say “I grow wheat in Punjab,” then ask “What soil is suitable for it?” Confirm the Punjab wheat citation. Refresh, reopen the chat and rename it. Sign in as the second account and verify the chat is absent. Return to the first account and delete the test conversation. Check its transcript is gone and that temporary mode creates no saved row. Use a dedicated test farm to check explicit personalization, then turn it off and ask an unrelated question. The automated run used a controlled Firestore adapter. The separate live probe verified Gemini context and citations without accessing an owner's Firebase or farm records.
+
 ## Production and hosting
 
 Configure these values in the backend hosting environment. Replace the illustrative frontend origin with the exact approved origin of the deployed frontend.

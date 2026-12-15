@@ -16,10 +16,11 @@ from time import monotonic
 from starlette.concurrency import run_in_threadpool
 
 from ...core.config import Settings
+from .context import Resolution
 from .chat_contracts import ApprovedClaim, ChatAnswer, ChatAvailability, ChatRequest, LOCAL_MODULES, ModuleLink
 from .gemini import AnswerProvider, Draft, GeminiProvider, GenerationRequest, ProviderFailure, REVIEWED_MODELS
 from .knowledge import KnowledgeService, KnowledgeUnavailable
-from .knowledge_contracts import EvidenceContext, KnowledgeRequest, _PRIVATE
+from .knowledge_contracts import EvidenceContext, KnowledgeRequest, Region, _PRIVATE
 from .knowledge_routing import plan
 from .knowledge_records.processing import public_chunks
 from .knowledge_records.schema import DEFAULT_MANIFEST, Hazard, Manifest
@@ -85,6 +86,16 @@ _MESSAGES = {
         "अपने खेत में यूरिया की मात्रा तय करने के लिए मिट्टी की जाँच, फसल और उसकी अवस्था की जानकारी और स्थानीय कृषि सलाह ज़रूरी है।",
         "Kitni urea deni hai, yeh mitti ki jaanch, fasal aur uski stage par nirbhar hai. Apne ilaake ke krishi visheshagya se report dikhakar salah lein.",
     ),
+    "clarification": (
+        "Which crop or region do you mean? Give just the crop and a broad region if relevant.",
+        "आप किस फसल या क्षेत्र की बात कर रहे हैं? फसल का नाम और ज़रूरत हो तो सामान्य क्षेत्र बताएँ।",
+        "Aap kis fasal ya ilaake ki baat kar rahe hain? Fasal ka naam aur zaroorat ho toh bada ilaaka batayein.",
+    ),
+    "context_updated": (
+        "Got it. What would you like to know about this crop?",
+        "ठीक है। आप इस फसल के बारे में क्या जानना चाहते हैं?",
+        "Theek hai. Aap is fasal ke baare mein kya jaanna chahte hain?",
+    ),
     "limited_evidence": (
         "The reviewed sources do not provide enough evidence for this question. Try adding the crop, growth stage, or broad region.",
         "समीक्षा किए गए स्रोत इस प्रश्न के लिए पर्याप्त आधार नहीं देते। फसल, वृद्धि अवस्था या सामान्य क्षेत्र जोड़कर पूछें।",
@@ -104,10 +115,11 @@ _MESSAGES = {
 
 
 class ChatFailure(RuntimeError):
-    def __init__(self, status: int, retry_after: int | None = None):
+    def __init__(self, status: int, retry_after: int | None = None, reason: str | None = None):
         super().__init__("Assistant request could not be completed.")
         self.status = status
         self.retry_after = retry_after
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -144,7 +156,7 @@ class _Gate:
         self.inflight = 0
 
     @contextmanager
-    def request(self, uid: str, request_id: str):
+    def request(self, uid: str, request_id: str, *, deduplicate: bool = True):
         now = monotonic()
         key = hmac.new(self.salt, uid.encode(), hashlib.sha256).hexdigest()
         for owner, history in tuple(self.users.items()):
@@ -157,7 +169,7 @@ class _Gate:
         if key not in self.users and len(self.users) >= 1024:
             raise ChatFailure(429, 60)
         history = self.users.setdefault(key, deque())
-        if any(item == request_id for _, item in history):
+        if deduplicate and any(item == request_id for _, item in history):
             raise ChatFailure(409)
         if len(history) >= self.limits.user_minute:
             raise ChatFailure(429, 60)
@@ -327,10 +339,10 @@ class ChatService:
         if self._provider is not None:
             await self._provider.close()
 
-    async def ask(self, uid: str, body: ChatRequest) -> ChatAnswer:
+    async def ask(self, uid: str, body: ChatRequest, *, context: Resolution | None = None) -> ChatAnswer:
         if len(body.question) > self._limits.input_chars:
             raise ChatFailure(422)
-        with self._gate.request(uid, body.client_request_id):
+        with self._gate.request(uid, body.client_request_id, deduplicate=body.conversation_id is None):
             query = process_query(body.question)
             language = query.language if body.language == "auto" else body.language
             # Script preference is explicit for answers and independent of the application locale.
@@ -344,8 +356,20 @@ class ChatService:
             if navigation:
                 return ChatAnswer(status="navigation", language=language, message=_note("navigation", language),
                                   module_links=navigation)
-            request = KnowledgeRequest(question=body.question, language="hi" if language == "hi" else "en",
-                                       crop=body.crop, region=body.region)
+            if context and (context.ambiguous or context.declaration):
+                status = "clarification" if context.ambiguous else "context_updated"
+                return ChatAnswer(status=status, language=language, message=_note(status, language))
+            crop, region = body.crop, body.region
+            question = body.question
+            applied = context.applied if context else None
+            if context:
+                crop = context.applied.crop or crop
+                if context.applied.state:
+                    region = Region(state=context.applied.state)
+                question = context.query
+                query = process_query(question)
+            request = KnowledgeRequest(question=question, language="hi" if language == "hi" else "en",
+                                       crop=crop, region=region)
             try:
                 context = await run_in_threadpool(self._knowledge.retrieve, request)
             except KnowledgeUnavailable:
@@ -375,10 +399,11 @@ class ChatService:
             if self._provider is None:
                 raise ChatFailure(503)
             generation = GenerationRequest(
-                language=language, concepts=query.topics, crops=tuple(dict.fromkeys((*query.crops, *((body.crop,) if body.crop else ())))),
-                indian_states=tuple(dict.fromkeys((*query.states, *((body.region.state,) if body.region and
-                                                                    body.region.state in STATES else ())))),
+                language=language, concepts=query.topics, crops=(crop,) if crop else query.crops,
+                indian_states=(region.state,) if region and region.state in STATES else query.states,
                 evidence=choices,
+                growth_stage=applied.stage if applied else None,
+                season=applied.season if applied else None,
             )
             try:
                 with self._gate.generation():
@@ -389,7 +414,8 @@ class ChatService:
                 if error.reason == "invalid":
                     status = reply.status if reply.requirements else "limited_evidence"
                     return ChatAnswer(status=status, language=language, message=_note(status, language), **details)
-                raise ChatFailure({"quota": 429, "timeout": 504}.get(error.reason, 503), error.retry_after) from None
+                raise ChatFailure({"quota": 429, "timeout": 504}.get(error.reason, 503), error.retry_after,
+                                  "provider-quota" if error.reason == "quota" else None) from None
             claims, citations = _ground(draft, choices, context, language)
             if not claims:
                 status = reply.status if reply.requirements else "limited_evidence"

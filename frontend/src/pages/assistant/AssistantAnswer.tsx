@@ -31,7 +31,7 @@ function geographyLabel(geography: Citation['geography'], locale: string) {
   return [...new Set([...geography.regions, ...states, ...countries])].join(', ')
 }
 
-export function AssistantAnswer({ answer }: { answer: ChatReply }) {
+export function AssistantAnswer({ answer, reviewCitations = [] }: { answer: ChatReply; reviewCitations?: string[] }) {
   const { t, locale } = useLocale('assistant')
   const [expanded, setExpanded] = useState<string>()
   const safety = [...new Set([...answer.safety, ...answer.claims.flatMap((claim) => claim.safety)])]
@@ -67,7 +67,9 @@ export function AssistantAnswer({ answer }: { answer: ChatReply }) {
       </div>}
       {answer.message && (answer.status === 'emergency'
         ? <Alert variant="error"><p lang={tag}>{answer.message}</p></Alert>
-        : <p className="text-sm text-ink" lang={tag}>{answer.message}</p>)}
+        : answer.status === 'safety'
+          ? <Alert variant="warning"><p lang={tag}>{answer.message}</p></Alert>
+          : <p className="text-sm text-ink" lang={tag}>{answer.message}</p>)}
       {answer.missing_inputs.length > 0 && <p className="text-xs text-muted">
         <strong>{t('missing')}</strong>{' · '}{answer.missing_inputs.map((item) => t(item)).join(', ')}
       </p>}
@@ -89,7 +91,8 @@ export function AssistantAnswer({ answer }: { answer: ChatReply }) {
             <button type="button" aria-expanded={expanded === citation.citation_id}
               className="flex min-h-11 w-full items-center justify-between gap-2 py-2 text-start text-sm font-semibold text-action-ink"
               onClick={() => setExpanded((current) => current === citation.citation_id ? undefined : citation.citation_id)}>
-              <span lang="en">{citation.title}</span><Icon name="chevronDown" className="size-4" />
+              <span lang="en">{citation.title}</span>{reviewCitations.includes(citation.citation_id) &&
+                <span className="text-xs font-medium text-warning-ink">{t('citation_review')}</span>}<Icon name="chevronDown" className="size-4" />
             </button>
             {expanded === citation.citation_id && <div className="grid gap-1 pb-3 text-xs text-muted">
               <p><span lang="en">{citation.publisher}</span> · {t('verified', {

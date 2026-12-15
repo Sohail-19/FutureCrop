@@ -13,12 +13,16 @@ const review = join(frontendDirectory, 'test-results', 'phase-13.1-review')
 const assistantUrl = apiOrigin + '/api/v1/assistant/chat'
 const headers = {
   'access-control-allow-origin': devOrigin,
-  'access-control-allow-methods': 'POST',
+  'access-control-allow-methods': 'GET,POST,PATCH,DELETE',
   'access-control-allow-headers': 'authorization,content-type',
 }
 
 async function controlChat(page: Page, quotaFirst = false) {
   const questions: { question: string; language: AnswerLanguage }[] = []
+  await page.route(apiOrigin + '/api/v1/assistant/conversations', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 200, headers })
+    return route.fulfill({ json: { items: [], next_after: null }, headers })
+  })
   await page.route(assistantUrl + '/status', (route) => route.fulfill({ json: assistantAvailability, headers }))
   await page.route(assistantUrl, async (route) => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 200, headers })
@@ -93,7 +97,7 @@ test('controlled quota failure preserves the question and manual retry recovers'
   const questions = await controlChat(page, true)
   await page.goto('/assistant')
   const composer = page.getByRole('textbox', { name: english.question })
-  await page.getByRole('checkbox').check()
+  await page.getByRole('checkbox', { name: english.consent }).check()
   await composer.fill(assistantQuestion.en)
   await page.getByRole('button', { name: english.send }).click()
   await expect(page.getByText(english.quota)).toBeVisible()

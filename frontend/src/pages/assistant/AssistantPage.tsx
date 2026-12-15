@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
-import { answerLanguages, getAssistantAvailability, sendAssistantQuestion } from '../../api/assistant'
-import type { AnswerLanguage, ChatReply } from '../../api/assistant'
+import { answerLanguages, createConversation, deleteConversation, getAssistantAvailability, getConversation,
+  renameConversation, sendAssistantQuestion } from '../../api/assistant'
+import type { AnswerLanguage, ChatMode, ChatReply, ConversationSummary, SavedTurn } from '../../api/assistant'
 import { ApiError } from '../../api/errors'
 import { getModuleStatus } from '../../api/modules'
 import type { ReadOptions } from '../../api/client'
@@ -22,6 +23,8 @@ import type { ModuleNavigationItem } from '../../navigation/modules'
 import { BackToDashboard } from '../BackToDashboard'
 import { ModuleStatusBadge } from '../ModuleStatusBadge'
 import { AssistantAnswer } from './AssistantAnswer'
+import { AssistantContext, AssistantHistory } from './AssistantHistory'
+import { useAssistantHistory } from './useAssistantHistory'
 import './assistantLocale'
 
 const starters = [
@@ -30,7 +33,21 @@ const starters = [
 const sessionLimit = 30
 const loadModule = (options: ReadOptions) => getModuleStatus('assistant', options)
 
-type Turn = { id: string; question: string; answer: ChatReply }
+type Turn = { id: string; question: string; answer: ChatReply; review_citations?: string[];
+  request?: { language: AnswerLanguage; mode: ChatMode } }
+const savedTurn = (turn: SavedTurn): Turn => turn
+
+function sendNotice(error: unknown) {
+  if (!(error instanceof ApiError)) return 'provider_error'
+  if (error.assistantError === 'history-unavailable') return 'history_unavailable'
+  if (error.assistantError === 'provider-quota') return 'provider_quota'
+  if (error.status === 429) return 'quota'
+  if (error.status === 409) return 'duplicate'
+  if (error.status === 504 || error.kind === 'timeout') return 'timeout'
+  if (error.status === 422) return 'validation'
+  if (error.status === 401 || error.kind === 'authentication') return 'authentication_error'
+  return 'provider_error'
+}
 
 function AssistantConversation({ user }: { user: AuthUser }) {
   const { t } = useLocale('assistant')
@@ -38,6 +55,16 @@ function AssistantConversation({ user }: { user: AuthUser }) {
   const [consent, setConsent] = useState(false)
   const [answerLanguage, setAnswerLanguage] = useState<AnswerLanguage>('auto')
   const [draft, setDraft] = useState('')
+  const [selected, setSelected] = useState<ConversationSummary | null>(null)
+  const [temporary, setTemporary] = useState(() => crypto.randomUUID())
+  const [farm, setFarm] = useState(false)
+  const [before, setBefore] = useState<number | null>(null)
+  const [historyBusy, setHistoryBusy] = useState(false)
+  const [historyNotice, setHistoryNotice] = useState<string>()
+  const getIdToken = useCallback(() => user.getIdToken(), [user])
+  const history = useAssistantHistory(getIdToken)
+  const historyRequest = useRef<AbortController | null>(null)
+  const uncertain = useRef<{ signature: string; id: string } | null>(null)
   const [turns, setTurns] = useState<Turn[]>([])
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState<string>()
@@ -45,11 +72,13 @@ function AssistantConversation({ user }: { user: AuthUser }) {
   const composer = useRef<HTMLTextAreaElement>(null)
   const availability = state.status === 'success' ? state.data : undefined
   const maxLength = availability?.max_input_chars ?? 512
-  const canSend = availability?.status === 'configured' && consent && !pending && turns.length < sessionLimit
+  const canSend = availability?.status === 'configured' && consent && !pending && !historyBusy && (selected?.turn_count ?? turns.length) < (selected ? 24 : sessionLimit)
 
   useEffect(() => () => {
     active.current?.abort()
     active.current = null
+    historyRequest.current?.abort()
+    historyRequest.current = null
   }, [])
 
   function clearRequest() {
@@ -58,30 +87,91 @@ function AssistantConversation({ user }: { user: AuthUser }) {
     setPending(false)
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const question = draft.trim()
-    if (!canSend || !availability || !question || question.length > maxLength || active.current) return
+  function resetChat(conversation: ConversationSummary | null, messages: Turn[] = [], cursor: number | null = null) {
+    clearRequest()
+    uncertain.current = null
+    setSelected(conversation)
+    setTurns(messages)
+    setBefore(cursor)
+    setDraft('')
+    setFarm(false)
+    setNotice(undefined)
+    if (!conversation) setTemporary(crypto.randomUUID())
+    composer.current?.focus()
+  }
+
+  async function privateAction<T>(
+    operation: (signal: AbortSignal) => Promise<T>, apply: (data: T) => void, failureKey = 'history_error',
+  ) {
+    if (historyRequest.current) return
+    const controller = new AbortController()
+    historyRequest.current = controller
+    setHistoryBusy(true)
+    setHistoryNotice(undefined)
+    try {
+      const result = await operation(controller.signal)
+      if (historyRequest.current === controller) apply(result)
+    } catch (error) {
+      if (historyRequest.current === controller) setHistoryNotice(error instanceof ApiError && error.status === 503
+        ? 'history_unavailable' : failureKey)
+    } finally {
+      if (historyRequest.current === controller) {
+        historyRequest.current = null
+        setHistoryBusy(false)
+      }
+    }
+  }
+
+  function openSaved(id: string, previous?: number) {
+    if (!previous) clearRequest()
+    void privateAction((signal) => getConversation(id, { signal, getIdToken }, previous), (response) => {
+      if (previous) {
+        setTurns((current) => [...response.turns.map(savedTurn).filter((turn) => !current.some(({ id }) => id === turn.id)), ...current])
+        setBefore(response.next_before)
+      } else {
+        resetChat(response.conversation, response.turns.map(savedTurn), response.next_before)
+      }
+    })
+  }
+
+  async function submit(event?: FormEvent<HTMLFormElement>, retry?: Turn) {
+    event?.preventDefault()
+    const question = retry?.question ?? draft.trim()
+    if (!availability || !consent || !question || question.length > maxLength || pending || historyBusy || active.current ||
+        (!retry && !canSend) || (retry && !retry.request)) return
     const controller = new AbortController()
     active.current = controller
     setPending(true)
     setNotice(undefined)
+    const language = retry?.request?.language ?? answerLanguage
+    const mode = retry?.request?.mode ?? {
+      ...(selected ? { conversation_id: selected.id } : { temporary_id: temporary }), use_farm_context: farm,
+    }
+    const signature = JSON.stringify([question, language, mode])
+    const id = retry?.id ?? (uncertain.current?.signature === signature ? uncertain.current.id : crypto.randomUUID())
     try {
-      const id = crypto.randomUUID()
-      const answer = await sendAssistantQuestion(question, answerLanguage, id, () => user.getIdToken(), {
-        signal: controller.signal, timeoutMs: (availability.timeout_seconds + 5) * 1000,
-      })
+      const answer = await sendAssistantQuestion(question, language, id, getIdToken, {
+        signal: controller.signal, timeoutMs: (availability.timeout_seconds + (selected || farm ? 35 : 5)) * 1000,
+      }, retry ? { ...mode, save_only: true } : mode)
       if (active.current !== controller) return
-      setTurns((previous) => [...previous, { id, question: answer.status === 'privacy' ? '' : question, answer }])
-      setDraft('')
+      uncertain.current = null
+      const turn = { id, question: answer.status === 'privacy' ? '' : question, answer, request: { language, mode } }
+      setTurns((previous) => previous.some((entry) => entry.id === id)
+        ? previous.map((entry) => entry.id === id ? turn : entry) : [...previous, turn])
+      if (!retry) setDraft('')
+      if (selected && answer.persistence === 'saved') {
+        const next = { ...selected, title: answer.conversation_title ?? selected.title, turn_count: Math.min(24, selected.turn_count + 1) }
+        setSelected(next)
+        history.upsert(next)
+      }
     } catch (error) {
       if (active.current !== controller) return
-      setNotice(error instanceof ApiError
-        ? error.status === 429 ? 'quota' : error.status === 409 ? 'duplicate' :
-          error.status === 504 || error.kind === 'timeout' ? 'timeout' :
-          error.status === 422 ? 'validation' : error.status === 401 || error.kind === 'authentication'
-            ? 'authentication_error' : 'provider_error'
-        : 'provider_error')
+      if (!retry && selected && error instanceof ApiError && (error.kind === 'network' || error.kind === 'timeout')) {
+        uncertain.current = { id, signature }
+      } else {
+        uncertain.current = null
+      }
+      setNotice(retry ? 'save_retry_failed' : sendNotice(error))
     } finally {
       if (active.current === controller) {
         active.current = null
@@ -92,11 +182,11 @@ function AssistantConversation({ user }: { user: AuthUser }) {
 
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2.35fr)_minmax(16rem,1fr)]">
-      <Card surface="elevated" aria-label={t('workspace')} className="min-w-0 overflow-hidden"
+      <Card surface="elevated" aria-label={t('workspace')} className="order-2 min-w-0 xl:order-first"
         header={<div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2>{t('workspace')}</h2>
-            <p className="text-xs text-muted">{t('session')}</p>
+            <h2 className="wrap-anywhere">{selected?.title || t('workspace')}</h2>
+            <p className="text-xs text-muted">{t(selected ? 'saved_mode' : 'session')}</p>
           </div>
           <div className="flex max-w-full flex-wrap items-end gap-2">
             <Select label={t('language')} value={answerLanguage}
@@ -105,13 +195,8 @@ function AssistantConversation({ user }: { user: AuthUser }) {
                 const selected = answerLanguages.find((item) => item === target.value)
                 if (selected) setAnswerLanguage(selected)
               }} />
-            <Button size="sm" variant="outline" onClick={() => {
-              clearRequest()
-              setTurns([])
-              setDraft('')
-              setNotice(undefined)
-              composer.current?.focus()
-            }}>{t('new')}</Button>
+            <Button size="sm" variant="outline" disabled={historyBusy} onClick={() => resetChat(null)}>{t('new')}</Button>
+            {!!turns.length && <Button size="sm" variant="ghost" onClick={() => composer.current?.focus()}>{t('jump_composer')}</Button>}
           </div>
         </div>}>
         {state.status === 'loading' && <Spinner label={t('checking')} />}
@@ -120,26 +205,34 @@ function AssistantConversation({ user }: { user: AuthUser }) {
             <Button size="sm" variant="ghost" onClick={refresh}>{t('retry')}</Button>
           </Alert>
         )}
+        {historyBusy && <Spinner label={t('history_loading')} />}
+        {before && selected && <Button size="sm" variant="ghost" disabled={historyBusy || pending}
+          onClick={() => openSaved(selected.id, before)}>{t('older_turns')}</Button>}
         {turns.length === 0 && <div className="grid justify-items-center gap-3 py-5 text-center sm:py-8">
           <span className="domain-mark grid size-14 place-items-center rounded-panel"><Icon name="assistant" className="size-7" /></span>
           <h3>{t('welcome')}</h3>
           <p className="max-w-prose text-sm text-muted">{t('welcome_note')}</p>
         </div>}
         <div role="log" aria-label={t('workspace')} className="space-y-5 rounded-control">
-          {turns.map(({ id, question, answer }) => (
-            <div key={id} className="grid gap-3">
+          {turns.map((turn) => (
+            <div key={turn.id} className="grid gap-3">
               <div className="ms-auto max-w-[88%] rounded-panel rounded-ee-none bg-secondary-soft px-4 py-3 text-action-ink">
                 <p className="mb-1 text-xs font-bold">{t('you')}</p>
-                <p className="text-sm whitespace-pre-wrap wrap-anywhere" dir="auto">{question || t('withheld')}</p>
+                <p className="text-sm whitespace-pre-wrap wrap-anywhere" dir="auto">{turn.question || t('withheld')}</p>
               </div>
-              <AssistantAnswer answer={answer} />
+              <AssistantAnswer answer={turn.answer} reviewCitations={turn.review_citations} />
+              {turn.answer.persistence === 'not_saved' && <div className="flex flex-wrap items-center gap-2 text-sm" role="status">
+                <span>{t('not_saved')}</span>
+                {turn.answer.save_retryable && turn.request && <Button size="sm" variant="outline" disabled={pending || historyBusy || !consent}
+                  onClick={() => void submit(undefined, turn)}>{t('retry_save')}</Button>}
+              </div>}
             </div>
           ))}
         </div>
         <div className="mt-3 empty:hidden" role="status">
           {pending && <span className="flex items-center gap-2 text-sm text-muted"><Spinner decorative />{t('pending')}</span>}
           {notice && <Alert variant={notice === 'cancelled' ? 'info' : 'warning'}>{t(notice)}</Alert>}
-          {turns.length >= sessionLimit && <Alert variant="info">{t('session_limit')}</Alert>}
+          {(selected?.turn_count ?? turns.length) >= (selected ? 24 : sessionLimit) && <p className="text-sm text-muted">{t('session_limit')}</p>}
         </div>
         <form onSubmit={(event) => { void submit(event) }} className="mt-4 grid gap-2 border-t border-line pt-4">
           <div className="rounded-control border border-line bg-surface px-3 py-2">
@@ -157,9 +250,12 @@ function AssistantConversation({ user }: { user: AuthUser }) {
               {t('consent')}
             </label>
           </div>
+          {!!turns.length && turns.at(-1)?.answer.context?.crop && <Button size="sm" variant="ghost" disabled={pending}
+            className="justify-self-start" aria-label={t('follow_up_label')}
+            onClick={() => { setDraft(t('follow_up')); composer.current?.focus() }}>{t('follow_up')}</Button>}
           <label htmlFor="assistant-question" className="text-sm font-semibold">{t('question')}</label>
           <textarea id="assistant-question" ref={composer} value={draft} placeholder={t('placeholder')}
-            maxLength={maxLength} rows={2} readOnly={pending} dir="auto" className="field-control min-h-[5rem] resize-y"
+            maxLength={maxLength} rows={2} readOnly={pending || historyBusy} dir="auto" className="field-control min-h-[5rem] resize-y"
             onChange={({ target }) => setDraft(target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -177,8 +273,26 @@ function AssistantConversation({ user }: { user: AuthUser }) {
           </div>
         </form>
       </Card>
-      <aside className="grid gap-4 min-w-0">
-        <Card>
+      <aside className="order-1 grid min-w-0 gap-4 xl:order-last">
+        <AssistantHistory history={history} selected={selected} busy={historyBusy || pending} notice={historyNotice}
+          onNewSaved={() => void privateAction((signal) => createConversation({ getIdToken, signal }), (item) => {
+            history.upsert(item); resetChat(item)
+          }, 'create_failed')}
+          onTemporary={() => resetChat(null)} onOpen={(id) => openSaved(id)}
+          onRename={(title) => {
+            if (!selected) return
+            void privateAction((signal) => renameConversation(selected.id, title, { getIdToken, signal }), (renamed) => {
+              history.upsert(renamed); setSelected(renamed)
+            })
+          }}
+          onDelete={() => {
+            if (!selected) return
+            void privateAction((signal) => deleteConversation(selected.id, { getIdToken, signal }), () => {
+              history.remove(selected.id); resetChat(null)
+            })
+          }} />
+        <AssistantContext value={turns.at(-1)?.answer.context} enabled={farm} onToggle={setFarm} />
+        <Card className="hidden xl:block">
           <h2 className="text-base">{t('starter_title')}</h2>
           <ul className="mt-2 grid gap-2">
             {starters.map(([key, icon]) => (

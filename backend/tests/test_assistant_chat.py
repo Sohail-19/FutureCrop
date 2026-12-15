@@ -65,7 +65,7 @@ def make_client(released_index, monkeypatch):
             assert config["responseMimeType"] == "application/json"
             assert config["responseJsonSchema"]["properties"]["claims"]["maxItems"] == 3
             context = json.loads(payload["contents"][0]["parts"][0]["text"])
-            assert set(context) == {"agricultural_concepts", "crops", "indian_states", "language", "reviewed_evidence"}
+            assert set(context) - {"growth_stage", "season"} == {"agricultural_concepts", "crops", "indian_states", "language", "reviewed_evidence"}
             assert len(context["reviewed_evidence"]) <= 5
             requests.append(context)
             return await callback(context) if callback else generated(approve(context))

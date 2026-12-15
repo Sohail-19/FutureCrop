@@ -319,7 +319,7 @@ The backend uses `users/{uid}/saved_schemes/{scheme_id}` in the default Firestor
 
 ## Assistant knowledge retrieval
 
-The module registry remains Planned. `GET /api/v1/assistant/knowledge/status` is public and returns HTTP 200 with `status: available` and the approved index version, schema, build timestamp, latest source verification date and coverage counts. An absent or unverified release returns `status: unavailable` with `index: null`. Internal paths, failed integrity values, and account status are outside this response.
+The registry reports Partially available. `GET /api/v1/assistant/knowledge/status` is public and returns HTTP 200 with `status: available` and the approved index version, schema, build timestamp, latest source verification date and coverage counts. An absent or unverified release returns `status: unavailable` with `index: null`. Internal paths, failed integrity values, and account status are outside this response.
 
 `POST /api/v1/assistant/knowledge/retrieve` is for controlled integration. It requires a verified Firebase bearer token and a configured index. Use HTTPS in production. CORS is limited to the configured origins and POST with Content-Type and Authorization. Successful requests use `Cache-Control: no-store`. The application keeps the question transient and leaves it out of the HTTP response and application logs.
 
@@ -376,3 +376,20 @@ A successful result includes `status`, `language`, a nullable localized `message
 | `privacy`, `policy`, `safety`, `emergency` | Local boundary response. Revise private or unsupported requests, or seek the indicated help. |
 
 The shared error envelope covers 401 for invalid sign-in, 409 for a duplicate or active request, 413 for an oversized body, 422 for invalid input, 429 for usage limits, 503 for unavailable knowledge or generation, and 504 for a timeout. Where available, quota responses include a bounded `Retry-After`. Server-observed disconnects cancel outstanding work. The browser permits manual retry and never silently retries provider calls. [Configuration](CONFIGURATION.md#gemini-developer-api)
+
+
+### Conversation context and private history
+
+Chat accepts an optional UUIDv4 `temporary_id` or `conversation_id`, and an explicit boolean `use_farm_context`. Omit both identifiers for a standalone turn. A temporary identifier is scoped to the authenticated UID. A saved identifier must resolve within that same owner's Firestore collection. `context` in the reply contains approved applied fields, origins (`current`, `conversation`, `farm`), missing fields and farm availability. `context_updated` acknowledges a context-setting statement. `clarification` asks the farmer to resolve an ambiguous reference.
+
+`persistence` is `temporary`, `saved` or `not_saved`. A recoverable write failure also sets `save_retryable`. Retry saving with the same request ID and original body plus `save_only: true`. That mode returns the previously saved turn or attempts to finish the pending write. It never reissues generation. A provider 429 may return the safe `X-Assistant-Error: provider-quota` header. A history dependency 503 may return `X-Assistant-Error: history-unavailable`. Configured origins can read those headers.
+
+| Method and route | Result |
+|---|---|
+| `GET /api/v1/assistant/conversations` | Title page with `items` and nullable `next_after`. Accepts `limit` (1–10) and `after` (the last returned UUID). |
+| `POST /api/v1/assistant/conversations` | Creates an empty saved conversation. Returns HTTP 201 with UUID, nullable title, timestamps and turn count. |
+| `GET /api/v1/assistant/conversations/{id}` | Returns metadata, up to ten chronological turn pairs, and nullable `next_before`. Use that value as `before` for earlier turns. Each stored turn includes a snapshot of its citations and any `review_citations` IDs. |
+| `PATCH /api/v1/assistant/conversations/{id}` | Renames an owned conversation with a private `title` up to 80 characters. |
+| `DELETE /api/v1/assistant/conversations/{id}` | Deletes the owned conversation and embedded messages atomically. Returns `{"deleted": true}`. |
+
+All history routes require verified Firebase identity and Firestore Admin access. Successful private responses use `Cache-Control: no-store`. Unknown or non-owned conversations return 404. Active reservations, mismatched retry inputs and capacity limits return 409. History cannot be accessed from Firestore in the browser. [Storage and resource limits](AI_ASSISTANT.md#private-conversations-and-farm-context)

@@ -106,6 +106,10 @@ async def handle_http_exception(request: Request, exc: HTTPException) -> Respons
         name: value for name, value in (exc.headers or {}).items()
         if name.lower() in allowed and all(32 <= ord(character) <= 126 for character in value)
     }
+    if request.url.path.startswith("/api/v1/assistant/"):
+        kind = (exc.headers or {}).get("X-Assistant-Error")
+        if (exc.status_code, kind) in {(429, "provider-quota"), (503, "history-unavailable")}:
+            headers["X-Assistant-Error"] = kind
     return _error_response(request, exc.status_code, headers)
 
 

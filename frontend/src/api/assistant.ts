@@ -9,7 +9,7 @@ type ReplyLanguage = Exclude<AnswerLanguage, 'auto'>
 const states = ['configured', 'disabled', 'unconfigured', 'knowledge_unavailable'] as const
 const outcomes = [
   'answered', 'mixed', 'greeting', 'navigation', 'live_data_required', 'additional_information_required',
-  'limited_evidence', 'privacy', 'safety', 'emergency', 'policy',
+  'limited_evidence', 'privacy', 'safety', 'emergency', 'policy', 'clarification', 'context_updated',
 ] as const
 const hazards = ['pesticides', 'fertilizer_dosage', 'chemical_mixing', 'disease_treatment', 'severe_weather',
   'financial_decisions', 'government_eligibility'] as const
@@ -39,8 +39,25 @@ type Claim = {
   scope: 'general_background' | 'matched_region' | 'check_local_applicability'
   safety: AssistantHazard[]
 }
+export const contextFields = ['crop', 'state', 'topic', 'stage', 'season', 'soil_type', 'irrigation_method'] as const
+type ContextField = typeof contextFields[number]
+export type AppliedContext = Partial<Record<ContextField, string | null>> & {
+  provenance: Partial<Record<ContextField, 'current' | 'conversation' | 'farm'>>
+  missing: ContextField[]
+  farm: 'off' | 'applied' | 'no_relevant_fields' | 'unavailable'
+}
+export type ConversationSummary = { id: string; title: string | null; created_at: string; updated_at: string; turn_count: number }
+export type SavedTurn = { id: string; question: string; answer: ChatReply; created_at: string; review_citations: string[] }
+export type HistoryPage = { items: ConversationSummary[]; next_after: string | null }
+export type ConversationPage = { conversation: ConversationSummary; turns: SavedTurn[]; next_before: number | null }
+export type ChatMode = { conversation_id?: string; temporary_id?: string; use_farm_context?: boolean; save_only?: boolean }
+
 export type ChatReply = {
   status: typeof outcomes[number]
+  context?: AppliedContext | null
+  persistence?: 'temporary' | 'saved' | 'not_saved'
+  conversation_title?: string | null
+  save_retryable?: boolean
   language: ReplyLanguage
   message: string | null
   claims: Claim[]
@@ -88,9 +105,22 @@ function isClaim(value: unknown): value is Claim {
     member(['general_background', 'matched_region', 'check_local_applicability'], value.scope)
 }
 
+function isContext(value: unknown): value is AppliedContext {
+  if (!isRecord(value) || !isRecord(value.provenance) || !Array.isArray(value.missing) ||
+      !value.missing.every((field) => member(contextFields, field)) ||
+      !member(['off', 'applied', 'no_relevant_fields', 'unavailable'], value.farm)) return false
+  return contextFields.every((field) => value[field] === null || (isText(value[field]) && value[field].length <= 48)) &&
+    Object.entries(value.provenance).every(([field, origin]) => member(contextFields, field) &&
+      member(['current', 'conversation', 'farm'], origin))
+}
+
 function isChatReply(value: unknown): value is ChatReply {
   if (!isRecord(value) || !member(outcomes, value.status) || !member(['en', 'hi', 'hinglish'], value.language) ||
       (value.message !== null && !isText(value.message)) ||
+      (value.context != null && !isContext(value.context)) ||
+      (value.persistence !== undefined && !member(['saved', 'temporary', 'not_saved'], value.persistence)) ||
+      (value.conversation_title != null && !isText(value.conversation_title)) ||
+      (value.save_retryable !== undefined && typeof value.save_retryable !== 'boolean') ||
       !Array.isArray(value.claims) || value.claims.length > 3 || !value.claims.every(isClaim) ||
       !Array.isArray(value.citations) || value.citations.length > 36 || !value.citations.every(isCitation) ||
       !Array.isArray(value.safety) || !value.safety.every((item) => member(hazards, item)) || !stringList(value.missing_inputs) || !Array.isArray(value.module_links)) return false
@@ -114,10 +144,62 @@ export function getAssistantAvailability(options?: ReadOptions) {
 }
 
 export function sendAssistantQuestion(
-  question: string, language: AnswerLanguage, requestId: string, getIdToken: () => Promise<string>, options: ReadOptions,
+  question: string, language: AnswerLanguage, requestId: string, getIdToken: () => Promise<string>, options: ReadOptions, mode: ChatMode = {},
 ) {
   return requestJson('/api/v1/assistant/chat', isChatReply, {
     ...options, method: 'POST', getIdToken,
-    json: { question, language, client_request_id: requestId, privacy_acknowledged: true },
+    json: { question, language, client_request_id: requestId, privacy_acknowledged: true, ...mode },
   })
+}
+
+const historyPath = '/api/v1/assistant/conversations'
+const uuid = (value: unknown): value is string => typeof value === 'string' &&
+  /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value)
+const timestamp = (value: unknown) => typeof value === 'string' && value.length <= 48 && Number.isFinite(Date.parse(value))
+
+function isConversation(value: unknown): value is ConversationSummary {
+  return isRecord(value) && uuid(value.id) && (value.title === null || (isText(value.title) && value.title.length <= 80)) &&
+    timestamp(value.created_at) && timestamp(value.updated_at) && typeof value.turn_count === 'number' &&
+    Number.isInteger(value.turn_count) && value.turn_count >= 0 && value.turn_count <= 24
+}
+
+function isHistoryPage(value: unknown): value is HistoryPage {
+  return isRecord(value) && Array.isArray(value.items) && value.items.length <= 10 && value.items.every(isConversation) &&
+    (value.next_after === null || uuid(value.next_after))
+}
+
+function isSavedTurn(value: unknown): value is SavedTurn {
+  if (!isRecord(value) || !uuid(value.id) || !isText(value.question) || value.question.length > 512 ||
+      !timestamp(value.created_at) || !isChatReply(value.answer) || !stringList(value.review_citations)) return false
+  const ids = new Set(value.answer.citations.map((ref) => ref.citation_id))
+  return value.review_citations.every((id) => ids.has(id))
+}
+
+function isConversationPage(value: unknown): value is ConversationPage {
+  return isRecord(value) && isConversation(value.conversation) && Array.isArray(value.turns) && value.turns.length <= 10 &&
+    value.turns.every(isSavedTurn) && (value.next_before === null || (typeof value.next_before === 'number' &&
+      Number.isInteger(value.next_before) && value.next_before > 0 && value.next_before <= 24))
+}
+
+type PrivateRequest = ReadOptions & { getIdToken: () => Promise<string> }
+
+export function listConversations(options: PrivateRequest, after?: string) {
+  return requestJson(historyPath, isHistoryPage, { ...options, query: { after } })
+}
+
+export function createConversation(options: PrivateRequest) {
+  return requestJson(historyPath, isConversation, { ...options, method: 'POST' })
+}
+
+export function getConversation(id: string, options: PrivateRequest, before?: number) {
+  return requestJson(historyPath + '/' + id, isConversationPage, { ...options, query: { before } })
+}
+
+export function renameConversation(id: string, title: string, options: PrivateRequest) {
+  return requestJson(historyPath + '/' + id, isConversation, { ...options, method: 'PATCH', json: { title } })
+}
+
+export function deleteConversation(id: string, options: PrivateRequest) {
+  return requestJson(historyPath + '/' + id, (value): value is { deleted: true } => isRecord(value) && value.deleted === true,
+    { ...options, method: 'DELETE' })
 }
