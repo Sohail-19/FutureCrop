@@ -13,6 +13,7 @@ from .core.auth import firebase_admin_app
 from .core.config import Settings, load_settings
 from .core.errors import ErrorResponse, handle_http_exception, handle_request_validation
 from .core.middleware import ApiCorsMiddleware, RequestIdMiddleware, UnexpectedErrorMiddleware
+from .modules.assistant.chat import ChatService
 from .modules.assistant.knowledge import KnowledgeService
 from .modules.market.forecasts import ForecastRegistry, ForecastService
 from .modules.market.provider import create_ogd_client
@@ -49,11 +50,15 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
                         await run_in_threadpool(ForecastRegistry.load, settings), repository,
                     )
                     app.state.knowledge = await run_in_threadpool(KnowledgeService.load, settings)
+                    app.state.assistant = ChatService.configure(settings, app.state.knowledge)
                     try:
                         logger.info("FutureCrop API started.")
                         yield
                     finally:
-                        await run_in_threadpool(app.state.knowledge.close)
+                        try:
+                            await app.state.assistant.close()
+                        finally:
+                            await run_in_threadpool(app.state.knowledge.close)
                 finally:
                     try:
                         await market.close()
@@ -90,6 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.firebase_auth = None
     application.state.scheme_catalog = SchemeCatalog.load()
     application.state.knowledge = KnowledgeService()
+    application.state.assistant = ChatService(application.state.knowledge)
     application.include_router(system_router)
     application.include_router(api_router)
     return application

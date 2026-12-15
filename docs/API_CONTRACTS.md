@@ -36,6 +36,8 @@ The React application shell and module pages use the modular FastAPI backend for
 | `GET /api/v1/assistant/status` | AI Farming Assistant module metadata |
 | `GET /api/v1/assistant/knowledge/status` | Public status of the approved knowledge release |
 | `POST /api/v1/assistant/knowledge/retrieve` | Bearer-protected evidence retrieval for controlled integration |
+| `GET /api/v1/assistant/chat/status` | Public configuration and approved knowledge availability |
+| `POST /api/v1/assistant/chat` | Bearer-protected, evidence-grounded agricultural chat |
 
 For example, AgriWeather Intelligence returns `{"id":"weather","name":"AgriWeather Intelligence","status":"available","planned_features":23}`. Crop Intelligence reports `partial`, shown as Partially available in the UI. Its regional screening, soil analysis, fertilizer guidance and comparison are available. Production model prediction stays blocked. Market Intelligence also reports `partial`. It offers official reports, evidence-based insights and financial calculators. Public price forecasts and uncertainty ranges remain gated. Government Schemes Advisor reports `partial` with the curated directory, deterministic screening and private bookmarks. Coverage, incomplete official guidance and live bookmark verification are documented separately. AI Farming Assistant reports `planned`. Each module status agrees with discovery. The backend registry is authoritative for the approved feature counts exposed under the existing `planned_features` field. Readiness covers the local application and does not probe the forecast provider.
 
@@ -232,7 +234,7 @@ Read-only, ownership, and unknown fields in a PUT body return 422. Farm response
 
 The server generates a fresh 32-character lowercase hexadecimal request ID independently of incoming request headers. It returns the ID in `X-Request-ID` and repeats it in the error body when there is one. The application logger records the same ID for unexpected failures and omits the request body, target, credentials, and exception detail. Disable or sanitize access logs in the server and hosting infrastructure separately. The local Uvicorn command disables raw access logging.
 
-Configured origins may preflight GET, PUT and DELETE under the default policy, with `Content-Type` and `Authorization` in addition to browser-safelisted headers. PUT and DELETE are implemented only on the corresponding profile routes. Only the exact paths `/api/v1/crop/suitability`, `/api/v1/crop/soil-health`, `/api/v1/crop/fertilizer-advice` and `/api/v1/market/decision` permit preflight POST with `Content-Type` and browser-safelisted headers. Allowed origins can read `X-Request-ID` on application responses, including handled 500 responses. Credentialed CORS is disabled. Disallowed origins receive no origin permission. Starlette returns plain-text preflight responses. Those responses carry a request ID when they pass through the app's request-ID middleware. [Environment configuration](CONFIGURATION.md) · [Starlette CORS middleware](https://starlette.dev/middleware/#corsmiddleware)
+Configured origins may preflight GET, PUT and DELETE under the default policy, with `Content-Type` and `Authorization` in addition to browser-safelisted headers. PUT and DELETE are implemented only on the corresponding profile routes. Only the exact paths `/api/v1/crop/suitability`, `/api/v1/crop/soil-health`, `/api/v1/crop/fertilizer-advice` and `/api/v1/market/decision` permit preflight POST with `Content-Type` and browser-safelisted headers. The exact assistant knowledge retrieval and chat paths also allow POST with both `Content-Type` and `Authorization`. Allowed origins can read `X-Request-ID` on application responses, including handled 500 responses. Credentialed CORS is disabled. Disallowed origins receive no origin permission. Starlette returns plain-text preflight responses. Those responses carry a request ID when they pass through the app's request-ID middleware. [Environment configuration](CONFIGURATION.md) · [Starlette CORS middleware](https://starlette.dev/middleware/#corsmiddleware)
 
 Server or proxy failures outside the application boundary, malformed HTTP rejected before routing, and startup failures may have neither an envelope nor a request ID. If a response has already started when a failure occurs, the server cannot change its status or replace it with an envelope. The application records a sanitized failure and the transport can end the response.
 
@@ -345,3 +347,32 @@ Only the question is required. It can contain up to 512 characters, within a 4,0
 The response carries an opaque `query_id`, detected and requested response languages, bounded evidence and citations, `requirements`, `missing_inputs`, safety flags, index version and the measured evidence budget. Evidence carries stable chunk and source IDs, applicability, crop and geography, stages, limitations, safety and verification metadata. Citation records consolidate publisher references by stable ID. Internal records link to official evidence without inventing a URL for a local file. Only verified locators are returned. Publisher-indexed excerpts omit page and section claims.
 
 Each module requirement names a typed operation and unresolved inputs. Some operations need a fresh result even when their known fields are complete. Mixed requests may return separate educational evidence. Future orchestration needs to validate tool arguments before using them. Evidence and citation records together are limited to 12,288 UTF-8 JSON bytes. Generated agricultural answers, account data access and module tool calls are outside this endpoint's contract. [Retrieval verification](RAG_RETRIEVAL.md#phase-123-runtime-and-citation-integrity)
+
+## Assistant chat
+
+`GET /api/v1/assistant/chat/status` returns `status` (`disabled`, `unconfigured`, `knowledge_unavailable`, or `configured`), `max_input_chars`, and `timeout_seconds`. The public endpoint exposes neither audit details nor provider secrets. `GET /api/v1/assistant/status` continues to report the module registry status and 11 planned features.
+
+`POST /api/v1/assistant/chat` requires the user's existing Firebase bearer token, a JSON body of at most 4 KiB, and HTTPS in production. Configured frontend origins may send `Content-Type` and `Authorization`. The server verifies identity and revocation. Successful responses use `Cache-Control: no-store`.
+
+```json
+{
+  "question": "What is reference evapotranspiration?",
+  "language": "en",
+  "client_request_id": "96c11c04-1337-49bb-aaac-45a01e15ee54",
+  "privacy_acknowledged": true
+}
+```
+
+Use `auto` (default), `en`, `hi`, or `hinglish`, with optional known `crop` and coarse `region` as in evidence retrieval. Generate a new v4 request ID for a manual retry. The ID deduplicates requests for the authenticated user during the process-local minute window. The body rejects extra fields, including caller-supplied evidence, profiles, system prompts, model IDs or tool definitions.
+
+A successful result includes `status`, `language`, a nullable localized `message`, `claims`, `citations`, `safety`, `requirements`, `missing_inputs`, `module_links`, and nullable provider token `usage`. Each claim carries an evidence ID, reviewed summary text, approved citation IDs, crop tags, applicability scope, safety flags and limitations. The server resolves both published claim text and citation metadata from the verified context. The message can identify information needed for field-specific follow-up. Safety flags reflect agricultural intent and the guidance shown. Numeric token metadata is optional.
+
+| Outcome | Meaning |
+|---|---|
+| `answered`, `mixed` | Reviewed claims have context-scoped citations. Mixed results also retain missing current or field inputs and module links. |
+| `live_data_required`, `additional_information_required` | Use the indicated module or supply the relevant context. |
+| `limited_evidence` | Available evidence or provider output could not support a grounded answer. |
+| `greeting`, `navigation` | Local responses for simple greetings or explicit module navigation. |
+| `privacy`, `policy`, `safety`, `emergency` | Local boundary response. Revise private or unsupported requests, or seek the indicated help. |
+
+The shared error envelope covers 401 for invalid sign-in, 409 for a duplicate or active request, 413 for an oversized body, 422 for invalid input, 429 for usage limits, 503 for unavailable knowledge or generation, and 504 for a timeout. Where available, quota responses include a bounded `Retry-After`. Server-observed disconnects cancel outstanding work. The browser permits manual retry and never silently retries provider calls. [Configuration](CONFIGURATION.md#gemini-developer-api)

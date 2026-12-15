@@ -2,6 +2,55 @@
   "schema_version": 1,
   "sources": [
     {
+      "id": "cip-potato-late-blight",
+      "title": "Potato late blight technical manual",
+      "publisher": "International Potato Center",
+      "origin": "official_document",
+      "original_url": "https://cipotato.org/wp-content/uploads/2014/08/005446.pdf#page=17",
+      "document_type": "manual",
+      "publication_year": 2010,
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "international"
+      },
+      "crops": [
+        "potato"
+      ],
+      "categories": [
+        "crop_health"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Original factual summary and citation only. FutureCrop bundles no publisher text, document, or image."
+      },
+      "locators": [
+        {
+          "page": 16,
+          "heading": "The Disease"
+        },
+        {
+          "page": 18,
+          "heading": "Epidemiology"
+        }
+      ],
+      "summary": {
+        "en": "Late blight can develop quickly in damp, humid weather with moderate temperatures. Check potato leaves for irregular brown patches that look water-soaked. In humid weather, look beneath affected leaves for white fuzzy growth.",
+        "hi": "नम मौसम और मध्यम तापमान में आलू का पछेती झुलसा तेज़ी से फैल सकता है। पत्तियों पर अनियमित भूरे धब्बे देखें, जो पानी में भीगे जैसे दिखें। हवा में नमी अधिक हो तो धब्बों वाली पत्तियों के नीचे सफ़ेद रोएँ जैसी परत भी दिख सकती है।"
+      },
+      "limitations": [
+        "Use weather and leaf signs to guide scouting. A local crop specialist must confirm the cause before treatment."
+      ],
+      "review_status": "authority_check",
+      "safety": [
+        "disease_treatment"
+      ]
+    },
+    {
       "id": "fao-et-reference",
       "title": "Crop evapotranspiration: Guidelines for computing crop water requirements",
       "publisher": "Food and Agriculture Organization of the United Nations",
@@ -1066,7 +1115,7 @@
       ],
       "summary": {
         "en": "The card reports nutrient and soil properties, including pH, electrical conductivity and organic carbon. Ask the lab how the field was sampled and tested.",
-        "hi": "कार्ड में पोषक तत्व, पीएच, विद्युत चालकता और जैविक कार्बन दर्ज होते हैं। प्रयोगशाला से खेत की नमूना और जाँच विधि पूछें।"
+        "hi": "मृदा स्वास्थ्य कार्ड बताता है कि मिट्टी में कौन-से पोषक तत्व हैं। इसमें पीएच, विद्युत चालकता और जैविक कार्बन भी दर्ज होते हैं। नतीजे समझने के लिए प्रयोगशाला से नमूना लेने और जाँच करने की विधि पूछें।"
       },
       "limitations": [
         "The FAQ is an explanation of the scheme. Follow the current local laboratory protocol and card for field-specific interpretation."
@@ -1278,6 +1327,54 @@
       ]
     },
     {
+      "id": "pau-wheat-soils",
+      "title": "Enhance wheat production by implementing scientific cultivation practices",
+      "publisher": "Punjab Agricultural University",
+      "origin": "official_document",
+      "original_url": "https://pau.edu/content/ccil/pf/10.pdf#page=6",
+      "document_type": "article",
+      "publication_year": 2024,
+      "verified_on": "2026-12-15",
+      "language": "en",
+      "geography": {
+        "scope": "state",
+        "countries": [
+          "IN"
+        ],
+        "states": [
+          "IN-PB"
+        ]
+      },
+      "crops": [
+        "wheat"
+      ],
+      "categories": [
+        "soil_nutrients"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Original factual summary and citation only. FutureCrop bundles no publisher text, document, or image."
+      },
+      "locators": [
+        {
+          "page": 6,
+          "heading": "Enhance wheat production by implementing scientific cultivation practices"
+        }
+      ],
+      "summary": {
+        "en": "In Punjab, wheat generally does well in fertile soil that drains freely. Check how well water drains after rain or irrigation. A soil test can help you assess fertility before making field-specific decisions.",
+        "hi": "पंजाब में गेहूँ के लिए उपजाऊ मिट्टी अच्छी रहती है, जिसमें पानी आसानी से निकल जाए। बारिश या सिंचाई के बाद देखें कि पानी खेत में ठहरता तो नहीं। अपने खेत की उर्वरता जानने के लिए मिट्टी की जाँच कराएँ।"
+      },
+      "limitations": [
+        "General Punjab extension guidance. Confirm suitability with the condition of your field and a local soil test. The article does not establish a pH target for your plot."
+      ],
+      "review_status": "educational"
+    },
+    {
       "id": "pib-soil-health-hindi",
       "title": "मृदा स्वास्थ्य कार्ड के एक दशक पूरा होने का जश्न",
       "publisher": "Press Information Bureau, Government of India",
@@ -1314,8 +1411,8 @@
       ],
       "artifact_format": "html",
       "summary": {
-        "en": "This Hindi release gives national Soil Health Card context and explains the role of testing in nutrient planning.",
-        "hi": "यह हिंदी विज्ञप्ति मृदा स्वास्थ्य कार्ड की पृष्ठभूमि और पोषक तत्व प्रबंधन में मिट्टी की जाँच की भूमिका बताती है।"
+        "en": "A soil test shows the nutrient status of the sampled soil. The Soil Health Card uses those results to help plan nutrient management for the crop.",
+        "hi": "मिट्टी की जाँच से पता चलता है कि लिए गए नमूने में पोषक तत्वों की स्थिति कैसी है। मृदा स्वास्थ्य कार्ड इन नतीजों के आधार पर फसल के पोषण की योजना बनाने में मदद करता है।"
       },
       "limitations": [
         "Historical press release. Administrative totals and policy details can change."
@@ -1814,14 +1911,17 @@
       "locators": [
         {
           "heading": "Water Management"
+        },
+        {
+          "heading": "Critical Stages of Irrigation"
         }
       ],
       "summary": {
-        "en": "Rice water management changes with establishment method and crop stage. Before harvest, assess drainage and field access.",
-        "hi": "धान में पानी का प्रबंधन रोपाई या बुवाई की विधि और फसल अवस्था पर निर्भर है। कटाई से पहले निकास और खेत तक पहुँच जाँचें।"
+        "en": "Plan rice irrigation around how you planted the crop and its growth stage. Pay close attention to water stress when the plants are branching at the base, forming grain heads, or flowering. Soil and rainfall affect when to irrigate. Check drainage as harvest approaches.",
+        "hi": "धान की सिंचाई बोआई या रोपाई की विधि और फसल की अवस्था के हिसाब से करें। जब पौधे के नीचे से नई टहनियाँ निकलें, बालियाँ बनने लगें या फूल आएँ, तब पानी की कमी न होने दें। सिंचाई का अंतर तय करते समय मिट्टी और बारिश को ध्यान में रखें। कटाई पास हो तो जल निकास भी जाँचें।"
       },
       "limitations": [
-        "Review the production system and field conditions before applying any local irrigation schedule."
+        "This Tamil Nadu guide covers multiple rice systems. Apply its advice locally only after confirming the establishment method, growth stage, soil and rainfall. It does not establish a schedule for an unspecified field."
       ],
       "review_status": "educational"
     },

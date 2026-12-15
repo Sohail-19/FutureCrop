@@ -137,28 +137,23 @@ Market ingestion, evaluation, and training occur in separate offline or schedule
 
 Phase 12.3 adds controlled evidence retrieval inside the assistant module. The app package owns the reviewed source manifest, typed knowledge records, query normalization and read-only SQLite reader. Offline acquisition, extraction, build and evaluation reuse these contracts. Startup verifies the configured public index against the bundled corpus and its reviewed digests. An unavailable index leaves the rest of the modular monolith ready.
 
-The provider-independent evidence context bounds public summary and citation data, records required domain operations and unresolved inputs, and resolves only citation IDs present in that context. Returned summaries are untrusted evidence. The retrieval route verifies Firebase identity without reading profile data. The diagram below describes the later generation and tool orchestration boundaries. The module registry remains Planned. [Retrieval API](API_CONTRACTS.md#assistant-knowledge-retrieval) · [Knowledge release and evaluation](RAG_RETRIEVAL.md#phase-123-runtime-and-citation-integrity)
+The provider-independent evidence context bounds public summaries and citations, carries missing inputs and typed domain operations, and resolves only citation IDs present in the current request. Phase 13.1 consumes this context in-process. Gemini sees only matched agricultural concepts, approved coarse labels and eligible reviewed summaries. Gemini proposes an ordered list of evidence and citation IDs. The result validator verifies each complete citation set and renders the corresponding reviewed wording from that context. Deferred module operations remain links and typed requirements. The registry remains Planned pending owner verification. [Chat contract](API_CONTRACTS.md#assistant-chat) · [Evaluation and handoff](AI_ASSISTANT.md)
 
 ```mermaid
 flowchart LR
-    Request["Authenticated chat request"] --> Assistant["Assistant orchestration and context policy"]
-    Assistant --> Retrieve["Lightweight retrieval over curated sources"]
-    Assistant --> Tools["Allowlisted read-only service calls"]
-    Tools --> Weather["Weather service"]
-    Tools --> Crop["Crop service"]
-    Tools --> Market["Market service"]
-    Tools --> Schemes["Schemes service"]
-    Retrieve --> Evidence["Verified evidence and citations"]
-    Weather --> Evidence
-    Crop --> Evidence
-    Market --> Evidence
-    Schemes --> Evidence
-    Assistant -->|Authorized minimal context| Private["Private user documents"]
-    Evidence --> Answer["Server-side Gemini response generation"]
-    Answer --> Output["Answer with citations and uncertainty"]
+    UI["Temporary authenticated conversation"] --> Auth["Firebase verification"]
+    Auth --> Policy["Privacy, safety and request limits"]
+    Policy --> Retrieval["Approved SQLite evidence"]
+    Policy --> Local["Local notices and module links"]
+    Retrieval --> Projection["Allowlisted concepts and approved text"]
+    Projection --> Gemini["Gemini REST structured response"]
+    Gemini --> Grounding["Exact claims and context-scoped citations"]
+    Retrieval --> Grounding
+    Grounding --> UI
+    Local --> UI
 ```
 
-Treat user messages, retrieved text, and tool results as untrusted input. Evaluate evidence and applicability before passing context to Gemini. Allow only vetted read-only service calls with validated arguments and authorization. Minimize private context according to provider data-use terms, and cite only evidence used in the answer. If permission, source coverage, or data quality is insufficient, surface the limitation. Keep text workflows available when browser speech is unsupported or declined.
+The assistant performs no profile, conversation-history or live-module operations. Browser cancellation aborts the client request, and an observed server disconnect cancels pending generation. An already accepted provider call may consume quota. The per-process request ledger retains ephemeral request IDs and keyed UID digests, with no transcript, raw identity or answer storage. The free-tier deployment target is one application process until shared quota enforcement is justified.
 
 ## Core technology stack
 

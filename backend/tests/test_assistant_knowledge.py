@@ -66,7 +66,7 @@ def test_status_and_protected_runtime_with_citations_linked_by_id(knowledge_clie
     index = status.json()["index"]
     assert index["version"].endswith(release.index_sha256[:12])
     assert index["built_at"].startswith("2026-12-15T00:00:00") and index["latest_source_verification"] == "2026-12-15"
-    assert index["indexed_sources"] == 39 and index["indexed_chunks"] == 78
+    assert index["indexed_sources"] == 41 and index["indexed_chunks"] == 82
     assert knowledge_client.get("/api/v1/assistant/status").json()["status"] == "planned"
     discovery = knowledge_client.get("/api/v1/modules").json()
     assert len(discovery["modules"]) == 5 and discovery["total_planned_features"] == 64

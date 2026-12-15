@@ -96,6 +96,9 @@ class _Candidate:
 
 def _rank(candidate: _Candidate, query: Query, filters: Filters, fit: Applicability, bm25: float) -> float | None:
     chunk = candidate.chunk
+    # Keep the disease-specific guide out of generic extension referrals.
+    if chunk.citation.source_id == "cip-potato-late-blight" and not {"disease", "symptoms"}.intersection(query.topics):
+        return None
     terms = candidate.terms.intersection(query.tokens)
     topics = candidate.topics.intersection(query.topics)
     categories = {TOPIC_CATEGORIES[topic] for topic in query.topics if topic in TOPIC_CATEGORIES}

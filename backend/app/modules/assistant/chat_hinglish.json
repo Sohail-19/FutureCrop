@@ -1,0 +1,166 @@
+{
+  "cip-potato-late-blight": {
+    "en_sha256": "f78a793cc0b1a562d34bc4bd0d73dfdfad5cc135dd6eac2234f0759512c766c3",
+    "text": "Jab mausam nam ho aur taapmaan bahut zyada ya bahut kam na ho, aloo mein late blight tezi se badh sakta hai. Patton par paani mein bheege jaise tedhe-medhe bhoore dhabbe dekhein. Zyada nami ho toh in patton ke neeche safed rooi jaisi parat bhi dikh sakti hai."
+  },
+  "fao-et-reference": {
+    "en_sha256": "9f8b3e8901eb1a70cba95c18b531c329f70aedc520b5a56d91d219d8eb88fb15",
+    "text": "Reference ET0 batata hai ki ek reference satah se hawa kitna paani le sakti hai. Fasal ki paani ki zaroorat samajhne ke liye fasal aur khet ki haalat bhi dekhein."
+  },
+  "fao-ipm-principles": {
+    "en_sha256": "3f3b4364e9c94aafa97e8accf455aaaef588441341837b328ca63f6485900569",
+    "text": "Integrated Pest Management mein roktham, niyamit nigrani aur sahi tareeke se niyantran ko saath rakhte hain, taaki logon aur paryavaran ka jokhim kam ho."
+  },
+  "fao-small-farm-irrigation": {
+    "en_sha256": "68510e26ebee70f0d96dc631db9dc6fec12ad232b5cd8a62525051e08695494f",
+    "text": "Sinchai ka tareeka chunne se pehle paani ki uplabdhata, mitti, chalane ki mehnat aur kharch ki tulna karein."
+  },
+  "fao-small-farm-storage": {
+    "en_sha256": "5d014b1f8a914d590eeee27bcdc87052fad47092d9de0329f11bba567069d7a0",
+    "text": "Beej ya khane ka anaaj rakhne se pehle daane ki haalat, sookhapan, safai aur keedon ka jokhim dekhein."
+  },
+  "fao-sustainable-soils": {
+    "en_sha256": "893db00a7fcef0c7874774c646f63a93fa90e516f09d0ea2d9dedf21b305f9cb",
+    "text": "Yeh guidelines mitti ke organic matter ko bachane, kataav kam karne aur paani aur poshak tatvon ka behtar istemal karne ka aadhaar deti hain."
+  },
+  "futurecrop-crop-reference": {
+    "en_sha256": "505e7b63c74cd4d635246815144b81ac99b2744cdaaa14efea2bd0d9aef20d1d",
+    "text": "Apne ilaqe ke liye review kiye gaye fasal reference dekhein. Khet ki upyukta haalat aur statistical model ke natije ko alag samjhein."
+  },
+  "futurecrop-fertilizer-boundary": {
+    "en_sha256": "83e5203f3c5d9a3ac45565a2c17b2659294ed1c206bca32ac2f1467c41d3ec57",
+    "text": "Fasal, ilaqa, fasal ki avastha aur sahi tarah se mile soil test ke natije tay karte hain ki kaunsi shaikshik salah dikh sakti hai."
+  },
+  "futurecrop-market-calculators": {
+    "en_sha256": "43c153ad8e78147493ddfcd6ffcc0913f244436061094254f5ce3da5f967b150",
+    "text": "Baad mein mil sakne wale bhav ki tulna bhandaarn, parivahan, handling aur matra ke nuksaan se karein. Apne kharch aur maan kar chale gaye aankde istemal karein."
+  },
+  "futurecrop-market-measurements": {
+    "en_sha256": "8961760e582ce61641c983203eaeb249f88a0a59bd59182aba347a4e1601fb65",
+    "text": "Minimum aur maximum report ki gayi bhav seema hai. Modal price report mein diya gaya prachalit thok bhav hai. Tulna se pehle tareekh, jins, kism, mandi aur satyapit unit milayein."
+  },
+  "futurecrop-potato-scouting-screen": {
+    "en_sha256": "02206ab0e1092f5a849bcf60255e55cbd1ae6a9a46e0c6901ce62e271530ea2a",
+    "text": "Aloo ki fasal mein nam mausam ka forecast aaye toh paudhon ko dhyan se dekhein. Agar patton par ajeeb dhabbe dikh rahe hain, toh ilaaj se pehle paas ke krishi visheshagya se unka kaaran pata karayein."
+  },
+  "futurecrop-scheme-assessment": {
+    "en_sha256": "b05071cbd69d8ab31b8d3d8c29c2a51fe093e431b88af3773ce71a295886d930",
+    "text": "Yojana ki chhaanbeen prakashit maapdandon ke aadhar par hoti hai. Sarkari pushti, lagu apvaad aur aavedan ki uplabdhata alag-alag dekhein."
+  },
+  "futurecrop-soil-methods": {
+    "en_sha256": "4415cefa3390fbeb8fb1eb744a6dafaab6fafc74f797dc966539a10255365358",
+    "text": "N, P ya K ke natije ki tulna se pehle elemental unit, lab ki extraction vidhi aur pH ka lagu sandarbh milayein."
+  },
+  "futurecrop-weather-screens": {
+    "en_sha256": "7b71aafb53a6fa3a3268a202e2e1e8644922eb78ce7ca4c534be04e1bde26b30",
+    "text": "Sinchai, buwai ya katai ki yojana banate waqt taza forecast ke saath khet ki apni jaanch bhi dekhein."
+  },
+  "futurecrop-weather-stages": {
+    "en_sha256": "67e3afa5061f032fcad0246ddd46bb88e05184ae78ee1568e0ac759b4230d036",
+    "text": "Fasal ki covered avastha mein us avastha aur forecast ko saath dekhkar tay karein ki khet mein kya jaanchna hai."
+  },
+  "icar-kvk-extension": {
+    "en_sha256": "89c184204696c68eae100d9bf643fa291f47457f0673c8d76074b1696b5456d2",
+    "text": "Fasal, mitti ya keede ki samasya saaf na ho to local krishi extension se madad lein. ICAR ka zila network pradarshan aur local parikshan karta hai."
+  },
+  "icar-mustard-irrigation-study": {
+    "en_sha256": "5c7ef721421375d2a268b1233160426fc4c0a2ff92ae0e1c0955537b4a676768",
+    "text": "Yeh study dakshin-pashchim Haryana ki trial conditions mein sarson ke drip aur paramparik sinchai tareekon ki tulna karti hai."
+  },
+  "icar-rabi-haryana-delhi": {
+    "en_sha256": "90e4842d8f24584dffa5dd069643e6e2b077ca816c044d2a6b604783d00072d7",
+    "text": "Haryana aur Delhi ki rabi advisory mein fasal aur sinchai ki haalat ke hisaab se buwai aur kism ke vikalp alag diye gaye hain."
+  },
+  "imd-block-agromet": {
+    "en_sha256": "b40a33f58c0b02607ad16885074b89b523c0fb0ec70c895a392af9a57edb5967",
+    "text": "Sahi jagah aur jaari hone ki avadhi wali mausam salah dekhein. Khatarnak mausam mein khet ke kaam se pehle adhikarik chetavni jaanch lein."
+  },
+  "india-agmarknet-network": {
+    "en_sha256": "7f62e5e12ae1602c5e4f3d08db5f27912d786591581e3b431e751bdd100e05b8",
+    "text": "AGMARKNET mandi ki aavak aur minimum, modal aur maximum bhav report karta hai. Sahi series aur unit ke liye tareekh wali mandi report dekhein."
+  },
+  "india-enam-price-dashboard": {
+    "en_sha256": "f479e4a1a03a7d8dc806cf4d43abf5b9a2aa9413090faa44e23e97ac1ae8e277",
+    "text": "Bhav ki tulna karte waqt ek hi APMC, jins, report ki tareekh aur naap ka aadhar milayein."
+  },
+  "india-pm-kisan-portal": {
+    "en_sha256": "a16c5f0dd09e9e779a555cfe892eb145bfd5cf24f450bc4e25e5cbc96ec09f4b",
+    "text": "Kisan registration aur status ke liye adhikarik PM-KISAN portal dekhein. Patrata aur aavedan ka faisla sambandhit authority karti hai."
+  },
+  "india-soil-health-faq": {
+    "en_sha256": "fc99296c4ad2c45a810928c89418b04bb68c5aaaf57aec0bbc177a6f2db62f3d",
+    "text": "Soil Health Card batata hai ki mitti mein kaun se poshak tatv hain. Ismein pH, electrical conductivity aur organic carbon bhi darj hote hain. Report samajhne ke liye lab se poochhein ki sample kaise liya aur test kiya gaya."
+  },
+  "india-soil-testing-methods": {
+    "en_sha256": "ed4fb80841ae546cf2fd13a4ea4beacc970272df2040bdbc11f9e01435deb3c7",
+    "text": "Report ko samajhne ke liye lab ki jaanch ka tareeka dekhein aur yeh bhi dekhein ki natije kis aadhar aur unit mein diye gaye hain. Natije apne ilaake ki salah ke saath samjhein."
+  },
+  "iowa-grain-storage-costs": {
+    "en_sha256": "2cdbad6f1531c98166a071b1fe23ba39eea61b5b39cd5b5c1010b1d890c21529",
+    "text": "Bhandaarn ka faisla karte waqt storage fee ke saath sukhane, handling, wazan ghatne aur paisa der tak laga rehne ki lagat bhi dekhein."
+  },
+  "niphm-rice-ipm": {
+    "en_sha256": "fc885f95a18c383d2d445ea83ae438287edae32f7b989d0f807b793b24dd07c2",
+    "text": "Dhaan ke khet mein niyamit nigrani karein. Agla kadam chunne se pehle fasal ki haalat, jo dikha aur laabhdayak jeevon ka record rakhein."
+  },
+  "pau-november-wheat": {
+    "en_sha256": "815c244db9725b39da889795ac0145928dcb5880c4936bd36b351c15358e840e",
+    "text": "Punjab ka November bulletin samay par gehun ki buwai, parali sambhale gaye khet, aur barish par nirbhar ya sinchit khet ke vikalp alag batata hai."
+  },
+  "pau-wheat-soils": {
+    "en_sha256": "96d128535867bdde87f78b8b53570e10ea492546c81c0cb002eb53d60a983510",
+    "text": "Punjab mein gehun ke liye upjaau mitti achchhi rehti hai jismein paani aasani se nikal jaye. Baarish ya sinchai ke baad dekhein ki khet mein paani rukta toh nahi. Mitti ki jaanch se khet ki upjaau kshamta samajhne mein madad milti hai."
+  },
+  "pib-soil-health-hindi": {
+    "en_sha256": "b1219922b0fc5ad12eb2fd919a9b3c2351d447450987d6980bf6f332860562e3",
+    "text": "Mitti ki jaanch se pata chalta hai ki sample mein poshak tatvon ki kya sthiti hai. Soil Health Card ki report se fasal ke liye khaad aur poshan ki yojana banane mein madad milti hai."
+  },
+  "rbi-kcc-directions": {
+    "en_sha256": "a5da4811d94b8184d0c7d985509a53f14af3bc0197baea80ed6e65e42da19ce3",
+    "text": "Kisan Credit Card ke documents, udhaar lene wale ka aakalan aur loan ki shartein bhaag lene wale bank se confirm karein."
+  },
+  "tnau-contour-farming": {
+    "en_sha256": "e68de7d5c58da5dc1578c14f78e3199dc22de65ef5d3598b8102bce4ad89b7fc",
+    "text": "Dhalan wale barish par nirbhar khet mein, jagah ke anukool contour layout paani ke bahav aur mitti ke kataav ko sambhalne mein madad kar sakta hai."
+  },
+  "tnau-cotton-harvest": {
+    "en_sha256": "4da8b4cfa08b33660d238309d9a04c95c128ecee5b50aaacc14d126abe0dec01",
+    "text": "Kapas ki chunai aur sukhane ke kadam alag plan karein. Chuni hui kapas saaf rakhein aur use nami se bachayein."
+  },
+  "tnau-maize-irrigation": {
+    "en_sha256": "249ef4784a3705e26e7bb06ecd5fdd0f9e2851d2db0adcf0eb4f01de334b86d2",
+    "text": "Makka ki sinchai par sochne se pehle mitti ka prakaar aur fasal jamne aur phool aane ke samay ki nami dekhein."
+  },
+  "tnau-maize-season": {
+    "en_sha256": "87ebf2bdea0a3b07a782e5f2c7c5f4d5ea9a9ddc2688d8fcee0bee8e9caec53c",
+    "text": "Makka ki buwai ka samay local mausam, zila aur kheti ki haalat dekhkar chunein."
+  },
+  "tnau-nutrient-symptoms": {
+    "en_sha256": "075e6c52871980c82b07613e80f7516235ee36f12dbc4dab9b1ee1afca1f097f",
+    "text": "Dekhein kaunsi pattiyan prabhavit hain aur dikhne wale lakshanon ko mitti ya paudhe ke test ke saath samjhein."
+  },
+  "tnau-potato-cultivation": {
+    "en_sha256": "b635e81c43881ddd5b046c280efc7c749bd38df98cff4632a86a4e176bc94258",
+    "text": "Guide mein pahadi aur maidani aloo ki kheti alag hai. Ropai se pehle local mausam, paani ka nikas aur fasal chakra dekhein."
+  },
+  "tnau-potato-scouting": {
+    "en_sha256": "5bbde20a2ac6d4bd189d3204f8077e0a24cc956cb05ce0adc47cebd5549a14cb",
+    "text": "Nam haalat mein sandigdh pattiyon ko dekhein aur wajah ki pushti ke liye local fasal visheshagya se baat karein."
+  },
+  "tnau-rice-crop": {
+    "en_sha256": "db9c4a98faa66befb6debb0e9c6d148ec1f360116024c6ad4b7e1ddfd1bbeea5",
+    "text": "Nursery ya mukhya khet taiyar karne se pehle dhaan ka local mausam aur fasal jamane ka tareeka chunein."
+  },
+  "tnau-rice-water": {
+    "en_sha256": "cb4b16254554e9be0fa5eea5f89420884ba9a5784a6d698546060e7c2e03085b",
+    "text": "Dhaan ki sinchai boai ya ropai ke tareeke aur fasal ki stage ke hisaab se karein. Jab paudhe ke neeche se nai shaakhein niklein, baali banne lage ya phool aayein, tab paani ki kami na hone dein. Sinchai ka antar mitti aur baarish par bhi nirbhar hai. Kataai se pehle paani ke nikas ka bhi dhyan rakhein."
+  },
+  "tnau-sugarcane-cultivation": {
+    "en_sha256": "907aa936af327f008f77bb79e349fa287b977fe2ca09da290a0fbe174838120e",
+    "text": "Chune gaye ropan tareeke ke hisaab se khet ki taiyari aur layout plan karein. Ropan se pehle paani ka nikas dekhein."
+  },
+  "tnau-sugarcane-seasons": {
+    "en_sha256": "77ee99fb3b2ac18f7b0942d1c87e888ea81b7f2d14ad19fd4a388e97c884d42f",
+    "text": "Ganne ka local ropan samay aur kism is baat par nirbhar hai ki nayi fasal laga rahe hain ya pedi rakh rahe hain."
+  }
+}

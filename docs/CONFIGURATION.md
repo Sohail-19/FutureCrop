@@ -37,7 +37,28 @@ Leave all three settings unset to disable retrieval. To enable it, build from th
 
 The build uses reviewed summaries bundled with the application source. It needs no downloaded documents, private datasets, extraction dependency or persistent storage. Python's SQLite build must enable FTS5. Startup verifies both pins, schema, logical contents and the dated build receipt. Missing, corrupt, incompatible or unapproved releases leave public readiness and other modules available while authenticated retrieval returns 503. A dated receipt requires a rebuild if the existing artifact predates this release format.
 
-The status route is public. Raw retrieval is opt-in through the index settings and requires the existing Firebase bearer verification. Production uses a configured HTTPS origin and forwards neither account details nor question text to external generation or module services. Rate limits outside the single bounded reader are a hosting or later assistant policy decision. [API contract](API_CONTRACTS.md#assistant-knowledge-retrieval) · [Retrieval build and verification](RAG_RETRIEVAL.md#phase-123-runtime-and-citation-integrity)
+The status route is public. Raw retrieval is opt-in through the index settings and requires the existing Firebase bearer verification. Production uses a configured HTTPS origin and keeps raw retrieval inside the backend. Chat has separate, process-local usage limits. [API contract](API_CONTRACTS.md#assistant-knowledge-retrieval) · [Retrieval build and verification](RAG_RETRIEVAL.md#phase-123-runtime-and-citation-integrity)
+
+### Gemini Developer API
+
+The assistant is opt-in. These backend settings are independent of Firebase and the Phase 12 index. Missing or invalid Gemini settings leave existing routes and readiness operational. The status `configured` means local checks passed. Model entitlement, credentials and project quota are verified only when the provider serves a request.
+
+| Variable | Default | Supported values |
+|---|---|---|
+| `FUTURECROP_ASSISTANT_ENABLED` | `false` | Explicit `true` enables provider configuration. |
+| `FUTURECROP_GEMINI_API_KEY` | Unset | Server-only Gemini Developer API key from the owner's eligible project. |
+| `FUTURECROP_GEMINI_MODEL` | Unset | Use `gemini-3.5-flash-lite`. `gemini-4-hydrogen` is an explicit alternative after owner entitlement and answer evaluation. |
+| `FUTURECROP_ASSISTANT_TIMEOUT_SECONDS` | `20` | Integer, 2–45 seconds. |
+| `FUTURECROP_ASSISTANT_MAX_INPUT_CHARS` | `512` | Integer, 64–512 characters. |
+| `FUTURECROP_ASSISTANT_MAX_OUTPUT_TOKENS` | `900` | Integer, 160–1,800 generated tokens. |
+| `FUTURECROP_ASSISTANT_CONCURRENCY` | `2` | Integer, 1–4 provider calls in flight per process. |
+| `FUTURECROP_ASSISTANT_USER_REQUESTS_PER_MINUTE` | `4` | Integer, 1–30 accepted requests per authenticated user per process. |
+| `FUTURECROP_ASSISTANT_GLOBAL_REQUESTS_PER_MINUTE` | `8` | Integer, 1–60 provider attempts per process. |
+| `FUTURECROP_ASSISTANT_GLOBAL_REQUESTS_PER_DAY` | `60` | Integer, 1–1,000 provider attempts per 24 hours per process. |
+
+In the owner's Google AI Studio project, confirm access to the selected model, verify active RPM/TPM/RPD limits and keep billing unlinked. Enter the key directly in ignored `backend/.env` or in the host's secret settings. Keep the key out of shell history, frontend configuration and test fixtures. Add `FUTURECROP_GEMINI_MODEL=gemini-3.5-flash-lite` and `FUTURECROP_ASSISTANT_ENABLED=true` there. Use the existing Firebase Authentication configuration and approved index path and pins described above. Restart the backend after configuration. Set app limits at or below the project's quota, allowing headroom for other project users. Provider access requires backend HTTPS egress to `generativelanguage.googleapis.com`. [Setup and owner verification](AI_ASSISTANT.md#owner-acceptance) · [Google pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) · [Rate limits](https://aistudio.google.com/docs/rate-limits)
+
+Before public deployment review Google's age, regional and data-use terms for the actual audience and operator. The current UI requires an adult acknowledgment before sending. Unpaid API data may be used to develop Google products and may receive human review. Do not send personal, confidential, or sensitive information. Paid-only audience rules apply for the EEA, Switzerland, and United Kingdom. [Gemini API terms](https://aistudio.google.com/docs/terms) · [Supported regions](https://aistudio.google.com/docs/available-regions)
 
 ## Frontend settings
 

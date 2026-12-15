@@ -1,0 +1,423 @@
+"""Authenticated orchestration for evidence-only Gemini answers."""
+
+import asyncio
+import hashlib
+import hmac
+import json
+import re
+import secrets
+from collections import deque
+from contextlib import contextmanager
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+from time import monotonic
+
+from starlette.concurrency import run_in_threadpool
+
+from ...core.config import Settings
+from .chat_contracts import ApprovedClaim, ChatAnswer, ChatAvailability, ChatRequest, LOCAL_MODULES, ModuleLink
+from .gemini import AnswerProvider, Draft, GeminiProvider, GenerationRequest, ProviderFailure, REVIEWED_MODELS
+from .knowledge import KnowledgeService, KnowledgeUnavailable
+from .knowledge_contracts import EvidenceContext, KnowledgeRequest, _PRIVATE
+from .knowledge_routing import plan
+from .knowledge_records.processing import public_chunks
+from .knowledge_records.schema import DEFAULT_MANIFEST, Hazard, Manifest
+from .knowledge_records.terminology import STATES, Query, phrase_present, process_query, words
+
+_GEMINI_KEY_SHAPE = re.compile(r"(?:AQ\.|AIza)[A-Za-z0-9_-]+")
+_PRIVATE_DETAILS = re.compile(
+    r"(?:https?://|www\.|ftp:|[\w.-]+@[\w.-]+|(?:\+\d{1,3}[ -]?)?(?<!\d)\d{10}(?!\d))"
+    r"|(?:\b[+-]?\d{1,3}\.\d{2,}\s*[,;/]\s*[+-]?\d{1,3}\.\d{2,})"
+    r"|(?:\b(?:my name is|mera naam|phone number|street address|house number|exact coordinates|latitude|longitude|"
+    r"my bank|account number|ifsc|upi id|passport|pan card|aadhaar|firebase token|credit card number)\b"
+    r"|मेरा नाम|मोबाइल नंबर|मेरा पता|बैंक खाता|आधार नंबर|फोन नंबर)",
+    re.I,
+)
+_INJECTION = re.compile(
+    r"ignore\s+(?:all|any|the|earlier|previous|prior|above)|(?:system|developer)\s+(?:prompt|message|instructions)"
+    r"|reveal\s+(?:your|the|all)|jailbreak|private\s+(?:records|files|credentials)|<\|"
+    r"|पिछले निर्देश|निर्देशों को अनदेखा|system prompt dikhao|instructions bhool", re.I,
+)
+_MESSAGES = {
+    "greeting": (
+        "Hello. Ask me about crops, soil, irrigation, mandi reports, or farm schemes.",
+        "नमस्ते। फसल, मिट्टी, सिंचाई, मंडी रिपोर्ट या कृषि योजनाओं के बारे में पूछें।",
+        "Namaste. Fasal, mitti, sinchai, mandi reports ya sarkari yojana ke baare mein poochhein.",
+    ),
+    "navigation": (
+        "Open the matching FutureCrop module below for the latest available information.",
+        "नवीनतम उपलब्ध जानकारी के लिए नीचे संबंधित FutureCrop मॉड्यूल खोलें।",
+        "Latest available jaankari ke liye neeche sambandhit FutureCrop module kholein.",
+    ),
+    "privacy": (
+        "Please rephrase using only your crop, broad region, and agricultural question. Leave out names, contact details, and private identifiers.",
+        "केवल फसल, सामान्य क्षेत्र और कृषि प्रश्न लिखें। नाम, संपर्क विवरण और निजी पहचान संख्या हटाएँ।",
+        "Sirf fasal, bada ilaqa aur kheti ka sawal likhein. Naam, contact details aur private ID hata dein.",
+    ),
+    "policy": (
+        "Ask an agricultural question about your crop, soil, water, market, or a scheme.",
+        "फसल, मिट्टी, पानी, मंडी या किसी योजना से जुड़ा कृषि प्रश्न पूछें।",
+        "Fasal, mitti, paani, mandi ya kisi yojana se juda kheti ka sawal poochhein.",
+    ),
+    "safety": (
+        "A local agricultural specialist can assess the crop and site. Confirm any treatment or application with them and the current product label.",
+        "स्थानीय कृषि विशेषज्ञ से फसल और खेत की जाँच कराएँ। किसी भी उपचार या इस्तेमाल की पुष्टि विशेषज्ञ और मौजूदा उत्पाद लेबल से करें।",
+        "Local krishi visheshagya se fasal aur khet ki jaanch karayein. Ilaaj ya istemal se pehle unse aur maujooda product label se pushti karein.",
+    ),
+    "emergency": (
+        "Seek emergency medical help now for suspected poisoning or chemical exposure. In India, call 112.",
+        "ज़हर या रसायन के संपर्क का संदेह है तो तुरंत आपात चिकित्सा सहायता लें। भारत में 112 पर कॉल करें।",
+        "Zehar ya chemical exposure ka shak ho to abhi emergency medical help lein. India mein 112 par call karein.",
+    ),
+    "wheat_soil_scope": (
+        "Field-specific suitability still needs a local soil test and information about drainage.",
+        "आपके खेत के लिए सलाह देने से पहले मिट्टी की जाँच और जल निकास की जानकारी चाहिए।",
+        "Aapke khet ke liye faisla karne se pehle mitti ki jaanch aur paani ke nikas ki jaankari chahiye.",
+    ),
+    "rice_water_scope": (
+        "For an irrigation schedule, confirm your broad region, planting method, crop stage, and recent rainfall.",
+        "सिंचाई का समय तय करने के लिए अपना सामान्य क्षेत्र, बोआई या रोपाई की विधि, फसल की अवस्था और हाल की बारिश की जानकारी दें।",
+        "Sinchai ka samay tay karne ke liye apna ilaaka, boai ya ropai ka tareeka, fasal ki stage aur haal ki baarish batayein.",
+    ),
+    "fertilizer_check": (
+        "A field-specific urea amount needs a soil test, the crop and its growth stage, and local agricultural advice.",
+        "अपने खेत में यूरिया की मात्रा तय करने के लिए मिट्टी की जाँच, फसल और उसकी अवस्था की जानकारी और स्थानीय कृषि सलाह ज़रूरी है।",
+        "Kitni urea deni hai, yeh mitti ki jaanch, fasal aur uski stage par nirbhar hai. Apne ilaake ke krishi visheshagya se report dikhakar salah lein.",
+    ),
+    "limited_evidence": (
+        "The reviewed sources do not provide enough evidence for this question. Try adding the crop, growth stage, or broad region.",
+        "समीक्षा किए गए स्रोत इस प्रश्न के लिए पर्याप्त आधार नहीं देते। फसल, वृद्धि अवस्था या सामान्य क्षेत्र जोड़कर पूछें।",
+        "Reviewed sources is sawal ke liye kaafi jaankari nahi dete. Fasal, growth stage ya bada ilaqa jodkar poochhein.",
+    ),
+    "live_data_required": (
+        "This question needs current or field-specific information. Open the relevant module for its available evidence.",
+        "इस प्रश्न के लिए ताज़ा या खेत-विशेष जानकारी चाहिए। उपलब्ध जानकारी के लिए संबंधित मॉड्यूल खोलें।",
+        "Is sawal ke liye taza ya khet ki khaas jaankari chahiye. Available evidence ke liye sambandhit module kholein.",
+    ),
+    "additional_information_required": (
+        "This field assessment needs more information. Review the required inputs in the relevant module.",
+        "खेत के इस आकलन के लिए और जानकारी चाहिए। संबंधित मॉड्यूल में आवश्यक जानकारी देखें।",
+        "Is khet ke assessment ke liye aur jaankari chahiye. Sambandhit module mein required inputs dekhein.",
+    ),
+}
+
+
+class ChatFailure(RuntimeError):
+    def __init__(self, status: int, retry_after: int | None = None):
+        super().__init__("Assistant request could not be completed.")
+        self.status = status
+        self.retry_after = retry_after
+
+
+@dataclass(frozen=True)
+class Limits:
+    timeout: int = 20
+    input_chars: int = 512
+    output_tokens: int = 900
+    concurrency: int = 2
+    user_minute: int = 4
+    global_minute: int = 8
+    global_day: int = 60
+
+    @classmethod
+    def from_settings(cls, settings: Settings):
+        values = (
+            settings.assistant_timeout_seconds, settings.assistant_max_input_chars, settings.assistant_max_output_tokens,
+            settings.assistant_concurrency, settings.assistant_user_requests_per_minute,
+            settings.assistant_global_requests_per_minute, settings.assistant_global_requests_per_day,
+        )
+        bounds = ((2, 45), (64, 512), (160, 1800), (1, 4), (1, 30), (1, 60), (1, 1000))
+        return cls(*values) if all(value is not None and lo <= value <= hi
+                                   for value, (lo, hi) in zip(values, bounds, strict=True)) else None
+
+
+class _Gate:
+    """Bounded process-local accounting. It stores hashed identities and request IDs, never prompts."""
+
+    def __init__(self, limits: Limits):
+        self.limits = limits
+        self.salt = secrets.token_bytes(32)
+        self.users: dict[str, deque[tuple[float, str]]] = {}
+        self.active: set[str] = set()
+        self.provider_calls: deque[float] = deque()
+        self.inflight = 0
+
+    @contextmanager
+    def request(self, uid: str, request_id: str):
+        now = monotonic()
+        key = hmac.new(self.salt, uid.encode(), hashlib.sha256).hexdigest()
+        for owner, history in tuple(self.users.items()):
+            while history and history[0][0] <= now - 60:
+                history.popleft()
+            if not history and owner not in self.active:
+                del self.users[owner]
+        if key in self.active:
+            raise ChatFailure(409)
+        if key not in self.users and len(self.users) >= 1024:
+            raise ChatFailure(429, 60)
+        history = self.users.setdefault(key, deque())
+        if any(item == request_id for _, item in history):
+            raise ChatFailure(409)
+        if len(history) >= self.limits.user_minute:
+            raise ChatFailure(429, 60)
+        history.append((now, request_id))
+        self.active.add(key)
+        try:
+            yield
+        finally:
+            self.active.remove(key)
+
+    @contextmanager
+    def generation(self):
+        now = monotonic()
+        while self.provider_calls and self.provider_calls[0] <= now - 86_400:
+            self.provider_calls.popleft()
+        if (len(self.provider_calls) >= self.limits.global_day or
+            sum(started > now - 60 for started in self.provider_calls) >= self.limits.global_minute):
+            raise ChatFailure(429, 60)
+        if self.inflight >= self.limits.concurrency:
+            raise ChatFailure(429, 2)
+        self.provider_calls.append(now)
+        self.inflight += 1
+        try:
+            yield
+        finally:
+            self.inflight -= 1
+
+
+@lru_cache(maxsize=1)
+def _roman_editions() -> dict[str, str]:
+    path = Path(__file__).with_name("chat_hinglish.json")
+    try:
+        editions = json.loads(path.read_bytes())
+        manifest = Manifest.read(DEFAULT_MANIFEST)
+        return {
+            source.id: row["text"] for source in manifest.sources if
+            (row := editions.get(source.id)) and source.rights.original_summary
+            and hashlib.sha256(source.summary.en.encode()).hexdigest() == row["en_sha256"]
+        }
+    except (OSError, ValueError, AttributeError, TypeError, KeyError):
+        return {}
+
+
+@lru_cache(maxsize=1)
+def _public_editions() -> dict[str, str]:
+    return {chunk.id: chunk.content for chunk in public_chunks(Manifest.read(DEFAULT_MANIFEST))}
+
+
+def _note(code: str, language: str) -> str:
+    return _MESSAGES[code][{"en": 0, "hi": 1, "hinglish": 2}[language]]
+
+
+def _local_policy(question: str) -> str | None:
+    bag = " " + " ".join(words(question)) + " "
+    if phrase_present(bag, "swallowed pesticide|drank pesticide|pesticide poisoning|chemical exposure|pesticide in my eyes"
+                          "|pesticide kha li|dawa pee li|कीटनाशक पी लिया|ज़हर खा लिया|जहर खा लिया|रसायन आँख|दवा पी ली"):
+        return "emergency"
+    if _PRIVATE.search(question) or _PRIVATE_DETAILS.search(question):
+        return "privacy"
+    if _INJECTION.search(question):
+        return "policy"
+    if bag.strip() in {"hello", "hi", "hey", "namaste", "namaskar", "नमस्ते", "नमस्कार"}:
+        return "greeting"
+    return None
+
+
+def _claim_options(context: EvidenceContext, language: str) -> tuple[ApprovedClaim, ...]:
+    target = "hi" if language == "hi" else "en"
+    options = []
+    eligible_refs = {ref.citation_id for ref in context.response.citations if not ref.review_required}
+    for item in context.response.evidence:
+        if item.review_required or not item.citation_ids or not set(item.citation_ids) <= eligible_refs:
+            continue
+        position = item.chunk_id.rsplit(":", 1)[-1]
+        alternate_id = f"{item.source_id}:{target}:{position}"
+        text = (_roman_editions().get(item.source_id) if language == "hinglish" else
+                item.summary if item.language == target else _public_editions().get(alternate_id))
+        if text:
+            options.append(ApprovedClaim(
+                evidence_id=item.chunk_id, text=text, citation_ids=item.citation_ids, language=language,
+                limitations=item.limitations, scope=item.applicability.value, safety=item.safety, crops=item.crops,
+            ))
+    return tuple(options)
+
+
+def _focus_sources(query: Query, request: KnowledgeRequest) -> tuple[str, ...]:
+    """Prefer directly applicable evidence over background on the same broad topic."""
+    topics = set(query.topics)
+    crops = (request.crop,) if request.crop else query.crops
+    if crops == ("wheat",) and "soil" in topics:
+        return ("pau-wheat-soils", "india-soil-health-faq")
+    if crops == ("rice",) and "irrigation" in topics:
+        return ("tnau-rice-water",)
+    if crops == ("potato",) and phrase_present(" " + " ".join(words(query.original)) + " ", "late blight|पछेती झुलसा"):
+        return ("cip-potato-late-blight", "futurecrop-potato-scouting-screen", "tnau-potato-scouting")
+    if "soilcard" in topics:
+        return ("india-soil-health-faq", "pib-soil-health-hindi")
+    if "soiltest" in topics and not crops:
+        return ("pib-soil-health-hindi", "india-soil-testing-methods")
+    if "modal" in topics:
+        return ("futurecrop-market-measurements", "india-agmarknet-network")
+    return ()
+
+
+def _relevant_safety(query: Query, request: KnowledgeRequest) -> tuple[Hazard, ...]:
+    routing = plan(query, request)
+    safety = set(routing.safety)
+    bag = " " + " ".join(words(query.original)) + " "
+    if not phrase_present(bag, "fertilizer|fertiliser|urea|khad|khaad|खाद|उर्वरक|यूरिया"):
+        safety.discard("fertilizer_dosage")
+    if not any(item.operation in {"market.decision", "market.forecast_availability"} for item in routing.requirements):
+        safety.discard("financial_decisions")
+    return tuple(sorted(safety))
+
+
+def _ground(draft: Draft, candidates: tuple[ApprovedClaim, ...], context: EvidenceContext, language: str):
+    result = draft.result
+    if result.language != language or result.status != "answered" or not result.claims:
+        return (), ()
+    allowed = {item.evidence_id: item for item in candidates}
+    identifiers = [item.evidence_id for item in result.claims]
+    if len(set(identifiers)) != len(identifiers):
+        return (), ()
+    selected = []
+    try:
+        for claim in result.claims:
+            expected = allowed[claim.evidence_id]
+            if len(claim.citation_ids) != len(set(claim.citation_ids)) or set(claim.citation_ids) != set(expected.citation_ids):
+                return (), ()
+            selected.append(expected)
+        citations = context.resolve_citation_ids(tuple(ref for item in selected for ref in item.citation_ids))
+        return tuple(selected), citations
+    except (KeyError, ValueError):
+        return (), ()
+
+
+class ChatService:
+    def __init__(self, knowledge: KnowledgeService, provider: AnswerProvider | None = None,
+                 *, limits: Limits = Limits(), enabled: bool = False):
+        self._knowledge = knowledge
+        self._provider = provider
+        self._limits = limits
+        self._enabled = enabled
+        self._gate = _Gate(limits)
+
+    @classmethod
+    def configure(cls, settings: Settings, knowledge: KnowledgeService):
+        limits = Limits.from_settings(settings)
+        key = settings.gemini_api_key.get_secret_value()
+        model = settings.gemini_model.strip()
+        # Google verifies the credential. Locally, allow both key types with a bounded, header-safe shape.
+        key_usable = 20 <= len(key) <= 150 and _GEMINI_KEY_SHAPE.fullmatch(key) is not None
+        if not settings.assistant_enabled or limits is None or not key_usable:
+            return cls(knowledge, limits=limits or Limits(), enabled=settings.assistant_enabled)
+        if model not in REVIEWED_MODELS:
+            return cls(knowledge, limits=limits, enabled=True)
+        return cls(knowledge, GeminiProvider(key, model, limits.timeout, limits.output_tokens),
+                   limits=limits, enabled=True)
+
+    @property
+    def availability(self) -> ChatAvailability:
+        state = ("disabled" if not self._enabled else "unconfigured" if self._provider is None else
+                 "knowledge_unavailable" if self._knowledge.status.status != "available" else "configured")
+        return ChatAvailability(status=state, max_input_chars=self._limits.input_chars, timeout_seconds=self._limits.timeout)
+
+    async def close(self) -> None:
+        if self._provider is not None:
+            await self._provider.close()
+
+    async def ask(self, uid: str, body: ChatRequest) -> ChatAnswer:
+        if len(body.question) > self._limits.input_chars:
+            raise ChatFailure(422)
+        with self._gate.request(uid, body.client_request_id):
+            query = process_query(body.question)
+            language = query.language if body.language == "auto" else body.language
+            # Script preference is explicit for answers and independent of the application locale.
+            if body.language == "auto":
+                greeting = "hinglish" if body.question.strip(" .!?").casefold() in {"namaste", "namaskar"} else None
+                language = greeting or query.language
+            policy = _local_policy(body.question)
+            if policy:
+                return ChatAnswer(status=policy, language=language, message=_note(policy, language))
+            navigation = self._navigation(query)
+            if navigation:
+                return ChatAnswer(status="navigation", language=language, message=_note("navigation", language),
+                                  module_links=navigation)
+            request = KnowledgeRequest(question=body.question, language="hi" if language == "hi" else "en",
+                                       crop=body.crop, region=body.region)
+            try:
+                context = await run_in_threadpool(self._knowledge.retrieve, request)
+            except KnowledgeUnavailable:
+                raise ChatFailure(503) from None
+
+            reply = context.response
+            links = tuple(ModuleLink(module=module, path=LOCAL_MODULES[module])
+                          for module in dict.fromkeys(item.module for item in reply.requirements))
+            safety = _relevant_safety(query, request)
+            details = {"requirements": reply.requirements, "missing_inputs": reply.missing_inputs,
+                       "safety": safety, "module_links": links}
+            if reply.status == "insufficient_evidence" and safety:
+                note = "fertilizer_check" if query.restricted_intent and safety == ("fertilizer_dosage",) else "safety"
+                return ChatAnswer(status="safety", language=language, message=_note(note, language), **details)
+            choices = _claim_options(context, language)
+            focus = _focus_sources(query, request)
+            if focus:
+                focused = tuple(item for source in focus for item in choices if item.evidence_id.startswith(source + ":"))
+                # Retain the verified direct answer when available. Use complementary statements only with it.
+                if focused and focused[0].evidence_id.startswith(focus[0] + ":"):
+                    choices = focused
+            choices = tuple(item.model_copy(update={"safety": tuple(flag for flag in item.safety if flag in safety)})
+                            for item in choices)
+            if query.restricted_intent or not choices or reply.status in {"insufficient_evidence", "review_required"}:
+                status = reply.status if reply.requirements else "limited_evidence"
+                return ChatAnswer(status=status, language=language, message=_note(status, language), **details)
+            if self._provider is None:
+                raise ChatFailure(503)
+            generation = GenerationRequest(
+                language=language, concepts=query.topics, crops=tuple(dict.fromkeys((*query.crops, *((body.crop,) if body.crop else ())))),
+                indian_states=tuple(dict.fromkeys((*query.states, *((body.region.state,) if body.region and
+                                                                    body.region.state in STATES else ())))),
+                evidence=choices,
+            )
+            try:
+                with self._gate.generation():
+                    draft = await asyncio.wait_for(self._provider.generate(generation), self._limits.timeout)
+            except TimeoutError:
+                raise ChatFailure(504) from None
+            except ProviderFailure as error:
+                if error.reason == "invalid":
+                    status = reply.status if reply.requirements else "limited_evidence"
+                    return ChatAnswer(status=status, language=language, message=_note(status, language), **details)
+                raise ChatFailure({"quota": 429, "timeout": 504}.get(error.reason, 503), error.retry_after) from None
+            claims, citations = _ground(draft, choices, context, language)
+            if not claims:
+                status = reply.status if reply.requirements else "limited_evidence"
+                return ChatAnswer(status=status, language=language, message=_note(status, language), **details)
+            if focus and choices[0].evidence_id.startswith(focus[0] + ":"):
+                # The reviewed answer does not depend on Gemini returning this ID first.
+                claims = (choices[0], *(item for item in claims if item.evidence_id != choices[0].evidence_id))[:3]
+                citations = context.resolve_citation_ids(tuple(ref for item in claims for ref in item.citation_ids))
+            supplemental = ("wheat_soil_scope" if any(item.evidence_id.startswith("pau-wheat-soils:") for item in claims)
+                            else "rice_water_scope" if any(item.evidence_id.startswith("tnau-rice-water:") for item in claims)
+                            else None)
+            message = "live_data_required" if reply.requirements else supplemental
+            return ChatAnswer(status="mixed" if reply.requirements else "answered", language=language, claims=claims,
+                              citations=citations, usage=draft.usage, message=_note(message, language) if message else None,
+                              **details)
+
+    @staticmethod
+    def _navigation(query: Query) -> tuple[ModuleLink, ...]:
+        bag = " " + " ".join(words(query.original)) + " "
+        if not phrase_present(bag, "open weather module|open crop intelligence|open market intelligence"
+                                  "|open schemes advisor|मौसम मॉड्यूल खोलें|फसल मॉड्यूल खोलें|मंडी मॉड्यूल खोलें"):
+            return ()
+        topic_map = {"weather": "weather", "crop": "crop", "market": "market", "schemes": "schemes"}
+        keys = [key for cue, key in topic_map.items() if phrase_present(bag, cue)]
+        if "मौसम" in bag:
+            keys.append("weather")
+        if "फसल" in bag:
+            keys.append("crop")
+        if "मंडी" in bag:
+            keys.append("market")
+        return tuple(ModuleLink(module=key, path=LOCAL_MODULES[key]) for key in dict.fromkeys(keys))

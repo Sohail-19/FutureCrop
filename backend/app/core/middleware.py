@@ -14,7 +14,7 @@ PUBLIC_POST_PATHS = frozenset({
     "/api/v1/schemes/eligibility", "/api/v1/schemes/recommendations",
 })
 SAVED_SCHEMES_PATH = "/api/v1/schemes/saved"
-KNOWLEDGE_RETRIEVAL_PATH = "/api/v1/assistant/knowledge/retrieve"
+ASSISTANT_POST_PATHS = frozenset({"/api/v1/assistant/knowledge/retrieve", "/api/v1/assistant/chat"})
 
 
 class ApiCorsMiddleware:
@@ -27,7 +27,7 @@ class ApiCorsMiddleware:
         self.default = CORSMiddleware(app, allow_methods=["GET", "PUT", "DELETE"],
                                       allow_headers=["Content-Type", "Authorization"], **policy)
         self.public_posts = CORSMiddleware(app, allow_methods=["POST"], allow_headers=["Content-Type"], **policy)
-        self.knowledge = CORSMiddleware(app, allow_methods=["POST"], allow_headers=["Content-Type", "Authorization"],
+        self.assistant_posts = CORSMiddleware(app, allow_methods=["POST"], allow_headers=["Content-Type", "Authorization"],
                                        **policy)
         self.saved_list = CORSMiddleware(app, allow_methods=["GET"], allow_headers=["Authorization"], **policy)
         self.saved_item = CORSMiddleware(app, allow_methods=["PUT", "DELETE"], allow_headers=["Authorization"], **policy)
@@ -40,8 +40,8 @@ class ApiCorsMiddleware:
         middleware = self.default
         if path in PUBLIC_POST_PATHS:
             middleware = self.public_posts
-        elif path == KNOWLEDGE_RETRIEVAL_PATH:
-            middleware = self.knowledge
+        elif path in ASSISTANT_POST_PATHS:
+            middleware = self.assistant_posts
         elif path == SAVED_SCHEMES_PATH:
             middleware = self.saved_list
         elif path.startswith(SAVED_SCHEMES_PATH + "/") and len(path.split("/")) == 6:

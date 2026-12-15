@@ -99,6 +99,35 @@ class Settings(BaseSettings):
     knowledge_index_path: Path | None = None
     knowledge_index_sha256: str | None = None
     knowledge_manifest_sha256: str | None = None
+    assistant_enabled: bool = False
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = ""
+    assistant_timeout_seconds: int | None = 20
+    assistant_max_input_chars: int | None = 512
+    assistant_max_output_tokens: int | None = 900
+    assistant_concurrency: int | None = 2
+    assistant_user_requests_per_minute: int | None = 4
+    assistant_global_requests_per_minute: int | None = 8
+    assistant_global_requests_per_day: int | None = 60
+
+    @field_validator("assistant_enabled", mode="before")
+    @classmethod
+    def explicit_assistant_enablement(cls, value: object) -> bool:
+        return value is True or (isinstance(value, str) and value.strip().casefold() == "true")
+
+    @field_validator(
+        "assistant_timeout_seconds", "assistant_max_input_chars", "assistant_max_output_tokens",
+        "assistant_concurrency", "assistant_user_requests_per_minute", "assistant_global_requests_per_minute",
+        "assistant_global_requests_per_day", mode="before",
+    )
+    @classmethod
+    def assistant_optional_limits(cls, value: object) -> int | None:
+        # A malformed optional provider setting disables chat without preventing application startup.
+        if type(value) is int:
+            return value
+        if isinstance(value, str) and re.fullmatch(r"[0-9]{1,5}", value.strip()):
+            return int(value)
+        return None
 
     @field_validator("market_snapshot_path", "market_snapshot_sha256", "market_forecast_registry_path",
                      "market_forecast_registry_sha256", mode="before")

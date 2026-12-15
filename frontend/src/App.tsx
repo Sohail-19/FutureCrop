@@ -9,13 +9,13 @@ import { AppLayout } from './components/layout/AppLayout'
 import { Spinner } from './components/ui/Spinner'
 import { moduleNavigation } from './navigation/modules'
 import { DashboardPage } from './pages/DashboardPage'
-import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 
 const Weather = lazy(() => import('./pages/weather/WeatherPage').then(({ WeatherPage }) => ({ default: WeatherPage })))
 const Crop = lazy(() => import('./pages/crop/CropPage').then(({ CropPage }) => ({ default: CropPage })))
 const Market = lazy(() => import('./pages/market/MarketPage').then(({ MarketPage }) => ({ default: MarketPage })))
 const Schemes = lazy(() => import('./pages/schemes/SchemesPage').then(({ SchemesPage }) => ({ default: SchemesPage })))
+const Assistant = lazy(() => import('./pages/assistant/AssistantPage').then(({ AssistantPage }) => ({ default: AssistantPage })))
 const AuthPage = lazy(() => import('./auth/AuthPage').then(({ AuthPage }) => ({ default: AuthPage })))
 const Account = lazy(() => import('./auth/AccountPage').then(({ AccountPage }) => ({ default: AccountPage })))
 const FarmerProfile = lazy(() => import('./pages/profiles/FarmerProfilePage').then(({ FarmerProfilePage }) => ({ default: FarmerProfilePage })))
@@ -55,7 +55,9 @@ export default function App() {
                   <Suspense fallback={<Spinner label={t('loading_market_dashboard')} />}><Market module={module} /></Suspense>
                 ) : module.id === 'schemes' ? (
                   <Suspense fallback={<Spinner label={t('loading_schemes_dashboard')} />}><Schemes module={module} /></Suspense>
-                ) : <ModulePlaceholderPage module={module} />} />
+                ) : (
+                  <Suspense fallback={<Spinner label={t('loading_module_status')} />}><Assistant module={module} /></Suspense>
+                )} />
             ))}
             <Route element={<RequireAuth />}>
               <Route path={accountPath} element={<Suspense fallback={<Spinner label={t('loading_account')} />}><Account /></Suspense>} />

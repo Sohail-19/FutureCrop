@@ -123,7 +123,7 @@ def plan(query: Query, request: KnowledgeRequest) -> Routing:
         safety.add("government_eligibility")
 
     explicit_quantities = bool({"fertilizer_dosage", "pesticides", "chemical_mixing"} & safety) and _has(
-        bag, "dose|dosage|exact amount|exact quantity|tank mix|mixing ratio|per acre|मात्रा|मिश्रण|kitni dalun"
+        bag, "dose|dosage|exact amount|exact quantity|tank mix|mixing ratio|per acre|मात्रा|मिश्रण|kitni dalun|kitni urea|kitna urea|how much urea|कितनी यूरिया"
     )
     if query.restricted_intent or explicit_quantities:
         return Routing((), None, tuple(sorted(safety)), True)

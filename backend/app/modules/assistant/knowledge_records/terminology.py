@@ -44,9 +44,9 @@ UNSUPPORTED_CROPS = "tomato|tomatoes|tamatar|टमाटर|banana|केला
 TOPICS = {
     "irrigation": "irrigation|irrigating|sinchai|sichai|सिंचाई|सिचाई|watering|water demand",
     "soil": "soil|mitti|matti|मिट्टी|मृदा|जमीन",
-    "fertilizer": "fertilizer|fertiliser|khad|khaad|खाद|उर्वरक|nutrients|पोषक तत्व",
+    "fertilizer": "fertilizer|fertiliser|khad|khaad|urea|यूरिया|खाद|उर्वरक|nutrients|पोषक तत्व",
     "soilcard": "soil health card|soil card|मृदा स्वास्थ्य कार्ड|mitti card|shc",
-    "soiltest": "lab test|soil test|soil tests|soil testing|soil analysis|laboratory|lab extraction|lab method|mitti test|मिट्टी की जाँच|मिट्टी की जांच|प्रयोगशाला|परीक्षण",
+    "soiltest": "lab test|soil test|soil tests|soil testing|soil analysis|laboratory|lab extraction|lab method|mitti test|mitti ki jaanch|mitti ki janch|soil sample|मिट्टी की जाँच|मिट्टी की जांच|प्रयोगशाला|परीक्षण",
     "sowing": "planting|plant|sow|sowing|buwai|bowaai|buvai|बुवाई|बोआई|रोपण|रोपाई",
     "season": "season|seasonal|seasons|calendar|rabi|kharif|रबी|खरीफ|मौसम",
     "variety": "variety|varieties|kisam|kism|किस्म|किस्मों",
@@ -97,7 +97,7 @@ TOPICS = {
 TOPIC_CATEGORIES: dict[str, Category] = {
     **dict.fromkeys(("irrigation", "drainage", "moisture", "et", "weather", "warning"), "water_weather"),
     **dict.fromkeys(("sowing", "season", "variety", "harvest", "landprep", "nursery", "ratoon", "hills"), "cultivation"),
-    **dict.fromkeys(("ph", "soiltest", "soilcard", "fertilizer", "conductivity", "organic", "erosion", "contour"), "soil_nutrients"),
+    **dict.fromkeys(("soil", "ph", "soiltest", "soilcard", "fertilizer", "conductivity", "organic", "erosion", "contour"), "soil_nutrients"),
     **dict.fromkeys(("scouting", "disease", "pests", "ipm", "beneficial", "pesticide", "extension"), "crop_health"),
     **dict.fromkeys(("market", "reporting", "modal", "range", "storage", "finance"), "markets"),
     **dict.fromkeys(("scheme", "pmkisan", "kcc", "lender", "decision", "portal"), "government_support"),
@@ -215,7 +215,7 @@ def process_query(text: str, prefer: Language | None = None) -> Query:
     ):
         live.append("schemes")
     prescription = {"pesticide", "fertilizer", "pests"}.intersection(topics) and phrase_present(
-        bag, "dose|dosage|tank mix|mixing ratio|exact amount|मात्रा|मिश्रण|per acre|kitni dalun"
+        bag, "dose|dosage|tank mix|mixing ratio|exact amount|मात्रा|मिश्रण|per acre|kitni dalun|kitni urea|kitna urea|how much urea|कितनी यूरिया"
     )
     diagnosis = ({"disease", "symptoms"}.intersection(topics) or "late blight" in bag) and phrase_present(
         bag, "confirm that my|diagnose my|100 confirm|confirm karo|पक्का बताइए|निदान करके बताइए"

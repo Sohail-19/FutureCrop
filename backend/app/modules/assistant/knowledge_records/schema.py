@@ -26,7 +26,7 @@ OFFICIAL_HOSTS = frozenset({
     "agriculture.uk.gov.in", "soilhealth.dac.gov.in", "www.nic.gov.in", "www.pib.gov.in",
     "static.pib.gov.in", "ies.gov.in", "www.enam.gov.in", "enam.gov.in", "www.agmarknet.gov.in",
     "agmarknet.gov.in", "www.data.gov.in", "data.gov.in", "www.pmkisan.gov.in", "pmkisan.gov.in", "rbi.org.in",
-    "mahadbt.maharashtra.gov.in", "www.extension.iastate.edu",
+    "mahadbt.maharashtra.gov.in", "www.extension.iastate.edu", "cipotato.org",
 })
 PUBLIC_QUERY_KEYS = frozenset({"lang", "reg", "ModuleId", "NoteId", "PRID", "id", "str", "page"})
 # Reuse only reviewed public project reference surfaces. Private profiles, live responses, and observations
