@@ -14,7 +14,7 @@ Gemini assembles an answer by choosing and ordering up to three compatible revie
 
 The wheat question previously had generic soil guidance with no applicable wheat soil record. The rice question matched irrigation terms but surfaced generic sources because the crop-specific entry omitted direct irrigation wording. Live replay confirmed that both valid model drafts were discarded by the former first-position rule. The potato result led with a short forecast-screen summary. The updated corpus adds PAU wheat soils and CIP potato scouting, and expands the reviewed TNAU rice guidance and the Soil Health Card summary. [Punjab wheat guidance](https://pau.edu/content/ccil/pf/10.pdf#page=6) · [TNAU water management](https://agritech.tnau.ac.in/expert_system/paddy/cultivationpractices3.html) · [CIP late blight manual](https://cipotato.org/wp-content/uploads/2014/08/005446.pdf#page=17) · [PIB announcement](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2104471&lang=2&reg=48)
 
-The authenticated workspace defaults to temporary chat. Theme and interface language preserve the draft, selected conversation and citation disclosures. Sign-out and account changes clear the browser's private state and cancel pending local operations. Conversation context supports follow-ups, with fresh retrieval for every substantive answer. Current-data requests still return typed requirements and links. Emergency poisoning copy directs users to immediate professional help. [India Emergency Response Support System](https://112.gov.in/)
+The authenticated workspace defaults to temporary chat. Theme and interface language preserve the draft, selected conversation and citation disclosures. Sign-out and account changes clear the browser's private state and cancel pending local operations. Conversation context supports follow-ups, with fresh retrieval for every substantive answer. Current-data requests can include attributable module results, requirements and links. Emergency poisoning copy directs users to immediate professional help. [India Emergency Response Support System](https://112.gov.in/)
 
 One generation can run per user. Global counters enforce process-local concurrency and rolling minute/day ceilings. Restarting resets these counters. The provider also enforces its project quota. Browser cancellation can stop local work when a disconnect is observed. A call already accepted by Google can consume quota.
 
@@ -99,3 +99,29 @@ FUTURECROP_KNOWLEDGE_MANIFEST_SHA256=38476c1d140956911081068c9c30c3b8bc599fd0318
 ```
 
 On another checkout, build the release from `backend/` with `uv run --locked --offline --no-sync python -m offline.agri_knowledge build-index`. Use its output path and reviewed pins. Restart the backend, verify that the knowledge status lists 41 sources and 82 chunks and that chat status is `configured`, then rerun the three original questions in the signed-in browser.
+
+## Agricultural module evidence
+
+Phase 13.3 uses a deterministic allowlist of read-only in-process operations. Routing considers the current question and the existing validated crop, region and stage context. Callers can provide typed module arguments. They cannot choose functions or dispatch names. Up to three results can be selected per turn, with one shared forecast read per weather group, a ten-second budget per group, and at most four active groups per process. An unavailable domain can return alongside another domain's usable results. Static evidence retrieval and Gemini selection remain separate.
+
+| Domain | Allowed operations |
+| --- | --- |
+| Weather | `weather.forecast`, `weather.field_operation`, `weather.risk_indicators` |
+| Crop | `crop.catalog`, `crop.suitability`, `crop.soil_assessment`, `crop.fertilizer_guidance`, `crop.model_availability` |
+| Market | `market.latest_prices`, `market.historical_prices`, `market.seasonal_evidence`, `market.forecast_availability`, `market.decision` |
+| Schemes | `schemes.catalog`, `schemes.application_availability`, `schemes.assess_eligibility` |
+
+Weather requests resolve supported Indian localities with Open-Meteo. Duplicate place names are presented for clarification. Today and tomorrow use the forecast location's timezone. The chat shows a short conclusion above the forecast evidence, with dates and times formatted for the interface locale and forecast timezone. AgriWeather shows the complete timeline and rule evidence. Advisory windows are scoped to the requested day when possible. Modeled soil, weather-based disease indicators and forecast extremes retain their source limitations. Official IMD warnings require separate official evidence.
+
+Public results include context-scoped IDs, bounded facts with original units, source links, an observation or forecast date, retrieval time, and freshness or validity when available. Gemini does not receive the Assistant's dynamic evidence or user-entered private values. Exact coordinates, local soil inputs, eligibility facts and financial assumptions are request-only. If provided in the typed fields, the turn stays out of saved history and cannot be retried as a save-only request. Choosing the saved farm location reads only the owner's coordinate pair and passes it through the existing weather integration after explicit consent. Saved public results remain dated snapshots. Future requests use current services and caches. A follow-up such as “And tomorrow?” can reuse a previously resolved public city and state without reusing an old forecast.
+
+Stock endpoint and UI availability remain separate. The Assistant provides a compact field context and reuses the dedicated scheme eligibility inputs. Full soil laboratory and market cost scenarios use their dedicated module forms or the typed chat API. Hindi controls and common result labels are localized. Names and some domain explanations retain source wording. Natural-language parsing covers common English, Hindi and Hinglish forms; unusual place or market names and incomplete series details can require clarification.
+
+| Feature | Classification | Evidence and limitations |
+| --- | --- | --- |
+| A6 Weather integration | Implemented | Live Patna, Bihar Open-Meteo forecast returned. A bare Patna request returned distinct Bihar and Uttar Pradesh matches. Forecast windows and provider failures are also verified offline. |
+| A7 Crop integration | Implemented for released references | Controlled catalog, suitability, soil and blocked-model results. Production crop ML remains blocked. |
+| A8 Market integration | Partial | Real Data.gov.in observations and exact public attribution returned. Public historical coverage and production forecasts remain gated. |
+| A9 Schemes integration | Implemented for reviewed catalog coverage | Reviewed irrigation scheme results returned locally. Deterministic screening is verified offline. Punjab and Uttar Pradesh dedicated-state coverage remains incomplete. |
+
+Live verification used public questions and isolated internal test identities. Gemini answered a reviewed wheat-soil question and organized an exact genuine potato market observation. The market observation was dated December 15, 2026 and surfaced as an earlier report. The approved index was available. The configured market history snapshot was unavailable and the forecast remained blocked. Live Firebase sign-in, owner history writes and access to an actual saved farm remain owner acceptance steps. The weather screenshots replay a labeled public Open-Meteo response. Scheme and Market Insights screenshots use labeled controlled evidence and a simulated Gemini selection.

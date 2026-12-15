@@ -5,6 +5,8 @@ import { marketDate, marketDecimal, marketNumber, marketTime } from './marketFor
 import { buildMarketInsights } from './insightRules'
 import type { InsightInputs, MarketInsight } from './insightRules'
 
+import { MarketAIInsights } from './MarketAIInsights'
+
 function InsightCard({ insight }: { insight: MarketInsight }) {
   const { t, locale } = useLocale('market')
   type FactValue = MarketInsight['facts'][number]['value']
@@ -66,5 +68,6 @@ export function MarketInsights({ evidence }: { evidence: InsightInputs }) {
     {insights.length ? <ul className="grid gap-2 md:grid-cols-2">
       {insights.map((insight) => <InsightCard key={insight.id} insight={insight} />)}
     </ul> : <p className="text-sm text-muted" role="status">{t('insights_empty')}</p>}
+    <MarketAIInsights evidence={evidence} />
   </MarketSection>
 }

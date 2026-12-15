@@ -10,6 +10,7 @@ from collections import deque
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
+from math import ceil
 from pathlib import Path
 from time import monotonic
 
@@ -19,6 +20,8 @@ from ...core.config import Settings
 from .context import Resolution
 from .chat_contracts import ApprovedClaim, ChatAnswer, ChatAvailability, ChatRequest, LOCAL_MODULES, ModuleLink
 from .gemini import AnswerProvider, Draft, GeminiProvider, GenerationRequest, ProviderFailure, REVIEWED_MODELS
+from .market_insights import MarketInsightReply, MarketInsightRequest, market_candidates
+from .tools import AgriculturalTools
 from .knowledge import KnowledgeService, KnowledgeUnavailable
 from .knowledge_contracts import EvidenceContext, KnowledgeRequest, Region, _PRIVATE
 from .knowledge_routing import plan
@@ -154,6 +157,7 @@ class _Gate:
         self.active: set[str] = set()
         self.provider_calls: deque[float] = deque()
         self.inflight = 0
+        self.provider_quota_until = 0.0
 
     @contextmanager
     def request(self, uid: str, request_id: str, *, deduplicate: bool = True):
@@ -183,17 +187,25 @@ class _Gate:
     @contextmanager
     def generation(self):
         now = monotonic()
+        if now < self.provider_quota_until:
+            raise ChatFailure(429, ceil(self.provider_quota_until - now), "provider-quota")
         while self.provider_calls and self.provider_calls[0] <= now - 86_400:
             self.provider_calls.popleft()
-        if (len(self.provider_calls) >= self.limits.global_day or
-            sum(started > now - 60 for started in self.provider_calls) >= self.limits.global_minute):
-            raise ChatFailure(429, 60)
+        if len(self.provider_calls) >= self.limits.global_day:
+            raise ChatFailure(429, ceil(self.provider_calls[0] + 86_400 - now))
+        recent_calls = [started for started in self.provider_calls if started > now - 60]
+        if len(recent_calls) >= self.limits.global_minute:
+            raise ChatFailure(429, ceil(recent_calls[0] + 60 - now))
         if self.inflight >= self.limits.concurrency:
             raise ChatFailure(429, 2)
         self.provider_calls.append(now)
         self.inflight += 1
         try:
             yield
+        except ProviderFailure as error:
+            if error.reason == "quota":
+                self.provider_quota_until = max(self.provider_quota_until, monotonic() + (error.retry_after or 60))
+            raise
         finally:
             self.inflight -= 1
 
@@ -285,49 +297,56 @@ def _relevant_safety(query: Query, request: KnowledgeRequest) -> tuple[Hazard, .
     return tuple(sorted(safety))
 
 
-def _ground(draft: Draft, candidates: tuple[ApprovedClaim, ...], context: EvidenceContext, language: str):
+def _selected_claims(draft: Draft, candidates: tuple[ApprovedClaim, ...], language: str):
     result = draft.result
     if result.language != language or result.status != "answered" or not result.claims:
-        return (), ()
+        return ()
     allowed = {item.evidence_id: item for item in candidates}
     identifiers = [item.evidence_id for item in result.claims]
     if len(set(identifiers)) != len(identifiers):
-        return (), ()
+        return ()
     selected = []
     try:
         for claim in result.claims:
             expected = allowed[claim.evidence_id]
             if len(claim.citation_ids) != len(set(claim.citation_ids)) or set(claim.citation_ids) != set(expected.citation_ids):
-                return (), ()
+                return ()
             selected.append(expected)
-        citations = context.resolve_citation_ids(tuple(ref for item in selected for ref in item.citation_ids))
-        return tuple(selected), citations
+        return tuple(selected)
+    except (KeyError, ValueError):
+        return ()
+
+def _ground(draft: Draft, candidates: tuple[ApprovedClaim, ...], context: EvidenceContext, language: str):
+    selected = _selected_claims(draft, candidates, language)
+    try:
+        return selected, context.resolve_citation_ids(tuple(ref for item in selected for ref in item.citation_ids))
     except (KeyError, ValueError):
         return (), ()
 
 
 class ChatService:
     def __init__(self, knowledge: KnowledgeService, provider: AnswerProvider | None = None,
-                 *, limits: Limits = Limits(), enabled: bool = False):
+                 *, limits: Limits = Limits(), enabled: bool = False, tools: AgriculturalTools | None = None):
         self._knowledge = knowledge
         self._provider = provider
         self._limits = limits
         self._enabled = enabled
         self._gate = _Gate(limits)
+        self._tools = tools
 
     @classmethod
-    def configure(cls, settings: Settings, knowledge: KnowledgeService):
+    def configure(cls, settings: Settings, knowledge: KnowledgeService, tools: AgriculturalTools | None = None):
         limits = Limits.from_settings(settings)
         key = settings.gemini_api_key.get_secret_value()
         model = settings.gemini_model.strip()
         # Google verifies the credential. Locally, allow both key types with a bounded, header-safe shape.
         key_usable = 20 <= len(key) <= 150 and _GEMINI_KEY_SHAPE.fullmatch(key) is not None
         if not settings.assistant_enabled or limits is None or not key_usable:
-            return cls(knowledge, limits=limits or Limits(), enabled=settings.assistant_enabled)
+            return cls(knowledge, limits=limits or Limits(), enabled=settings.assistant_enabled, tools=tools)
         if model not in REVIEWED_MODELS:
-            return cls(knowledge, limits=limits, enabled=True)
+            return cls(knowledge, limits=limits, enabled=True, tools=tools)
         return cls(knowledge, GeminiProvider(key, model, limits.timeout, limits.output_tokens),
-                   limits=limits, enabled=True)
+                   limits=limits, enabled=True, tools=tools)
 
     @property
     def availability(self) -> ChatAvailability:
@@ -339,10 +358,10 @@ class ChatService:
         if self._provider is not None:
             await self._provider.close()
 
-    async def ask(self, uid: str, body: ChatRequest, *, context: Resolution | None = None) -> ChatAnswer:
+    async def ask(self, uid: str, body: ChatRequest, *, context: Resolution | None = None, owner=None) -> ChatAnswer:
         if len(body.question) > self._limits.input_chars:
             raise ChatFailure(422)
-        with self._gate.request(uid, body.client_request_id, deduplicate=body.conversation_id is None):
+        with self._gate.request(uid, body.client_request_id, deduplicate=body.conversation_id is None or bool(body.tools and body.tools.private)):
             query = process_query(body.question)
             language = query.language if body.language == "auto" else body.language
             # Script preference is explicit for answers and independent of the application locale.
@@ -370,20 +389,46 @@ class ChatService:
                 query = process_query(question)
             request = KnowledgeRequest(question=question, language="hi" if language == "hi" else "en",
                                        crop=crop, region=region)
+            # Route from the explicit utterance, using only validated categorical context for defaults.
+            tools = await self._tools.run(process_query(body.question), request, body.tools, applied, owner, language) \
+                if self._tools and self._enabled else ()
+            tool_modules = tuple(dict.fromkeys(item.operation.split(".")[0] for item in tools))
+            tool_links = tuple(ModuleLink(module=module, path=LOCAL_MODULES[module]) for module in tool_modules)
+            has_evidence = any(item.status in {"available", "stale"} for item in tools)
+            local_result = ChatAnswer(
+                status="module_answer" if has_evidence else "live_data_required",
+                language=language, tool_results=tools, module_links=tool_links,
+            )
+            if tools and has_evidence and not plan(query, request).static_question:
+                # Explicitly mixed queries may still retrieve static knowledge below.
+                return local_result
             try:
                 context = await run_in_threadpool(self._knowledge.retrieve, request)
             except KnowledgeUnavailable:
+                if tools:
+                    return local_result
                 raise ChatFailure(503) from None
 
             reply = context.response
             links = tuple(ModuleLink(module=module, path=LOCAL_MODULES[module])
-                          for module in dict.fromkeys(item.module for item in reply.requirements))
+                          for module in dict.fromkeys((*tool_modules, *(item.module for item in reply.requirements))))
             safety = _relevant_safety(query, request)
             details = {"requirements": reply.requirements, "missing_inputs": reply.missing_inputs,
-                       "safety": safety, "module_links": links}
+                       "safety": safety, "module_links": links, "tool_results": tools}
+            local_result = local_result.model_copy(update={
+                "requirements": reply.requirements,
+                "safety": safety,
+                "module_links": links,
+                "status": reply.status if not has_evidence and reply.requirements
+                and reply.status in {"additional_information_required", "live_data_required"} else local_result.status,
+            })
             if reply.status == "insufficient_evidence" and safety:
                 note = "fertilizer_check" if query.restricted_intent and safety == ("fertilizer_dosage",) else "safety"
                 return ChatAnswer(status="safety", language=language, message=_note(note, language), **details)
+            if tools and all(item.operation.startswith(("weather.", "market.")) for item in tools) and not (
+                plan(query, request).static_question and reply.requirements
+            ):
+                return local_result
             choices = _claim_options(context, language)
             focus = _focus_sources(query, request)
             if focus:
@@ -393,10 +438,14 @@ class ChatService:
                     choices = focused
             choices = tuple(item.model_copy(update={"safety": tuple(flag for flag in item.safety if flag in safety)})
                             for item in choices)
+            if tools and (not choices or reply.status in {"insufficient_evidence", "review_required"}):
+                return local_result
             if query.restricted_intent or not choices or reply.status in {"insufficient_evidence", "review_required"}:
                 status = reply.status if reply.requirements else "limited_evidence"
                 return ChatAnswer(status=status, language=language, message=_note(status, language), **details)
             if self._provider is None:
+                if tools:
+                    return local_result
                 raise ChatFailure(503)
             generation = GenerationRequest(
                 language=language, concepts=query.topics, crops=(crop,) if crop else query.crops,
@@ -409,8 +458,16 @@ class ChatService:
                 with self._gate.generation():
                     draft = await asyncio.wait_for(self._provider.generate(generation), self._limits.timeout)
             except TimeoutError:
+                if tools:
+                    return local_result
                 raise ChatFailure(504) from None
+            except ChatFailure:
+                if tools:
+                    return local_result
+                raise
             except ProviderFailure as error:
+                if tools:
+                    return local_result
                 if error.reason == "invalid":
                     status = reply.status if reply.requirements else "limited_evidence"
                     return ChatAnswer(status=status, language=language, message=_note(status, language), **details)
@@ -418,6 +475,8 @@ class ChatService:
                                   "provider-quota" if error.reason == "quota" else None) from None
             claims, citations = _ground(draft, choices, context, language)
             if not claims:
+                if tools:
+                    return local_result
                 status = reply.status if reply.requirements else "limited_evidence"
                 return ChatAnswer(status=status, language=language, message=_note(status, language), **details)
             if focus and choices[0].evidence_id.startswith(focus[0] + ":"):
@@ -427,10 +486,63 @@ class ChatService:
             supplemental = ("wheat_soil_scope" if any(item.evidence_id.startswith("pau-wheat-soils:") for item in claims)
                             else "rice_water_scope" if any(item.evidence_id.startswith("tnau-rice-water:") for item in claims)
                             else None)
-            message = "live_data_required" if reply.requirements else supplemental
-            return ChatAnswer(status="mixed" if reply.requirements else "answered", language=language, claims=claims,
+            message = "live_data_required" if reply.requirements and not has_evidence else supplemental
+            return ChatAnswer(status="mixed" if reply.requirements or tools else "answered", language=language, claims=claims,
                               citations=citations, usage=draft.usage, message=_note(message, language) if message else None,
                               **details)
+
+    async def market_insights(self, uid: str, body: MarketInsightRequest) -> MarketInsightReply:
+        with self._gate.request(uid, body.client_request_id):
+            if not self._tools:
+                return MarketInsightReply(status="fallback", reason="unconfigured", evidence=())
+            try:
+                results = await self._tools.market_insights(body.selection, body.language)
+            except TimeoutError:
+                return MarketInsightReply(status="fallback", reason="timeout", evidence=())
+            if not self._enabled or self._provider is None:
+                return MarketInsightReply(status="fallback", reason="unconfigured", evidence=results)
+            choices = market_candidates(results, body.language)
+            if not choices:
+                if any(item.operation == "market.latest_prices" and item.status == "unavailable" for item in results):
+                    return MarketInsightReply(status="fallback", reason="market_unavailable", evidence=results)
+                return MarketInsightReply(status="no_evidence", reason="insufficient_evidence", evidence=results)
+            try:
+                draft = await self._generate_market_insight(GenerationRequest(
+                    language=body.language, concepts=("market",), crops=(), indian_states=(), evidence=choices,
+                    market_insight=True,
+                ))
+            except ChatFailure as error:
+                return MarketInsightReply(status="fallback", evidence=results, retry_after_seconds=error.retry_after,
+                                          reason="quota" if error.reason == "provider-quota" else "request_quota")
+            except TimeoutError:
+                return MarketInsightReply(status="fallback", reason="timeout", evidence=results)
+            except ProviderFailure as error:
+                retry_after = error.retry_after or (10 if error.reason == "overloaded" else None)
+                return MarketInsightReply(status="fallback", reason=error.reason, evidence=results,
+                                          retry_after_seconds=retry_after)
+            if (draft.result.language == body.language and draft.result.status == "insufficient_evidence"
+                    and not draft.result.claims):
+                return MarketInsightReply(status="no_evidence", reason="insufficient_evidence", evidence=results)
+            selected = _selected_claims(draft, choices, body.language)
+            if not selected:
+                return MarketInsightReply(status="fallback", reason="invalid", evidence=results)
+            return MarketInsightReply(status="generated", evidence=results,
+                                      selected_evidence_ids=tuple(item.evidence_id for item in selected))
+
+    async def _generate_market_insight(self, request: GenerationRequest) -> Draft:
+        async with asyncio.timeout(self._limits.timeout) as deadline:
+            try:
+                with self._gate.generation():
+                    return await self._provider.generate(request)
+            except ProviderFailure as error:
+                # An explicit 503 can be retried once. Timeouts might have consumed a generation.
+                delay = max(error.retry_after or 0, 1 + secrets.randbelow(251) / 1000)
+                if (error.reason != "overloaded" or delay > 2
+                        or deadline.when() - asyncio.get_running_loop().time() < delay + 1):
+                    raise
+            await asyncio.sleep(delay)
+            with self._gate.generation():
+                return await self._provider.generate(request)
 
     @staticmethod
     def _navigation(query: Query) -> tuple[ModuleLink, ...]:

@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router'
 import { answerLanguages, createConversation, deleteConversation, getAssistantAvailability, getConversation,
   renameConversation, sendAssistantQuestion } from '../../api/assistant'
-import type { AnswerLanguage, ChatMode, ChatReply, ConversationSummary, SavedTurn } from '../../api/assistant'
+import type { AnswerLanguage, ChatMode, ChatReply, ChatToolInputs, ConversationSummary, SavedTurn } from '../../api/assistant'
 import { ApiError } from '../../api/errors'
 import { getModuleStatus } from '../../api/modules'
 import type { ReadOptions } from '../../api/client'
@@ -22,6 +22,7 @@ import { useLocale } from '../../i18n/useLocale'
 import type { ModuleNavigationItem } from '../../navigation/modules'
 import { BackToDashboard } from '../BackToDashboard'
 import { ModuleStatusBadge } from '../ModuleStatusBadge'
+import { AssistantToolInputs } from './AssistantToolInputs'
 import { AssistantAnswer } from './AssistantAnswer'
 import { AssistantContext, AssistantHistory } from './AssistantHistory'
 import { useAssistantHistory } from './useAssistantHistory'
@@ -58,6 +59,7 @@ function AssistantConversation({ user }: { user: AuthUser }) {
   const [selected, setSelected] = useState<ConversationSummary | null>(null)
   const [temporary, setTemporary] = useState(() => crypto.randomUUID())
   const [farm, setFarm] = useState(false)
+  const [tools, setTools] = useState<ChatToolInputs>({})
   const [before, setBefore] = useState<number | null>(null)
   const [historyBusy, setHistoryBusy] = useState(false)
   const [historyNotice, setHistoryNotice] = useState<string>()
@@ -95,6 +97,7 @@ function AssistantConversation({ user }: { user: AuthUser }) {
     setBefore(cursor)
     setDraft('')
     setFarm(false)
+    setTools({})
     setNotice(undefined)
     if (!conversation) setTemporary(crypto.randomUUID())
     composer.current?.focus()
@@ -146,12 +149,13 @@ function AssistantConversation({ user }: { user: AuthUser }) {
     const language = retry?.request?.language ?? answerLanguage
     const mode = retry?.request?.mode ?? {
       ...(selected ? { conversation_id: selected.id } : { temporary_id: temporary }), use_farm_context: farm,
+      tools: Object.values(tools).some(Boolean) ? tools : undefined,
     }
     const signature = JSON.stringify([question, language, mode])
     const id = retry?.id ?? (uncertain.current?.signature === signature ? uncertain.current.id : crypto.randomUUID())
     try {
       const answer = await sendAssistantQuestion(question, language, id, getIdToken, {
-        signal: controller.signal, timeoutMs: (availability.timeout_seconds + (selected || farm ? 35 : 5)) * 1000,
+        signal: controller.signal, timeoutMs: (availability.timeout_seconds + (selected || farm ? 45 : 15)) * 1000,
       }, retry ? { ...mode, save_only: true } : mode)
       if (active.current !== controller) return
       uncertain.current = null
@@ -253,6 +257,7 @@ function AssistantConversation({ user }: { user: AuthUser }) {
           {!!turns.length && turns.at(-1)?.answer.context?.crop && <Button size="sm" variant="ghost" disabled={pending}
             className="justify-self-start" aria-label={t('follow_up_label')}
             onClick={() => { setDraft(t('follow_up')); composer.current?.focus() }}>{t('follow_up')}</Button>}
+          <AssistantToolInputs key={selected?.id ?? temporary} value={tools} onChange={setTools} disabled={pending || historyBusy} />
           <label htmlFor="assistant-question" className="text-sm font-semibold">{t('question')}</label>
           <textarea id="assistant-question" ref={composer} value={draft} placeholder={t('placeholder')}
             maxLength={maxLength} rows={2} readOnly={pending || historyBusy} dir="auto" className="field-control min-h-[5rem] resize-y"

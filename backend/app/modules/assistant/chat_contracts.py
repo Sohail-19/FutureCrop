@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 
 from .context import AppliedContext
+from .module_contracts import ModuleEvidence, ToolInputs
 from .knowledge_contracts import CitationRecord, Input, ModuleRequirement, Region
 from .knowledge_records.schema import Contract, Crop, Hazard
 from .knowledge_records.terminology import MAX_QUERY_CHARS, QueryLanguage
@@ -13,7 +14,7 @@ UUID4_PATTERN = r"^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-
 
 ChatOutcome = Literal["answered", "mixed", "greeting", "navigation", "live_data_required",
                       "additional_information_required", "limited_evidence", "privacy", "safety",
-                      "emergency", "policy", "clarification", "context_updated"]
+                      "emergency", "policy", "clarification", "context_updated", "module_answer"]
 LOCAL_MODULES = {"weather": "/weather", "crop": "/crop", "market": "/market", "schemes": "/schemes"}
 
 
@@ -27,6 +28,7 @@ class ChatRequest(Contract):
     conversation_id: str | None = Field(default=None, pattern=UUID4_PATTERN)
     temporary_id: str | None = Field(default=None, pattern=UUID4_PATTERN)
     use_farm_context: bool = Field(default=False, strict=True)
+    tools: ToolInputs | None = None
     save_only: bool = Field(default=False, strict=True)
 
     @model_validator(mode="after")
@@ -92,6 +94,7 @@ class ChatAnswer(Contract):
     requirements: tuple[ModuleRequirement, ...] = ()
     missing_inputs: tuple[Input, ...] = ()
     module_links: tuple[ModuleLink, ...] = ()
+    tool_results: tuple[ModuleEvidence, ...] = Field(default=(), max_length=3)
     usage: TokenUsage | None = None
     context: AppliedContext | None = None
     persistence: Literal["temporary", "saved", "not_saved"] = "temporary"

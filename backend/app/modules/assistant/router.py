@@ -1,6 +1,6 @@
 import asyncio
 from collections.abc import Awaitable, Callable
-from typing import Annotated
+from typing import Annotated, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from fastapi.routing import APIRoute
@@ -18,6 +18,7 @@ from .history import (
     HistoryError, HistoryPage, HistoryTurn, Rename,
 )
 from .knowledge import KnowledgeUnavailable
+from .market_insights import MarketInsightReply, MarketInsightRequest
 from .knowledge_contracts import MAX_BODY_BYTES, KnowledgeRequest, KnowledgeStatus, RetrievalResponse
 
 router = create_status_router(ModuleId.ASSISTANT)
@@ -94,6 +95,24 @@ async def _wait_for_disconnect(request: Request) -> None:
         pass
 
 
+Reply = TypeVar("Reply")
+
+
+async def _until_disconnect(request: Request, result: Awaitable[Reply]) -> Reply:
+    work = asyncio.ensure_future(result)
+    disconnected = asyncio.create_task(_wait_for_disconnect(request))
+    try:
+        done, _ = await asyncio.wait((work, disconnected), return_when=asyncio.FIRST_COMPLETED)
+        if work not in done:
+            raise HTTPException(499)
+        return work.result()
+    finally:
+        for task in (work, disconnected):
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(work, disconnected, return_exceptions=True)
+
+
 @chat.post("/chat", response_model=ChatAnswer, responses={
     code: {"model": ErrorResponse, "description": description}
     for code, description in (
@@ -107,19 +126,16 @@ async def ask_assistant(body: ChatRequest, request: Request, response: Response,
                         identity: Annotated[VerifiedIdentity, Depends(require_identity)]) -> ChatAnswer:
     response.headers["Cache-Control"] = "no-store"
     owner = None
-    if body.conversation_id or body.use_farm_context:
+    if body.conversation_id or body.use_farm_context or (body.tools and body.tools.use_farm_location):
         try:
             owner = firestore_owner(request, identity)
         except HTTPException as error:
             if error.status_code != 503 or body.conversation_id:
                 raise HTTPException(error.status_code, headers={"X-Assistant-Error": "history-unavailable"}) from None
-    work = asyncio.create_task(request.app.state.chat_sessions.ask(request.app.state.assistant, identity.uid, body, owner))
-    disconnected = asyncio.create_task(_wait_for_disconnect(request))
     try:
-        done, _ = await asyncio.wait((work, disconnected), return_when=asyncio.FIRST_COMPLETED)
-        if work not in done:
-            raise HTTPException(499)
-        return work.result()
+        return await _until_disconnect(request, request.app.state.chat_sessions.ask(
+            request.app.state.assistant, identity.uid, body, owner,
+        ))
     except ChatFailure as error:
         headers = {"Retry-After": str(error.retry_after)} if error.retry_after else {}
         if error.reason:
@@ -127,11 +143,17 @@ async def ask_assistant(body: ChatRequest, request: Request, response: Response,
         raise HTTPException(error.status, headers=headers) from None
     except HistoryError as error:
         raise history_failure(error) from None
-    finally:
-        for task in (work, disconnected):
-            if not task.done():
-                task.cancel()
-        await asyncio.gather(work, disconnected, return_exceptions=True)
+
+
+@chat.post("/market-insights", response_model=MarketInsightReply)
+async def generate_market_insights(body: MarketInsightRequest, request: Request, response: Response,
+                                   identity: Annotated[VerifiedIdentity, Depends(require_identity)]) -> MarketInsightReply:
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await _until_disconnect(request, request.app.state.assistant.market_insights(identity.uid, body))
+    except ChatFailure as error:
+        headers = {"Retry-After": str(error.retry_after)} if error.retry_after else None
+        raise HTTPException(error.status, headers=headers) from None
 
 
 router.include_router(chat)

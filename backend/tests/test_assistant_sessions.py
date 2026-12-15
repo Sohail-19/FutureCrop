@@ -362,3 +362,18 @@ def test_cors_history_accepts_only_the_expected_methods(isolated):
     assert client.options(path, headers={**preflight, "Access-Control-Request-Method": "PUT"}).status_code == 400
     assert client.options(path, headers={**preflight, "Origin": "https://different.example",
                                        "Access-Control-Request-Method": "DELETE"}).status_code == 400
+
+
+def test_request_only_module_context_never_enters_private_history(isolated):
+    client, storage, provider_calls = isolated
+    conversation = created(client)
+    response = send(client, "Am I eligible for PM Kisan?", conversation_id=conversation, tools={
+        "scheme_id": "pm-kisan", "eligibility": {"income_taxpayer": True},
+    })
+    assert response.status_code == 200
+    answer = response.json()
+    assert answer["persistence"] == "not_saved" and not answer["save_retryable"]
+    assert answer["tool_results"][0]["operation"] == "schemes.assess_eligibility"
+    assert client.get(f"{BASE}/{conversation}", headers=AUTH).json()["turns"] == []
+    assert client.get(f"{BASE}/{conversation}", headers=SECOND).status_code == 404
+    assert not provider_calls and all("income_taxpayer" not in str(row) for row in storage.rows.values())

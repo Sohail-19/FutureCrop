@@ -129,7 +129,7 @@ flowchart LR
     ReadModel --> Runtime
 ```
 
-The Market dashboard derives deterministic insights from responses already loaded for the selected report or series. Its financial calculations remain separate from market evidence. The internal [Market context builder](../backend/app/modules/market/context.py) prepares bounded, typed evidence for a later read-only assistant tool. It accepts validated results from market services, matches exact series identity and units, and applies public source policy regardless of runtime mode. It has no HTTP route, model integration, or financial or account inputs.
+The Market dashboard derives deterministic insights from responses already loaded for the selected report or series. Its financial calculations remain separate from market evidence. The internal [Market context builder](../backend/app/modules/market/context.py) prepares bounded, typed evidence for the Assistant and explicit AI Market Insights. It accepts validated results from market services, matches exact series identity and units, and applies public source policy regardless of runtime mode. It has no HTTP route, model integration, or financial or account inputs.
 
 Market ingestion, evaluation, and training occur in separate offline or scheduled jobs. Normal API request handlers read released data and perform bounded inference only. Forecasting remains unavailable for series without adequate real history or an evaluated horizon. Legacy synthetic price records and untrusted serialized artifacts stay outside the serving pipeline.
 
@@ -137,7 +137,7 @@ Market ingestion, evaluation, and training occur in separate offline or schedule
 
 Phase 12.3 adds controlled evidence retrieval inside the assistant module. The app package owns the reviewed source manifest, typed knowledge records, query normalization and read-only SQLite reader. Offline acquisition, extraction, build and evaluation reuse these contracts. Startup verifies the configured public index against the bundled corpus and its reviewed digests. An unavailable index leaves the rest of the modular monolith ready.
 
-The provider-independent evidence context bounds public summaries and citations, carries missing inputs and typed domain operations, and resolves only citation IDs present in the current request. Phase 13.1 consumes this context in-process. Gemini sees only matched agricultural concepts, approved coarse labels and eligible reviewed summaries. Gemini proposes an ordered list of evidence and citation IDs. The result validator verifies each complete citation set and renders the corresponding reviewed wording from that context. Deferred module operations remain links and typed requirements. The registry reports Partially available. [Chat contract](API_CONTRACTS.md#assistant-chat) · [Evaluation and handoff](AI_ASSISTANT.md)
+The provider-independent evidence context bounds public summaries and citations, carries missing inputs and typed domain operations, and resolves only citation IDs present in the current request. Phase 13.1 consumes this context in-process. Gemini sees only matched agricultural concepts, approved coarse labels and eligible reviewed summaries. Gemini proposes an ordered list of evidence and citation IDs. The result validator verifies each complete citation set and renders the corresponding reviewed wording from that context. Phase 13.3 adds read-only execution for the reviewed agricultural operation identifiers. The registry reports Partially available. [Chat contract](API_CONTRACTS.md#assistant-chat) · [Evaluation and handoff](AI_ASSISTANT.md)
 
 ```mermaid
 flowchart LR
@@ -153,7 +153,7 @@ flowchart LR
     Local --> UI
 ```
 
-Phase 13.2 resolves context locally from bounded agricultural fields. Temporary sessions keep one typed context per owner and session ID in process memory. Explicitly saved sessions use owner-scoped Firestore through Admin. Each conversation stores its transcript and citation snapshots in the same bounded document, with a transactional lease that guards concurrent or duplicate submissions. Explicit farm opt-in permits a categorical projection from the existing profile service. Provider requests cross the existing public-evidence boundary with approved crop, state, stage and season values. Private histories and profile projections stay on the application side. Live module operations remain deferred. [Conversation storage and privacy](AI_ASSISTANT.md#private-conversations-and-farm-context)
+Phase 13.2 resolves context locally from bounded agricultural fields. Temporary sessions keep one typed context per owner and session ID in process memory. Explicitly saved sessions use owner-scoped Firestore through Admin. Each conversation stores its transcript and citation snapshots in the same bounded document, with a transactional lease that guards concurrent or duplicate submissions. Explicit farm opt-in permits a categorical projection from the existing profile service. Provider requests cross the existing public-evidence boundary with approved crop, state, stage and season values. Private histories and profile projections stay on the application side. Phase 13.3 also permits a separate, explicit owner-scoped coordinate projection for weather. [Conversation storage and privacy](AI_ASSISTANT.md#private-conversations-and-farm-context)
 
 ## Core technology stack
 
@@ -232,3 +232,8 @@ FutureCrop/
   README.md
   .gitignore
 ```
+
+
+### Agricultural module orchestration
+
+The Assistant calls existing domain services directly through [AgriculturalTools](../backend/app/modules/assistant/tools.py). A deterministic router bounds the operations and runs independent groups concurrently. Each result projects typed domain data into bounded, context-scoped evidence with attribution, original measurement and freshness. Gemini receives reviewed static candidates for chat. The separate authenticated Market Insights action reuses the same provider and rate gate. It can send curated numerical summaries of eligible public market results for selection, with all displayed values rendered from the server. Credentials, identifiers, saved profile details, private field assessments and financial calculations remain outside provider input. Production ML and historical publication decisions remain with their domain release gates.

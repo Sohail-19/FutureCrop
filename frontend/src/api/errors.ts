@@ -30,7 +30,12 @@ type ClientCode = (typeof clientErrors)[ClientErrorKind][0]
 
 type ApiErrorKind = 'http' | 'validation' | ClientErrorKind
 
-export type ResponseMetadata = { status?: number; requestId?: string; assistantError?: "provider-quota" | "history-unavailable" }
+export type ResponseMetadata = {
+  status?: number
+  requestId?: string
+  assistantError?: 'provider-quota' | 'history-unavailable'
+  retryAfterSeconds?: number
+}
 type ErrorMetadata = ResponseMetadata & { hasErrorEnvelope?: boolean }
 
 const validationSources = ['body', 'path', 'query', 'header', 'cookie', 'request'] as const
@@ -43,6 +48,7 @@ export class ApiError extends Error {
   readonly status?: number
   readonly requestId?: string
   readonly assistantError?: ResponseMetadata['assistantError']
+  readonly retryAfterSeconds?: number
   readonly fieldErrors?: readonly ValidationIssue[]
   readonly hasErrorEnvelope: boolean
 
@@ -50,7 +56,7 @@ export class ApiError extends Error {
     readonly kind: ApiErrorKind,
     readonly code: HttpCode | ClientCode,
     message: string,
-    { status, requestId, assistantError, hasErrorEnvelope = false }: ErrorMetadata = {},
+    { status, requestId, assistantError, retryAfterSeconds, hasErrorEnvelope = false }: ErrorMetadata = {},
     fieldErrors?: readonly ValidationIssue[],
   ) {
     super(message)
@@ -58,6 +64,7 @@ export class ApiError extends Error {
     this.status = status
     this.requestId = requestId
     this.assistantError = assistantError
+    this.retryAfterSeconds = retryAfterSeconds
     this.fieldErrors = fieldErrors
     this.hasErrorEnvelope = hasErrorEnvelope
   }
@@ -85,7 +92,8 @@ function readValidationIssues(value: unknown): ValidationIssue[] | undefined {
   return issues.length ? issues : undefined
 }
 
-export function responseError(status: number, requestId?: string, value?: unknown, assistantError?: ResponseMetadata['assistantError']): ApiError {
+export function responseError(status: number, metadata: ResponseMetadata = {}, value?: unknown): ApiError {
+  const { requestId } = metadata
   const [code, message] = (httpErrors as Partial<Record<number, readonly [HttpCode, string]>>)[status] ??
     ['HTTP_ERROR', 'The request could not be completed.']
   const error = isRecord(value) && isRecord(value.error) ? value.error : undefined
@@ -95,5 +103,5 @@ export function responseError(status: number, requestId?: string, value?: unknow
     ? readValidationIssues(error?.field_errors)
     : undefined
   return new ApiError(status === 422 ? 'validation' : 'http', code, message,
-    { status, requestId: requestId ?? bodyId, assistantError, hasErrorEnvelope }, fieldErrors)
+    { ...metadata, status, requestId: requestId ?? bodyId, hasErrorEnvelope }, fieldErrors)
 }

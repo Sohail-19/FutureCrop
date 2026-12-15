@@ -56,6 +56,7 @@ class AgriculturalContext(Contract):
     season: Season | None = None
     soil_type: Soil | None = None
     irrigation_method: Irrigation | None = None
+    weather_place: str | None = Field(default=None, max_length=80)
 
     @classmethod
     def from_profile(cls, farm: dict, farmer_state: str | None = None):
@@ -132,8 +133,8 @@ def resolve(question: str, explicit_crop: Crop | None, explicit_state: str | Non
         if accepted:
             query = process_query(accepted)
             bag = " " + " ".join(words(accepted)) + " "
-    crops = (explicit_crop,) if explicit_crop else query.crops
-    states = (explicit_state,) if explicit_state else query.states
+    crops = query.crops or ((explicit_crop,) if explicit_crop else ())
+    states = query.states or ((explicit_state,) if explicit_state else ())
     explicit = {
         "crop": crops[0] if len(crops) == 1 else None, "state": states[0] if len(states) == 1 else None,
         "topic": _topic(query, bag),
@@ -144,7 +145,9 @@ def resolve(question: str, explicit_crop: Crop | None, explicit_state: str | Non
         matching = [name for name, cues in options.items() if phrase_present(bag, cues)]
         if len(matching) == 1:
             explicit[field] = matching[0]
-    reference = phrase_present(bag, _REFERENCE)
+    reference = phrase_present(bag, _REFERENCE) or (
+        previous.topic == "weather" and phrase_present(bag, "and tomorrow|और कल|aur kal|how about tomorrow")
+    )
     foreign_region = foreign_region or any(country != "IN" for country in query.countries)
     switched = bool(explicit["topic"] and previous.topic and explicit["topic"] != previous.topic)
     competing_crop = bool(explicit["crop"] and previous.crop and explicit["crop"] != previous.crop)
@@ -164,12 +167,14 @@ def resolve(question: str, explicit_crop: Crop | None, explicit_state: str | Non
             memory["topic"] = None
     if foreign_region or len(states) > 1:
         memory["state"] = None
+    if foreign_region or competing_region or len(states) > 1 or (switched and explicit["topic"] != "weather"):
+        memory["weather_place"] = None
     if len(crops) > 1:
         memory["crop"] = None
     if switched and explicit["topic"] in {"market", "schemes", "weather"}:
         memory = AgriculturalContext().model_dump()
     chosen = dict(memory)
-    origins = {key: "conversation" for key, value in memory.items() if value is not None}
+    origins = {key: "conversation" for key, value in memory.items() if value is not None and key != "weather_place"}
     for key, value in explicit.items():
         if value is not None:
             chosen[key] = memory[key] = value

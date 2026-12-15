@@ -1,5 +1,9 @@
 import { requestJson } from './client'
 import type { ReadOptions } from './client'
+import { isEvidenceList } from './moduleEvidence'
+import type { InsightSelection, ModuleEvidence } from './moduleEvidence'
+import type { SuitabilityRequest } from './crop'
+import type { Facts } from './schemes'
 import { isRecord } from './validators'
 
 export const answerLanguages = ['auto', 'en', 'hi', 'hinglish'] as const
@@ -9,7 +13,7 @@ type ReplyLanguage = Exclude<AnswerLanguage, 'auto'>
 const states = ['configured', 'disabled', 'unconfigured', 'knowledge_unavailable'] as const
 const outcomes = [
   'answered', 'mixed', 'greeting', 'navigation', 'live_data_required', 'additional_information_required',
-  'limited_evidence', 'privacy', 'safety', 'emergency', 'policy', 'clarification', 'context_updated',
+  'limited_evidence', 'privacy', 'safety', 'emergency', 'policy', 'clarification', 'context_updated', 'module_answer',
 ] as const
 const hazards = ['pesticides', 'fertilizer_dosage', 'chemical_mixing', 'disease_treatment', 'severe_weather',
   'financial_decisions', 'government_eligibility'] as const
@@ -50,7 +54,15 @@ export type ConversationSummary = { id: string; title: string | null; created_at
 export type SavedTurn = { id: string; question: string; answer: ChatReply; created_at: string; review_citations: string[] }
 export type HistoryPage = { items: ConversationSummary[]; next_after: string | null }
 export type ConversationPage = { conversation: ConversationSummary; turns: SavedTurn[]; next_before: number | null }
-export type ChatMode = { conversation_id?: string; temporary_id?: string; use_farm_context?: boolean; save_only?: boolean }
+export type ChatToolInputs = {
+  use_farm_location?: boolean
+  weather_location?: string
+  crop_site?: SuitabilityRequest
+  market?: InsightSelection
+  scheme_id?: string
+  eligibility?: Facts
+}
+export type ChatMode = { conversation_id?: string; temporary_id?: string; use_farm_context?: boolean; save_only?: boolean; tools?: ChatToolInputs }
 
 export type ChatReply = {
   status: typeof outcomes[number]
@@ -60,6 +72,7 @@ export type ChatReply = {
   save_retryable?: boolean
   language: ReplyLanguage
   message: string | null
+  tool_results?: ModuleEvidence[]
   claims: Claim[]
   citations: Citation[]
   safety: AssistantHazard[]
@@ -121,10 +134,12 @@ function isChatReply(value: unknown): value is ChatReply {
       (value.persistence !== undefined && !member(['saved', 'temporary', 'not_saved'], value.persistence)) ||
       (value.conversation_title != null && !isText(value.conversation_title)) ||
       (value.save_retryable !== undefined && typeof value.save_retryable !== 'boolean') ||
+      (value.tool_results !== undefined && !isEvidenceList(value.tool_results)) ||
       !Array.isArray(value.claims) || value.claims.length > 3 || !value.claims.every(isClaim) ||
       !Array.isArray(value.citations) || value.citations.length > 36 || !value.citations.every(isCitation) ||
       !Array.isArray(value.safety) || !value.safety.every((item) => member(hazards, item)) || !stringList(value.missing_inputs) || !Array.isArray(value.module_links)) return false
   if ((value.status === 'answered' || value.status === 'mixed') !== (value.claims.length > 0)) return false
+  if (value.status === 'module_answer' && (!isEvidenceList(value.tool_results) || !value.tool_results.length)) return false
   const known = new Set(value.citations.map((item) => item.citation_id))
   return known.size === value.citations.length && value.claims.every((item) => item.citation_ids.every((id) => known.has(id))) &&
     value.module_links.every((item) => isRecord(item) && member(Object.keys(modulePaths) as (keyof typeof modulePaths)[], item.module) &&

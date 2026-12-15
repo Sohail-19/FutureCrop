@@ -31,7 +31,7 @@ Input = Literal[
 ]
 Operation = Literal[
     "weather.forecast", "weather.field_operation", "weather.risk_indicators",
-    "crop.suitability", "crop.soil_assessment", "crop.fertilizer_guidance", "crop.model_availability",
+    "crop.catalog", "crop.suitability", "crop.soil_assessment", "crop.fertilizer_guidance", "crop.model_availability",
     "market.latest_prices", "market.historical_prices", "market.seasonal_evidence", "market.forecast_availability",
     "market.decision", "schemes.catalog", "schemes.application_availability", "schemes.assess_eligibility",
 ]

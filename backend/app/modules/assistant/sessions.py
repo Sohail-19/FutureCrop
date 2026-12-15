@@ -38,6 +38,14 @@ def _title(answer: ChatAnswer, context: AgriculturalContext) -> str:
     return " · ".join(word for word in (crop, topic) if word) or ("कृषि प्रश्न" if hindi else "Farming question")
 
 
+def _remembered_context(context: Resolution, answer: ChatAnswer) -> AgriculturalContext:
+    weather = [item for item in answer.tool_results if item.operation.startswith("weather.")]
+    if not weather:
+        return context.remembered
+    place = next((item.public_place for item in weather if item.public_place), None)
+    return context.remembered.model_copy(update={"weather_place": place, "topic": "weather"})
+
+
 async def _farm(owner: FirestoreOwner) -> AgriculturalContext:
     store = ProfileStorage(owner.firebase, owner.uid, owner.request_id)
     farm = await store.read_fields(("current_crops", "state", "growing_season", "soil_type", "irrigation_method"), farm=True)
@@ -105,7 +113,7 @@ class ChatSessions:
         if len(body.question) > assistant.availability.max_input_chars:
             raise ChatFailure(422)
         if not (body.temporary_id or body.conversation_id or body.use_farm_context):
-            return await assistant.ask(uid, body)
+            return await assistant.ask(uid, body, owner=owner)
         now = monotonic()
         self._prune(now)
         key = self._owner_key(uid)
@@ -115,13 +123,13 @@ class ChatSessions:
             return await self._saved(assistant, FirestoreHistory(owner), key, uid, body, owner)
 
         if _local_policy(body.question) in _UNSAVED_OUTCOMES:
-            return await assistant.ask(uid, body)
+            return await assistant.ask(uid, body, owner=owner)
         session_key = (key, body.temporary_id)
         previous = self._temporary.get(session_key, (0, AgriculturalContext()))[1] if body.temporary_id else AgriculturalContext()
         context = await self._resolve(body, previous, owner)
-        result = await assistant.ask(uid, body, context=context)
+        result = await assistant.ask(uid, body, context=context, owner=owner)
         if body.temporary_id and result.status not in {"clarification", "navigation", "greeting"}:
-            self._temporary[session_key] = (monotonic() + _TEMPORARY_SECONDS, context.remembered)
+            self._temporary[session_key] = (monotonic() + _TEMPORARY_SECONDS, _remembered_context(context, result))
             self._temporary.move_to_end(session_key)
             if len(self._temporary) > 256:
                 self._temporary.popitem(last=False)
@@ -131,11 +139,19 @@ class ChatSessions:
         conversation = body.conversation_id
         request_id = body.client_request_id
         cache_key = (owner_key, conversation, request_id)
-        fingerprint = sha256(body.model_dump_json(exclude={"save_only"}).encode()).hexdigest()
+        excluded = {"save_only"} if body.tools is not None else {"save_only", "tools"}
+        fingerprint = sha256(body.model_dump_json(exclude=excluded).encode()).hexdigest()
         if _local_policy(body.question) in _UNSAVED_OUTCOMES:
             await history.read(conversation)
             reply = await assistant.ask(uid, body)
             return reply.model_copy(update={"persistence": "not_saved"})
+        if body.tools and body.tools.private:
+            record = await history.read(conversation)
+            if body.save_only:
+                raise HistoryError(409)
+            context = await self._resolve(body, record.context, owner)
+            reply = await assistant.ask(uid, body, context=context, owner=owner)
+            return reply.model_copy(update={"persistence": "not_saved", "context": context.applied})
         retry = self._unsaved.get(cache_key)
         if retry:
             if retry.turn.fingerprint != fingerprint:
@@ -154,7 +170,7 @@ class ChatSessions:
             return existing.answer.model_copy(update={"persistence": "saved", "conversation_title": previous.summary.title})
         try:
             context = await self._resolve(body, previous.context, owner)
-            reply = await assistant.ask(uid, body, context=context)
+            reply = await assistant.ask(uid, body, context=context, owner=owner)
         except (Exception, CancelledError) as error:
             # The bounded lease also expires if cancellation interrupts recovery or the process exits.
             task = create_task(self._release(history, conversation, request_id))
@@ -166,7 +182,7 @@ class ChatSessions:
         if reply.status in {"clarification", "navigation", "greeting"}:
             remembered = previous.context
         else:
-            remembered = context.remembered
+            remembered = _remembered_context(context, reply)
         reply = reply.model_copy(update={"context": context.applied, "persistence": "saved",
                                          "conversation_title": previous.summary.title or _title(reply, remembered)})
         # Citation snapshots and the user question commit together, after output validation.

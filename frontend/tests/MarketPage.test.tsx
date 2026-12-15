@@ -1,3 +1,4 @@
+import { AuthContext } from '../src/auth/useAuth'
 // @vitest-environment jsdom
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -36,7 +37,7 @@ function services(override?: (url: URL, request: Request) => Response | Promise<
 }
 
 function renderPage() {
-  return render(<ThemeProvider><LanguageToggle /><ThemeToggle /><MemoryRouter><MarketPage module={module} /></MemoryRouter></ThemeProvider>)
+  return render(<ThemeProvider><LanguageToggle /><ThemeToggle /><MemoryRouter><AuthContext.Provider value={{ status: "unconfigured" }}><MarketPage module={module} /></AuthContext.Provider></MemoryRouter></ThemeProvider>)
 }
 
 function requestsFor(fetch: ReturnType<typeof mockFetch>, path: string) {

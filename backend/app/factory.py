@@ -16,6 +16,7 @@ from .core.middleware import ApiCorsMiddleware, RequestIdMiddleware, UnexpectedE
 from .modules.assistant.chat import ChatService
 from .modules.assistant.knowledge import KnowledgeService
 from .modules.assistant.sessions import ChatSessions
+from .modules.assistant.tools import AgriculturalTools
 from .modules.market.forecasts import ForecastRegistry, ForecastService
 from .modules.market.provider import create_ogd_client
 from .modules.market.repository import MarketRepository
@@ -51,7 +52,9 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
                         await run_in_threadpool(ForecastRegistry.load, settings), repository,
                     )
                     app.state.knowledge = await run_in_threadpool(KnowledgeService.load, settings)
-                    app.state.assistant = ChatService.configure(settings, app.state.knowledge)
+                    app.state.assistant = ChatService.configure(settings, app.state.knowledge, AgriculturalTools(
+                        weather, market, app.state.market_forecasts, app.state.scheme_catalog,
+                    ))
                     try:
                         logger.info("FutureCrop API started.")
                         yield

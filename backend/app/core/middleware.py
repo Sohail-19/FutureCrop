@@ -15,7 +15,7 @@ PUBLIC_POST_PATHS = frozenset({
 })
 ASSISTANT_HISTORY_PATH = "/api/v1/assistant/conversations"
 SAVED_SCHEMES_PATH = "/api/v1/schemes/saved"
-ASSISTANT_POST_PATHS = frozenset({"/api/v1/assistant/knowledge/retrieve", "/api/v1/assistant/chat"})
+ASSISTANT_POST_PATHS = frozenset({"/api/v1/assistant/knowledge/retrieve", "/api/v1/assistant/chat", "/api/v1/assistant/market-insights"})
 
 
 class ApiCorsMiddleware:
@@ -28,7 +28,7 @@ class ApiCorsMiddleware:
         self.default = CORSMiddleware(app, allow_methods=["GET", "PUT", "DELETE"],
                                       allow_headers=["Content-Type", "Authorization"], **policy)
         self.public_posts = CORSMiddleware(app, allow_methods=["POST"], allow_headers=["Content-Type"], **policy)
-        assistant_policy = policy | {"expose_headers": [REQUEST_ID_HEADER, "X-Assistant-Error"]}
+        assistant_policy = policy | {"expose_headers": [REQUEST_ID_HEADER, "X-Assistant-Error", "Retry-After"]}
         self.assistant_posts = CORSMiddleware(app, allow_methods=["POST"], allow_headers=["Content-Type", "Authorization"],
                                        **assistant_policy)
         self.history_collection = CORSMiddleware(app, allow_methods=["GET", "POST"],

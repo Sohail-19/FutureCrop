@@ -3,19 +3,19 @@ import type { FormEvent } from 'react'
 import type { AuthUser } from '../../auth/useAuth'
 import { getFarm, getFarmer } from '../../api/profiles'
 import { assessEligibility, recommendSchemes } from '../../api/schemes'
-import type { Assessment, Detail, Facts, Recommendations, RuleField } from '../../api/schemes'
+import type { Assessment, Detail, Recommendations, RuleField } from '../../api/schemes'
 import { ApiError } from '../../api/errors'
 import { ApiErrorReference } from '../../components/shared/ApiErrorState'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
-import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { useLocale } from '../../i18n/useLocale'
 import { ClaimList, ConditionEvidence, SchemeStatus, Sources } from './SchemeEvidence'
 import { Disclosure } from './SchemeDisclosure'
 import { formatDay } from './formatSchemeDate'
-import { mergeSavedAnswers, savedAnswers, stateOptions } from './profileFacts'
+import { mergeSavedAnswers, parseAnswers, savedAnswers } from './profileFacts'
+import { EligibilityField } from './EligibilityField'
 import type { Draft, DraftField, PlotReference } from './profileFacts'
 
 type Mode = 'all' | 'one'
@@ -23,56 +23,7 @@ type Result =
   | { key: string; status: 'loading' }
   | { key: string; status: 'success'; data: Assessment | Recommendations }
   | { key: string; status: 'error'; error: unknown }
-const tenure = ['owner', 'tenant', 'oral-lessee', 'sharecropper', 'other']
-const categories = ['small', 'marginal', 'farmer-self-help-group', 'farmer-joint-liability-group', 'other']
-const units = ['ha', 'acre', 'm2'] as const
 const profileFields: RuleField[] = ['residence_state', 'farm_state', 'crop', 'landholding_hectares']
-
-function parseAnswers(draft: Draft, fields: RuleField[]): { facts: Facts; errors: Partial<Record<RuleField, string>> } {
-  const facts: Facts = {}
-  const errors: Partial<Record<RuleField, string>> = {}
-  for (const field of fields) {
-    const value = draft[field]?.value.trim()
-    if (!value || value === 'prefer_not') continue
-    switch (field) {
-      case 'age_years': {
-        const age = Number(value)
-        if (/^\d{1,3}$/.test(value) && age <= 130) facts.age_years = age
-        else errors[field] = 'invalid_age'
-        break
-      }
-      case 'landholding_hectares': {
-        const area = Number(value)
-        const unit = units.find((item) => item === draft.area_unit?.value) ?? 'ha'
-        if (/^(?:\d{1,10}(?:\.\d{1,8})?|\.\d{1,8})$/.test(value) && area > 0 && area <= 1_000_000_000) {
-          facts.landholding = { amount: area, unit }
-        } else errors[field] = 'invalid_area'
-        break
-      }
-      case 'income_taxpayer':
-      case 'irrigation_available':
-        if (value === 'yes' || value === 'no') facts[field] = value === 'yes'
-        break
-      case 'crop':
-      case 'scheme_participation': {
-        if (field === 'scheme_participation' && value.toLowerCase() === 'none') {
-          facts.scheme_participation = []
-          break
-        }
-        const entries = value.split(',').map((item) => item.trim()).filter(Boolean)
-        if (entries.length > 0 && entries.length <= 12 && entries.every((item) => field === 'crop'
-          ? item.length <= 50 && !/\d{8,}/.test(item)
-          : /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(item) && item.length <= 72)) {
-          facts[field] = entries
-        } else errors[field] = 'invalid_list'
-        break
-      }
-      default:
-        facts[field] = value
-    }
-  }
-  return { facts, errors }
-}
 
 function AssessmentAnswer({ answer, showExplanation }: { answer: Assessment; showExplanation: boolean }) {
   const { t, language, locale } = useLocale('schemes')
@@ -139,51 +90,6 @@ function AssessmentResults({ data, onSelect }: { data: Assessment | Recommendati
   </section>
 }
 
-function EligibilityField({ field, draft, errorKey, onEdit }: {
-  field: RuleField; draft: Draft; errorKey?: string; onEdit: (field: DraftField, value: string) => void
-}) {
-  const { t, language } = useLocale('schemes')
-  const value = draft[field]?.value ?? ''
-  const origin = draft[field]?.origin
-  const error = errorKey ? t(errorKey) : undefined
-  const helper = ['age_years', 'landholding_hectares', 'income_taxpayer', 'land_tenure', 'crop', 'scheme_participation'].includes(field)
-    ? t('help_' + field) : undefined
-  const label = t('field_' + field)
-  const element = (() => {
-    switch (field) {
-      case 'farm_state':
-      case 'residence_state':
-        return <Select label={label} value={value} onChange={(event) => onEdit(field, event.target.value)}
-          options={[{ value: '', label: t('unknown') }, ...stateOptions.map(([value, en, hi]) => ({ value, label: language === 'hi' ? hi : en }))]} />
-      case 'land_tenure':
-      case 'farmer_category':
-        return <Select label={label} helperText={helper} value={value} onChange={(event) => onEdit(field, event.target.value)}
-          options={[{ value: '', label: t('unknown') }, ...(field === 'land_tenure' ? tenure : categories)
-            .map((value) => ({ value, label: t('option_' + value) }))]} />
-      case 'income_taxpayer':
-      case 'irrigation_available':
-        return <Select label={label} helperText={helper} value={value} onChange={(event) => onEdit(field, event.target.value)}
-          options={[{ value: '', label: t('unknown') }, { value: 'yes', label: t('yes') }, { value: 'no', label: t('no') },
-            { value: 'prefer_not', label: t('prefer_not') }]} />
-      case 'landholding_hectares':
-        return <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)] gap-2">
-          <Input label={label} helperText={helper} error={error} value={value} inputMode="decimal" maxLength={19}
-            onChange={(event) => onEdit(field, event.target.value)} />
-          <Select label={t('field_land_unit')} value={draft.area_unit?.value ?? 'ha'}
-            options={units.map((unit) => ({ value: unit, label: t('unit_' + unit) }))}
-            onChange={(event) => onEdit('area_unit', event.target.value)} />
-        </div>
-      default:
-        return <Input label={label} helperText={helper} error={error} value={value}
-          maxLength={field === 'age_years' ? 3 : 240} inputMode={field === 'age_years' ? 'numeric' : 'text'}
-          onChange={(event) => onEdit(field, event.target.value)} />
-    }
-  })()
-  return <div className={field === 'income_taxpayer' ? 'min-w-0 sm:col-span-2' : 'min-w-0'} key={field}>
-    {element}
-    {origin && <p className="mt-1 text-xs font-semibold text-muted">{t(origin === 'profile' ? 'profile_origin' : 'manual_origin')}</p>}
-  </div>
-}
 
 type Props = { user: AuthUser | null; mode: Mode; selected: Detail | null; available: boolean;
   catalogFields: RuleField[]; onMode: (mode: Mode) => void; onSelect: (id: string) => void }

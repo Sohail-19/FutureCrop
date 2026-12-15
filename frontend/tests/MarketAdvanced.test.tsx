@@ -1,3 +1,4 @@
+import { AuthContext } from '../src/auth/useAuth'
 // @vitest-environment jsdom
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -45,7 +46,7 @@ function requested(fetch: ReturnType<typeof mockFetch>, suffix: string) {
   return fetch.mock.calls.map(([request]) => request).filter((request) => new URL(request.url).pathname.endsWith(suffix))
 }
 function page() {
-  return render(<ThemeProvider><ThemeToggle /><LanguageToggle /><MemoryRouter><MarketPage module={module} /></MemoryRouter></ThemeProvider>)
+  return render(<ThemeProvider><ThemeToggle /><LanguageToggle /><MemoryRouter><AuthContext.Provider value={{ status: "unconfigured" }}><MarketPage module={module} /></AuthContext.Provider></MemoryRouter></ThemeProvider>)
 }
 async function input(region: HTMLElement, user: ReturnType<typeof userEvent.setup>, label: string, value: string) {
   await user.type(within(region).getByRole('textbox', { name: label }), value)

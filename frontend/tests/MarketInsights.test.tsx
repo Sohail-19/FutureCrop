@@ -1,3 +1,5 @@
+import { MemoryRouter } from 'react-router'
+import { AuthContext } from '../src/auth/useAuth'
 // @vitest-environment jsdom
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -68,7 +70,7 @@ test('preserves matched years, blocks restricted history, and scopes forecast el
 test('localizes evidence and keeps an expanded manual break-even insight open until the result is cleared', async () => {
   const user = userEvent.setup()
   const data = { ...common, registry: blockedStatus, breakEven: { price: '2189.47', remaining: '9.5', days: 3 } }
-  const { rerender } = render(<MarketInsights evidence={data} />)
+  const { rerender } = render(<MemoryRouter><AuthContext.Provider value={{ status: "unconfigured" }}><MarketInsights evidence={data} /></AuthContext.Provider></MemoryRouter>)
   const region = screen.getByRole('region', { name: 'Market Insights' })
   const result = within(region).getByText(/submitted assumptions imply/)
   await user.click(result)
@@ -78,7 +80,7 @@ test('localizes evidence and keeps an expanded manual break-even insight open un
   const translated = screen.getByRole('region', { name: 'मंडी साक्ष्य और निष्कर्ष' })
   expect(translated.querySelector('details')).toHaveAttribute('open')
   expect(within(translated).getByText(/2,189.47/)).toBeVisible()
-  rerender(<MarketInsights evidence={common} />)
+  rerender(<MemoryRouter><AuthContext.Provider value={{ status: "unconfigured" }}><MarketInsights evidence={common} /></AuthContext.Provider></MemoryRouter>)
   expect(translated.querySelector('details')).not.toBeInTheDocument()
   expect(translated).toHaveTextContent(/मंडी साक्ष्य उपलब्ध नहीं हैं/)
 })

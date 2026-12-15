@@ -69,6 +69,7 @@ class GenerationRequest:
     evidence: tuple[ApprovedClaim, ...]
     growth_stage: Stage | None = None
     season: Season | None = None
+    market_insight: bool = False
 
 
 class AnswerProvider(Protocol):
@@ -95,8 +96,15 @@ class GeminiProvider:
         await self._client.aclose()
 
     def _payload(self, request: GenerationRequest) -> bytes:
+        system = _SYSTEM
+        if request.market_insight:
+            system += (
+                " A dated market observation is sufficient for a descriptive answer even when its price unit "
+                "is unverified. Select the reviewed observation when applicable. An unknown denominator "
+                "does not support price comparisons, conversions, forecasts, or selling advice."
+            )
         body = {
-            "systemInstruction": {"parts": [{"text": _SYSTEM}]},
+            "systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": [{"text": json.dumps({
                 "language": request.language, "agricultural_concepts": request.concepts,
                 "crops": request.crops, "indian_states": request.indian_states,
@@ -122,10 +130,14 @@ class GeminiProvider:
                     "POST", "/v1beta/models/" + self._model + ":generateContent",
                     content=self._payload(request), headers={"Content-Type": "application/json"},
                 ) as response:
-                    if response.status_code == 429:
+                    if response.status_code in (429, 503):
                         wait = response.headers.get("retry-after", "")
-                        retry = int(wait) if wait.isascii() and wait.isdecimal() and len(wait) <= 2 else 60
-                        raise ProviderFailure("quota", min(60, max(1, retry)))
+                        delay = min(86_400, max(1, int(wait))) if wait.isascii() and wait.isdecimal() and len(wait) <= 10 else None
+                        if response.status_code == 429:
+                            raise ProviderFailure("quota", delay or 60)
+                        raise ProviderFailure("overloaded", delay)
+                    if response.status_code in (400, 401, 402, 403, 404):
+                        raise ProviderFailure("configuration")
                     if response.status_code != 200:
                         raise ProviderFailure("unavailable")
                     raw = bytearray()

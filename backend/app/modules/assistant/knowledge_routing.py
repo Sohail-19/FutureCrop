@@ -12,6 +12,7 @@ _INPUTS: dict[Operation, tuple[Input, ...]] = {
     "weather.forecast": ("location", "target_time"),
     "weather.field_operation": ("location", "target_time", "activity", "crop", "growth_stage"),
     "weather.risk_indicators": ("location", "target_time", "crop", "growth_stage"),
+    "crop.catalog": (),
     "crop.suitability": ("location", "season", "soil_test"),
     "crop.soil_assessment": ("location", "soil_test"),
     "crop.fertilizer_guidance": ("location", "crop", "growth_stage", "soil_test"),

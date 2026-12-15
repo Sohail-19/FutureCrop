@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { AssistantHazard, ChatReply, Citation } from '../../api/assistant'
 import { Icon } from '../../components/Icon'
+import { ModuleEvidenceCards } from '../../components/shared/ModuleEvidenceCards'
 import { Alert } from '../../components/ui/Alert'
 import { useLocale } from '../../i18n/useLocale'
 import { stateOptions } from '../../i18n/indianStates'
@@ -35,6 +36,9 @@ export function AssistantAnswer({ answer, reviewCitations = [] }: { answer: Chat
   const { t, locale } = useLocale('assistant')
   const [expanded, setExpanded] = useState<string>()
   const safety = [...new Set([...answer.safety, ...answer.claims.flatMap((claim) => claim.safety)])]
+  const weatherSummary = answer.tool_results
+    ?.filter((result) => result.operation.startsWith('weather.'))
+    .flatMap((result) => result.summary ? [result.summary] : []).join(' ')
   const tag = answer.language === 'hinglish' ? 'hi-Latn' : answer.language
   const answerLabel = (key: string) => t(key, { lng: answer.language === 'hi' ? 'hi' : 'en' })
   const warningText = (item: AssistantHazard) => answer.language === 'hinglish' ? romanWarnings[item] : answerLabel(item)
@@ -70,6 +74,8 @@ export function AssistantAnswer({ answer, reviewCitations = [] }: { answer: Chat
         : answer.status === 'safety'
           ? <Alert variant="warning"><p lang={tag}>{answer.message}</p></Alert>
           : <p className="text-sm text-ink" lang={tag}>{answer.message}</p>)}
+      {weatherSummary && <p lang={tag} className="text-sm text-ink">{weatherSummary}</p>}
+      {!!answer.tool_results?.length && <ModuleEvidenceCards evidence={answer.tool_results} />}
       {answer.missing_inputs.length > 0 && <p className="text-xs text-muted">
         <strong>{t('missing')}</strong>{' · '}{answer.missing_inputs.map((item) => t(item)).join(', ')}
       </p>}
