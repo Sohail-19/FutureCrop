@@ -20,6 +20,7 @@ from .history import (
 from .knowledge import KnowledgeUnavailable
 from .market_insights import MarketInsightReply, MarketInsightRequest
 from .knowledge_contracts import MAX_BODY_BYTES, KnowledgeRequest, KnowledgeStatus, RetrievalResponse
+from .speech import SpeechAudio, SpeechRequest
 
 router = create_status_router(ModuleId.ASSISTANT)
 
@@ -133,9 +134,10 @@ async def ask_assistant(body: ChatRequest, request: Request, response: Response,
             if error.status_code != 503 or body.conversation_id:
                 raise HTTPException(error.status_code, headers={"X-Assistant-Error": "history-unavailable"}) from None
     try:
-        return await _until_disconnect(request, request.app.state.chat_sessions.ask(
+        answer = await _until_disconnect(request, request.app.state.chat_sessions.ask(
             request.app.state.assistant, identity.uid, body, owner,
         ))
+        return request.app.state.assistant_speech.register(identity.uid, body, answer)
     except ChatFailure as error:
         headers = {"Retry-After": str(error.retry_after)} if error.retry_after else {}
         if error.reason:
@@ -143,6 +145,17 @@ async def ask_assistant(body: ChatRequest, request: Request, response: Response,
         raise HTTPException(error.status, headers=headers) from None
     except HistoryError as error:
         raise history_failure(error) from None
+
+
+@chat.post("/chat/speech", response_model=SpeechAudio)
+async def narrate_answer(body: SpeechRequest, request: Request, response: Response,
+                         identity: Annotated[VerifiedIdentity, Depends(require_identity)]) -> SpeechAudio:
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await _until_disconnect(request, request.app.state.assistant_speech.generate(identity.uid, body.narration_id))
+    except ChatFailure as error:
+        headers = {"Retry-After": str(error.retry_after)} if error.retry_after else None
+        raise HTTPException(error.status, headers=headers) from None
 
 
 @chat.post("/market-insights", response_model=MarketInsightReply)
@@ -195,8 +208,10 @@ async def history_read(conversation_id: ConversationId, owner: Owner, request: R
         raise history_failure(error) from None
     end = min(before - 1, len(saved.turns)) if before else len(saved.turns)
     start = max(0, end - limit)
+    speech = request.app.state.assistant_speech
     return ConversationPage(conversation=saved.summary, next_before=start + 1 if start else None,
-                            turns=tuple(HistoryTurn(id=turn.id, question=turn.question, answer=turn.answer,
+                            turns=tuple(HistoryTurn(id=turn.id, question=turn.question,
+                                answer=speech.restore(owner.uid, conversation_id, turn.id, turn.answer),
                                 created_at=turn.created_at, review_citations=request.app.state.knowledge.review_citations(
                                     turn.answer.citations)) for turn in saved.turns[start:end]))
 
@@ -216,6 +231,7 @@ async def history_delete(conversation_id: ConversationId, owner: Owner, request:
     except HistoryError as error:
         raise history_failure(error) from None
     request.app.state.chat_sessions.forget(owner.uid, conversation_id)
+    request.app.state.assistant_speech.forget(owner.uid, conversation_id)
     return Deleted()
 
 

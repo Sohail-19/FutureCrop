@@ -23,7 +23,7 @@ test('describes daily coverage and an unverified report without comparing prices
   const [coverage, selected] = buildMarketInsights({ ...common, daily,
     selected: { row: daily.records[0], freshness: daily.freshness, source: daily.source } })
   expect(coverage.summary).toMatchObject({ key: 'insight_daily_summary', params: {
-    markets: { value: 2 }, commodities: { value: 2 },
+    marketCount: { value: 2 }, commodityCount: { value: 2 },
   } })
   expect(coverage.limitations).toContainEqual({ key: 'stale_explanation' })
   expect(coverage.period).toEqual({ start: '2026-12-12', end: '2026-12-13' })
@@ -83,4 +83,12 @@ test('localizes evidence and keeps an expanded manual break-even insight open un
   rerender(<MemoryRouter><AuthContext.Provider value={{ status: "unconfigured" }}><MarketInsights evidence={common} /></AuthContext.Provider></MemoryRouter>)
   expect(translated.querySelector('details')).not.toBeInTheDocument()
   expect(translated).toHaveTextContent(/मंडी साक्ष्य उपलब्ध नहीं हैं/)
+})
+
+test('renders singular coverage for one market and one commodity', () => {
+  const single = { ...daily, records: daily.records.slice(0, 1) }
+  render(<MemoryRouter><AuthContext.Provider value={{ status: 'unconfigured' }}>
+    <MarketInsights evidence={{ ...common, daily: single }} />
+  </AuthContext.Provider></MemoryRouter>)
+  expect(screen.getByText('This provider page contains reports from 1 market across 1 commodity.')).toBeVisible()
 })

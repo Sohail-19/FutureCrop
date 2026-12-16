@@ -203,7 +203,8 @@ async def weather_results(service, operations, inputs, plan, language, applied, 
                               fact(label("Window starts", "अवधि शुरू"), window.period.start),
                               fact(label("Window ends", "अवधि समाप्त"), window.period.end),
                               fact(label("Suitability", "उपयुक्तता"), window.status.value),
-                              fact(label("Advisory", "सलाह"), window.recommendation)))
+                              fact(label("Advisory", "सलाह"), window.recommendation),
+                              fact(label("Reason", "कारण"), window.explanation)))
                 facts.extend(fact(row.metric.value, row.value, row.unit) for row in window.evidence)
                 refs.extend((row.title, row.url) for row in window.sources)
                 limitations.extend(window.limitations)
@@ -233,7 +234,9 @@ async def weather_results(service, operations, inputs, plan, language, applied, 
                                   ", ".join(item.value for item in intelligence.incomplete_hazards)))
             limitations.append(label("Weather indicators are neither diagnoses nor official IMD warnings.",
                                      "मौसम संकेत न रोग की पुष्टि हैं, न आधिकारिक IMD चेतावनी।"))
-        results.append(evidence(operation, "available" if facts else "no_data", title, facts=facts,
+        # Crop context alone cannot establish a weather suitability window.
+        available = bool(facts) and (operation != "weather.field_operation" or window is not None)
+        results.append(evidence(operation, "available" if available else "no_data", title, facts=facts,
                                 sources=sources(refs), limitations=limitations, observed_at=observed,
                                 summary=summary, **validity))
     return tuple(results)

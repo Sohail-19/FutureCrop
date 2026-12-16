@@ -14,6 +14,7 @@ from app.modules.assistant.context import AgriculturalContext, resolve
 from app.modules.assistant.history import MAX_CONVERSATIONS, MAX_TURNS, utcnow
 from test_assistant_chat import CHAT, make_client, send  # noqa: F401
 from test_assistant_knowledge import AUTH, fixture_identity, released_index  # noqa: F401
+from test_assistant_tools import weather_provider  # noqa: F401
 
 BASE = "/api/v1/assistant/conversations"
 SECOND = {"Authorization": "Bearer second.knowledge.fixture"}
@@ -377,3 +378,33 @@ def test_request_only_module_context_never_enters_private_history(isolated):
     assert client.get(f"{BASE}/{conversation}", headers=AUTH).json()["turns"] == []
     assert client.get(f"{BASE}/{conversation}", headers=SECOND).status_code == 404
     assert not provider_calls and all("income_taxpayer" not in str(row) for row in storage.rows.values())
+
+
+def test_weather_assessment_reopens_as_the_same_dated_evidence(weather_provider, isolated):
+    client, _, gemini = isolated
+    conversation = created(client)
+    response = send(client, "Is tomorrow suitable for irrigation in Patna, Bihar?", conversation_id=conversation)
+    assert response.status_code == 200
+    answer = response.json()
+    assert answer["status"] == "module_answer" and answer["persistence"] == "saved"
+    window, forecast = answer["tool_results"]
+    assert window["operation"] == "weather.field_operation" and forecast["operation"] == "weather.forecast"
+    assert window["timezone"] == "Asia/Kolkata" and window["observed_at"] == forecast["observed_at"]
+    facts = {entry["label"]: entry["value"] for entry in window["facts"]}
+    assert facts["Suitability"] and facts["Reason"] and facts["Window starts"] and facts["Window ends"]
+    restored = client.get(f"{BASE}/{conversation}", headers=AUTH).json()["turns"][0]["answer"]
+    assert restored["tool_results"] == answer["tool_results"]
+    assert client.get(f"{BASE}/{conversation}", headers=SECOND).status_code == 404
+    assert len(weather_provider) == 2 and not gemini
+
+
+def test_isolated_firestore_outage_preserves_authenticated_temporary_chat(isolated):
+    client, storage, provider_calls = isolated
+    storage.down = True
+    history = client.get(BASE, headers=AUTH)
+    assert history.status_code == 503 and history.headers["x-assistant-error"] == "history-unavailable"
+    response = send(client, "What does a Soil Health Card tell me?", temporary_id=str(uuid4()), use_farm_context=True)
+    assert response.status_code == 200
+    assert response.json()["persistence"] == "temporary"
+    assert response.json()["claims"] and response.json()["citations"]
+    assert provider_calls and not storage.rows

@@ -1,10 +1,13 @@
+import os
 from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
-from firebase_admin import auth
+from firebase_admin import auth, credentials
+from google.auth.exceptions import DefaultCredentialsError, RefreshError
+from uuid import uuid4
 
-from app.core.config import Settings
+from app.core.config import Settings, load_settings
 from app.factory import create_app
 
 PATH = "/api/v1/auth/me"
@@ -61,6 +64,47 @@ def test_identity_uses_verified_claims_and_project_configuration(auth_client, ve
     assert kwargs["check_revoked"] is True
     assert kwargs["app"].project_id == PROJECT
     assert kwargs["app"].options.get("httpTimeout") == 5
+    assert isinstance(kwargs["app"].credential, credentials.ApplicationDefault)
+
+
+def test_local_service_account_is_loaded_on_each_start_without_shell_adc(tmp_path, monkeypatch, verifier):
+    path = tmp_path / "private service account.json"
+    path.touch()
+    env = tmp_path / ".env"
+    env.write_text(f'FUTURECROP_FIREBASE_PROJECT_ID={PROJECT}\nFUTURECROP_FIREBASE_ADMIN_CREDENTIALS_FILE="{path}"\n')
+    monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
+    monkeypatch.delenv("FUTURECROP_FIREBASE_ADMIN_CREDENTIALS_FILE", raising=False)
+    certificate = Mock(spec=credentials.Certificate, project_id=PROJECT)
+    load = Mock(return_value=certificate)
+    monkeypatch.setattr(credentials, "Certificate", load)
+
+    for _ in range(2):
+        with TestClient(create_app(load_settings(env_file=env))) as client:
+            assert client.get(PATH, headers=HEADERS).status_code == 200
+            assert verifier.call_args.kwargs["app"].credential is certificate
+    assert [call.args for call in load.call_args_list] == [(str(path),), (str(path),)]
+    assert "GOOGLE_APPLICATION_CREDENTIALS" not in os.environ
+
+
+@pytest.mark.parametrize("problem", ["missing", "malformed", "wrong_project"])
+def test_explicit_credential_failure_fails_closed_without_shell_adc_fallback(tmp_path, monkeypatch, verifier, capsys, problem):
+    path = tmp_path / "private-path-sentinel.json"
+    if problem != "missing":
+        path.write_text(SENTINEL)
+    if problem == "wrong_project":
+        monkeypatch.setattr(credentials, "Certificate", Mock(return_value=Mock(project_id="other-firebase-project")))
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", str(tmp_path / "unrelated-adc.json"))
+    settings = Settings(_env_file=None, firebase_project_id=PROJECT, firebase_admin_credentials_file=str(path))
+    with TestClient(create_app(settings)) as client:
+        response = client.get(PATH, headers=HEADERS)
+        assert_error(response, 503, "SERVICE_UNAVAILABLE")
+        history = client.get("/api/v1/assistant/conversations", headers=HEADERS)
+        assert history.headers["x-assistant-error"] == "auth-unconfigured"
+        assert client.get("/health/ready").status_code == 200
+    verifier.assert_not_called()
+    logs = capsys.readouterr().err
+    assert "could not load the configured service-account file" in logs
+    assert str(path) not in logs and SENTINEL not in logs
 
 
 def test_identity_supports_absent_email_claims(auth_client, verifier):
@@ -136,3 +180,26 @@ def test_cors_and_openapi_describe_the_bearer_route(auth_client):
     schemas = auth_client.get("/openapi.json").json()
     assert schemas["paths"][PATH]["get"]["security"] == [{"FirebaseIDToken": []}]
     assert schemas["components"]["securitySchemes"]["FirebaseIDToken"]["bearerFormat"] == "JWT"
+
+
+@pytest.mark.parametrize(("failure", "reason"), [
+    (DefaultCredentialsError(SENTINEL), "auth-unconfigured"),
+    (RefreshError(SENTINEL), "auth-unavailable"),
+])
+def test_assistant_reports_shared_auth_failure_before_history_or_chat(auth_client, verifier, failure, reason):
+    verifier.side_effect = failure
+    origin = auth_client.app.state.settings.cors_origins[0]
+    headers = {**HEADERS, "Origin": origin}
+    responses = [
+        auth_client.get("/api/v1/assistant/conversations", headers=headers),
+        auth_client.post("/api/v1/assistant/chat", headers=headers, json={
+            "question": "What does a Soil Health Card tell me?",
+            "client_request_id": str(uuid4()), "privacy_acknowledged": True,
+        }),
+    ]
+    for response in responses:
+        assert_error(response, 503, "SERVICE_UNAVAILABLE")
+        assert response.headers["x-assistant-error"] == reason
+        assert "x-assistant-error" in response.headers["access-control-expose-headers"].lower()
+        assert TOKEN not in response.text and SENTINEL not in response.text
+    assert all(call.kwargs["check_revoked"] is True for call in verifier.call_args_list)

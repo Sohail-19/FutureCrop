@@ -16,6 +16,7 @@ from .core.middleware import ApiCorsMiddleware, RequestIdMiddleware, UnexpectedE
 from .modules.assistant.chat import ChatService
 from .modules.assistant.knowledge import KnowledgeService
 from .modules.assistant.sessions import ChatSessions
+from .modules.assistant.speech import AssistantSpeech
 from .modules.assistant.tools import AgriculturalTools
 from .modules.market.forecasts import ForecastRegistry, ForecastService
 from .modules.market.provider import create_ogd_client
@@ -37,9 +38,10 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.setLevel(app.state.settings.log_level)
     logger.propagate = False
     try:
-        with firebase_admin_app(app.state.settings.firebase_project_id) as firebase_auth:
+        settings = app.state.settings
+        with firebase_admin_app(settings.firebase_project_id,
+                                settings.firebase_admin_credentials_file.get_secret_value()) as firebase_auth:
             app.state.firebase_auth = firebase_auth
-            settings = app.state.settings
             key = settings.ogd_api_key.get_secret_value()
             async with create_weather_client() as weather_client, create_ogd_client(key) as market_client:
                 weather = WeatherService(weather_client, app.state.settings.weather_cache_ttl_seconds)
@@ -55,6 +57,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
                     app.state.assistant = ChatService.configure(settings, app.state.knowledge, AgriculturalTools(
                         weather, market, app.state.market_forecasts, app.state.scheme_catalog,
                     ))
+                    app.state.assistant_speech = AssistantSpeech.configure(settings, app.state.knowledge)
                     try:
                         logger.info("FutureCrop API started.")
                         yield
@@ -63,7 +66,10 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
                             await app.state.chat_sessions.close()
                             await app.state.assistant.close()
                         finally:
-                            await run_in_threadpool(app.state.knowledge.close)
+                            try:
+                                await app.state.assistant_speech.close()
+                            finally:
+                                await run_in_threadpool(app.state.knowledge.close)
                 finally:
                     try:
                         await market.close()
@@ -101,6 +107,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.scheme_catalog = SchemeCatalog.load()
     application.state.knowledge = KnowledgeService()
     application.state.assistant = ChatService(application.state.knowledge)
+    application.state.assistant_speech = AssistantSpeech(application.state.knowledge)
     application.state.chat_sessions = ChatSessions()
     application.include_router(system_router)
     application.include_router(api_router)

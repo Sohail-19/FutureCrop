@@ -261,5 +261,9 @@
   "soil_ph": "Soil pH",
   "loading_crop_dashboard": "Loading crop dashboard…",
   "loading_market_dashboard": "Loading Market Intelligence",
-  "loading_schemes_dashboard": "Loading Government Schemes Advisor"
+  "loading_schemes_dashboard": "Loading Government Schemes Advisor",
+  "ai_before_send": "Before you send",
+  "ai_acknowledge": "I am 18 or older and will keep private information out of my questions.",
+  "ai_privacy_notice": "Gemini processes reviewed public evidence and selected farming terms for chat and market insights. When you choose Listen, Gemini can receive only reviewed public answer text to create audio. Google may use unpaid-service data to improve its services, including through human review. Leave out names, addresses, exact locations, and account information.",
+  "ai_provider_terms": "Gemini API terms"
 }

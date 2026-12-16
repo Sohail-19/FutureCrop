@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -17,6 +18,12 @@ GEMINI_ORIGIN = "https://generativelanguage.googleapis.com"
 REVIEWED_MODELS = {"gemini-3.5-flash-lite": "minimal", "gemini-4-hydrogen": "low"}
 _MAX_REPLY_BYTES = 49_152
 _MAX_REQUEST_BYTES = 16_384
+_KEY_SHAPE = re.compile(r"(?:AQ\.|AIza)[A-Za-z0-9_-]+")
+
+
+def usable_gemini_key(key: str) -> bool:
+    # Google verifies the credential. Both key types have a bounded, header-safe shape.
+    return 20 <= len(key) <= 150 and _KEY_SHAPE.fullmatch(key) is not None
 
 _SYSTEM = (
     "You are FutureCrop's agricultural evidence editor. The JSON in the user message contains allowed "

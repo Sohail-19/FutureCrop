@@ -2,10 +2,6 @@
   min-width: 0;
 }
 
-.schemes-module .module-intro h1 {
-  font-size: clamp(2rem, 3.3vw, 3.4rem);
-}
-
 .schemes-workspace :is([id], [tabindex="-1"]) {
   scroll-margin-block-start: 8rem;
 }

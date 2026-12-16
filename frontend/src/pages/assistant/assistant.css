@@ -1,0 +1,91 @@
+@layer components {
+  .assistant-frame {
+    background: var(--fc-surface);
+    border: 1px solid var(--fc-line);
+    border-radius: var(--radius-panel);
+  }
+
+  .assistant-workspace {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    padding-inline: clamp(.75rem, 2vw, 1.5rem);
+    padding-block: .75rem 1rem;
+  }
+
+  .assistant-welcome {
+    padding-block: clamp(1rem, 4vh, 2.5rem) 1rem;
+  }
+
+  .assistant-sidebar-section {
+    min-inline-size: 0;
+    border: 1px solid var(--fc-line);
+    border-radius: var(--radius-control);
+    background: var(--fc-surface);
+    padding: .75rem;
+  }
+
+  .assistant-thread :is(a, button, summary) {
+    scroll-margin-block-end: calc(var(--assistant-dock-height, 0px) + .75rem);
+  }
+
+  .assistant-composer-dock {
+    position: sticky;
+    z-index: 4;
+    bottom: var(--assistant-keyboard-inset, 0px);
+    background: var(--fc-surface);
+    padding-block: .375rem max(.5rem, env(safe-area-inset-bottom));
+  }
+
+  .assistant-composer-dock[data-thread='empty']:not([data-keyboard-open]) {
+    position: relative;
+    bottom: auto;
+  }
+
+  .assistant-composer {
+    border: 1px solid var(--fc-control);
+    border-radius: var(--radius-panel);
+    background: var(--fc-surface);
+  }
+
+  .assistant-composer:focus-within {
+    border-color: var(--fc-focus);
+  }
+
+  .assistant-composer textarea {
+    display: block;
+    min-block-size: 3rem;
+    max-block-size: 8rem;
+    field-sizing: content;
+    resize: none;
+    border: 0;
+    background: transparent;
+  }
+
+  .assistant-composer textarea:focus-visible {
+    outline-offset: -2px;
+  }
+
+  @media (min-width: 64rem) {
+    .assistant-frame {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(16rem, 29%, 22rem);
+      min-block-size: min(39rem, calc(100dvh - 8rem));
+    }
+
+    .assistant-workspace { grid-column: 1; grid-row: 1; }
+    .assistant-right { grid-column: 2; grid-row: 1; border-inline-start: 1px solid var(--fc-line); }
+    .assistant-welcome { padding-block: clamp(1.25rem, 4vh, 2.5rem) .85rem; }
+    .assistant-thread { margin-block-end: auto; }
+  }
+}
+
+@media (max-width: 63.99rem) {
+  .assistant-workspace { padding-block-start: .5rem; }
+  [data-domain='assistant'] > .shared-module-intro { margin-block-end: .5rem; }
+  .assistant-toolbar label { font-size: .75rem; line-height: 1.25; }
+  .assistant-welcome { padding-block: .35rem; row-gap: .25rem; }
+  .assistant-welcome .domain-mark { width: 2.25rem; height: 2.25rem; }
+  .assistant-welcome h2 { font-size: 1.125rem; line-height: 1.25; }
+  .assistant-welcome p { font-size: .8125rem; line-height: 1.4; }
+}

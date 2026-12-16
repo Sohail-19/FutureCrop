@@ -53,3 +53,27 @@ export function savedWheatReply(language: 'en' | 'hi'): ChatReply {
     }],
   }
 }
+
+// Controlled planner snapshot. No summary field on the window, as in older saved turns.
+export const irrigationQuestion = 'Is tomorrow suitable for irrigation in Patna, Bihar?'
+export function irrigationReply(status = 'potentially_favorable', language: ChatReply['language'] = 'en'): ChatReply {
+  return {
+    ...assistantReply(), status: 'module_answer', language, claims: [], citations: [], message: null,
+    tool_results: [{
+      evidence_id: 'module-' + 'a'.repeat(32), operation: 'weather.field_operation', status: 'available',
+      title: 'Patna, Bihar', public_place: 'Patna, Bihar', observed_at: '2026-12-17',
+      timezone: 'Asia/Kolkata', retrieved_at: sampleChatTime, valid_until: '2026-12-18T00:00:00+05:30',
+      freshness: 'Newly retrieved forecast',
+      sources: [{ name: 'Open-Meteo', url: 'https://open-meteo.com/' }],
+      limitations: ['Controlled forecast fixture. Check field conditions.'],
+      facts: [
+        { label: 'Activity', value: 'irrigation', unit: null },
+        { label: 'Window starts', value: '2026-12-17T00:00:00+05:30', unit: null },
+        { label: 'Window ends', value: '2026-12-18T00:00:00+05:30', unit: null },
+        { label: 'Suitability', value: status, unit: null },
+        { label: 'rain_probability_peak', value: '0.0', unit: '%' },
+        { label: 'air_temperature_max', value: '19.8', unit: '°C' },
+      ],
+    }],
+  }
+}

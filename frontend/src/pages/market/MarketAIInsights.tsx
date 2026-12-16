@@ -3,6 +3,8 @@ import { Link } from 'react-router'
 import { generateMarketInsights } from '../../api/moduleEvidence'
 import type { InsightSelection, MarketInsightReason } from '../../api/moduleEvidence'
 import { ApiError } from '../../api/errors'
+import { useAiAcknowledgment } from '../../auth/aiAcknowledgment'
+import { AiAcknowledgment } from '../../components/shared/AiAcknowledgment'
 import { useAuth } from '../../auth/useAuth'
 import type { AuthUser } from '../../auth/useAuth'
 import { ModuleEvidenceCards } from '../../components/shared/ModuleEvidenceCards'
@@ -13,8 +15,7 @@ import type { InsightInputs } from './insightRules'
 const words = {
   en: {
     heading: 'AI-assisted market insights', choose: 'Select a reported price or an exact historical series to continue.',
-    signIn: 'Sign in to generate insights', terms: 'Gemini terms',
-    consent: 'I am at least 18 and agree that Gemini can organize selected public market evidence under its unpaid-service terms.',
+    signIn: 'Sign in to generate insights',
     generate: 'Generate AI insights', again: 'Refresh AI insights', busy: 'Checking the selected market evidence…',
     generated: 'Gemini organized these verified statements. FutureCrop supplied the facts and exact values.',
     standard: 'You can still use the standard Market Insights above.',
@@ -37,8 +38,7 @@ const words = {
   },
   hi: {
     heading: 'AI-सहायता वाले मंडी विश्लेषण', choose: 'आगे बढ़ने के लिए दर्ज भाव या सटीक ऐतिहासिक शृंखला चुनें।',
-    signIn: 'विश्लेषण के लिए साइन इन करें', terms: 'Gemini की शर्तें',
-    consent: 'मेरी उम्र कम से कम 18 वर्ष है और मैं सहमत हूँ कि Gemini अपनी निःशुल्क सेवा की शर्तों के तहत चुने हुए सार्वजनिक मंडी साक्ष्य व्यवस्थित कर सकता है।',
+    signIn: 'विश्लेषण के लिए साइन इन करें',
     generate: 'AI विश्लेषण बनाएँ', again: 'AI विश्लेषण फिर से बनाएँ', busy: 'चुने हुए मंडी साक्ष्य की जाँच जारी है…',
     generated: 'Gemini ने इन सत्यापित कथनों को क्रम दिया है। तथ्य और सटीक मान FutureCrop ने दिए हैं।',
     standard: 'ऊपर सामान्य मंडी विश्लेषण का उपयोग कर सकते हैं।',
@@ -77,7 +77,7 @@ function MarketAIAction({ user, selection }: { user: AuthUser; selection: Insigh
   const { locale } = useLocale('market')
   const language = locale === 'hi-IN' ? 'hi' : 'en'
   const text = words[language]
-  const [consent, setConsent] = useState(false)
+  const { acknowledged, acknowledge } = useAiAcknowledgment(user.uid)
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState<Notice>()
   const [retryAt, setRetryAt] = useState(0)
@@ -96,7 +96,7 @@ function MarketAIAction({ user, selection }: { user: AuthUser; selection: Insigh
   }, [retryAt])
 
   async function generate() {
-    if (active.current || !consent || retryAt > Date.now()) return
+    if (active.current || !acknowledged || retryAt > Date.now()) return
     const controller = new AbortController()
     active.current = controller
     setPending(true)
@@ -131,17 +131,11 @@ function MarketAIAction({ user, selection }: { user: AuthUser; selection: Insigh
   ) ?? []
   const remaining = result?.evidence.filter((item) => !result.selected_evidence_ids.includes(item.evidence_id)) ?? []
   return <div className="grid gap-2">
-    <label className="flex min-h-11 items-start gap-2 text-sm text-muted">
-      <input type="checkbox" className="mt-1 size-4 shrink-0 accent-primary" checked={consent}
-        onChange={(event) => setConsent(event.target.checked)} />
-      {text.consent}
-    </label>
+    <AiAcknowledgment acknowledged={acknowledged} acknowledge={acknowledge} />
     <div className="flex flex-wrap items-center gap-3">
-      <Button size="sm" disabled={!consent || pending || !!retryAt} onClick={() => { void generate() }}>
+      <Button size="sm" disabled={!acknowledged || pending || !!retryAt} onClick={() => { void generate() }}>
         {notice ? text.retry : result ? text.again : text.generate}
       </Button>
-      <a href="https://aistudio.google.com/docs/terms" rel="noreferrer" target="_blank"
-        className="inline-flex min-h-11 items-center text-sm font-semibold text-action-ink underline">{text.terms}</a>
     </div>
     <p role="status" className="text-sm text-muted empty:hidden">
       {pending ? text.busy : notice ? (

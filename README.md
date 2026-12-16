@@ -70,6 +70,8 @@ uv sync --locked
 uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
+To restart, stop the backend with Ctrl+C and rerun the Uvicorn command from `backend/`. The ignored `backend/.env` can reference the existing Firebase Admin credential file across terminal sessions. [Local Firebase configuration](docs/CONFIGURATION.md#owner-setup-for-firebase-authentication)
+
 From another terminal, open [Swagger UI](http://127.0.0.1:8000/docs), [ReDoc](http://127.0.0.1:8000/redoc), or the [OpenAPI JSON](http://127.0.0.1:8000/openapi.json). FastAPI serves the documentation HTML and schema locally. The default interactive pages load their JavaScript and styles from CDNs when opened in a browser.
 
 | Endpoint | Response |

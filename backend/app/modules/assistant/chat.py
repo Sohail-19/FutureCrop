@@ -19,7 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from ...core.config import Settings
 from .context import Resolution
 from .chat_contracts import ApprovedClaim, ChatAnswer, ChatAvailability, ChatRequest, LOCAL_MODULES, ModuleLink
-from .gemini import AnswerProvider, Draft, GeminiProvider, GenerationRequest, ProviderFailure, REVIEWED_MODELS
+from .gemini import AnswerProvider, Draft, GeminiProvider, GenerationRequest, ProviderFailure, REVIEWED_MODELS, usable_gemini_key
 from .market_insights import MarketInsightReply, MarketInsightRequest, market_candidates
 from .tools import AgriculturalTools
 from .knowledge import KnowledgeService, KnowledgeUnavailable
@@ -29,7 +29,6 @@ from .knowledge_records.processing import public_chunks
 from .knowledge_records.schema import DEFAULT_MANIFEST, Hazard, Manifest
 from .knowledge_records.terminology import STATES, Query, phrase_present, process_query, words
 
-_GEMINI_KEY_SHAPE = re.compile(r"(?:AQ\.|AIza)[A-Za-z0-9_-]+")
 _PRIVATE_DETAILS = re.compile(
     r"(?:https?://|www\.|ftp:|[\w.-]+@[\w.-]+|(?:\+\d{1,3}[ -]?)?(?<!\d)\d{10}(?!\d))"
     r"|(?:\b[+-]?\d{1,3}\.\d{2,}\s*[,;/]\s*[+-]?\d{1,3}\.\d{2,})"
@@ -339,9 +338,7 @@ class ChatService:
         limits = Limits.from_settings(settings)
         key = settings.gemini_api_key.get_secret_value()
         model = settings.gemini_model.strip()
-        # Google verifies the credential. Locally, allow both key types with a bounded, header-safe shape.
-        key_usable = 20 <= len(key) <= 150 and _GEMINI_KEY_SHAPE.fullmatch(key) is not None
-        if not settings.assistant_enabled or limits is None or not key_usable:
+        if not settings.assistant_enabled or limits is None or not usable_gemini_key(key):
             return cls(knowledge, limits=limits or Limits(), enabled=settings.assistant_enabled, tools=tools)
         if model not in REVIEWED_MODELS:
             return cls(knowledge, limits=limits, enabled=True, tools=tools)
@@ -417,6 +414,7 @@ class ChatService:
                        "safety": safety, "module_links": links, "tool_results": tools}
             local_result = local_result.model_copy(update={
                 "requirements": reply.requirements,
+                "missing_inputs": reply.missing_inputs if not has_evidence else (),
                 "safety": safety,
                 "module_links": links,
                 "status": reply.status if not has_evidence and reply.requirements
@@ -446,7 +444,7 @@ class ChatService:
             if self._provider is None:
                 if tools:
                     return local_result
-                raise ChatFailure(503)
+                raise ChatFailure(503, reason="assistant-unconfigured")
             generation = GenerationRequest(
                 language=language, concepts=query.topics, crops=(crop,) if crop else query.crops,
                 indian_states=(region.state,) if region and region.state in STATES else query.states,
@@ -471,8 +469,12 @@ class ChatService:
                 if error.reason == "invalid":
                     status = reply.status if reply.requirements else "limited_evidence"
                     return ChatAnswer(status=status, language=language, message=_note(status, language), **details)
-                raise ChatFailure({"quota": 429, "timeout": 504}.get(error.reason, 503), error.retry_after,
-                                  "provider-quota" if error.reason == "quota" else None) from None
+                status, reason = {
+                    "quota": (429, "provider-quota"),
+                    "timeout": (504, None),
+                    "configuration": (503, "provider-configuration"),
+                }.get(error.reason, (503, "provider-unavailable"))
+                raise ChatFailure(status, error.retry_after, reason) from None
             claims, citations = _ground(draft, choices, context, language)
             if not claims:
                 if tools:
@@ -487,9 +489,11 @@ class ChatService:
                             else "rice_water_scope" if any(item.evidence_id.startswith("tnau-rice-water:") for item in claims)
                             else None)
             message = "live_data_required" if reply.requirements and not has_evidence else supplemental
-            return ChatAnswer(status="mixed" if reply.requirements or tools else "answered", language=language, claims=claims,
-                              citations=citations, usage=draft.usage, message=_note(message, language) if message else None,
-                              **details)
+            answer = ChatAnswer(status="mixed" if reply.requirements or tools else "answered", language=language, claims=claims,
+                                citations=citations, usage=draft.usage, message=_note(message, language) if message else None,
+                                **details)
+            answer._grounded_here = True
+            return answer
 
     async def market_insights(self, uid: str, body: MarketInsightRequest) -> MarketInsightReply:
         with self._gate.request(uid, body.client_request_id):

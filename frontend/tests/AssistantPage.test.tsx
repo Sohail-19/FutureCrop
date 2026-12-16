@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import type { AuthState } from '../src/auth/useAuth'
 import { AuthContext } from '../src/auth/useAuth'
 import { i18n } from '../src/i18n'
@@ -19,11 +19,12 @@ const page = (auth: AuthState = ready(user)) => <MemoryRouter>
   <AuthContext.Provider value={auth}><AssistantPage module={assistant} /></AuthContext.Provider>
 </MemoryRouter>
 
-function fixtures(reply: (request: Request) => Promise<Response>, availability = assistantAvailability) {
+function fixtures(reply: (request: Request) => Promise<Response>, availability = assistantAvailability,
+  history = () => jsonResponse({ items: [], next_after: null })) {
   return mockFetch(async (request) => {
     const path = new URL(request.url).pathname
     if (path.endsWith('/chat/status')) return jsonResponse(availability)
-    if (path.endsWith('/assistant/conversations')) return jsonResponse({ items: [], next_after: null })
+    if (path.endsWith('/assistant/conversations')) return history()
     if (path.endsWith('/assistant/status')) return jsonResponse(registryModules[4])
     if (path.endsWith('/chat')) return reply(request)
     throw new Error('Unexpected request')
@@ -38,7 +39,10 @@ async function compose() {
   return composer
 }
 
-beforeEach(async () => { await i18n.changeLanguage('en') })
+beforeEach(async () => {
+  localStorage.clear()
+  await i18n.changeLanguage('en')
+})
 
 test('guest sees sign-in and an unconfigured service gives a disabled composer', async () => {
   const fetch = fixtures(async () => jsonResponse(assistantReply()), { ...assistantAvailability, status: 'unconfigured' })
@@ -57,6 +61,10 @@ test('requires consent and sends one authenticated question with the chosen answ
   render(page())
   expect(screen.getByRole('button', { name: 'Send question' })).toBeDisabled()
   const composer = await compose()
+  const form = composer.closest('form')
+  const welcome = screen.getByRole('heading', { name: 'What would you like to know about your crop?' })
+  expect(form).toHaveAttribute('data-thread', 'empty')
+  expect(welcome.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   fireEvent.change(screen.getByRole('combobox', { name: 'Answer language' }), { target: { value: 'hi' } })
   fireEvent.keyDown(composer, { key: 'Enter', shiftKey: true })
   expect(requests).toHaveLength(0)
@@ -67,10 +75,31 @@ test('requires consent and sends one authenticated question with the chosen answ
   expect(requests[0].headers.get('Authorization')).toBe('Bearer browser.fixture.token')
   expect(await requests[0].json()).toMatchObject({ question: assistantQuestion.en, language: 'hi', privacy_acknowledged: true })
   reply.resolve(jsonResponse(assistantReply('hi')))
-  expect(await screen.findByText(assistantReply('hi').claims[0].text)).toHaveAttribute('lang', 'hi')
+  expect((await screen.findByText(assistantReply('hi').claims[0].text)).closest('[lang]')).toHaveAttribute('lang', 'hi')
+  expect(composer.closest('form')).toHaveAttribute('data-thread', 'active')
   await act(() => i18n.changeLanguage('hi'))
   expect(screen.getByText(assistantReply('hi').claims[0].text)).toBeInTheDocument()
   expect(requests).toHaveLength(1)
+})
+
+test('the empty composer may dock for the mobile keyboard and returns to normal flow when it closes', async () => {
+  const viewport = Object.assign(new EventTarget(), { scale: 1, offsetTop: 0, height: window.innerHeight })
+  vi.stubGlobal('visualViewport', viewport)
+  fixtures(async () => jsonResponse(assistantReply()))
+  render(page())
+  const composer = await screen.findByRole('textbox', { name: 'Your question' })
+  const form = composer.closest('form')
+  expect(form).toHaveAttribute('data-thread', 'empty')
+  expect(form).not.toHaveAttribute('data-keyboard-open')
+  composer.focus()
+  viewport.height -= 250
+  viewport.dispatchEvent(new Event('resize'))
+  expect(form).toHaveAttribute('data-keyboard-open')
+  expect(form?.style.getPropertyValue('--assistant-keyboard-inset')).toBe('250px')
+  viewport.height += 250
+  viewport.dispatchEvent(new Event('resize'))
+  expect(form).not.toHaveAttribute('data-keyboard-open')
+  expect(form?.style.getPropertyValue('--assistant-keyboard-inset')).toBe('0px')
 })
 
 test('allows retry after quota errors and stop preserves the draft while rejecting a late response', async () => {
@@ -104,8 +133,8 @@ test('renders plain text, expands citations, and clears the transcript when the 
   expect(await screen.findByText(response.claims[0].text)).toBeInTheDocument()
   const conversation = screen.getByRole('log')
   expect(conversation.querySelector('img')).toBeNull()
-  fireEvent.click(within(conversation).getByRole('button', { name: 'Source 1' }))
-  expect(within(conversation).getByRole('link', { name: 'Open official source' })).toHaveAttribute('href', response.citations[0].url)
+  fireEvent.click(within(conversation).getByText('Sources', { exact: true }))
+  expect(within(conversation).getByRole('link', { name: /Open official source/ })).toHaveAttribute('href', response.citations[0].url)
   rerender(page(ready({ ...user, uid: 'second-user' })))
   expect(screen.queryByText(response.claims[0].text)).not.toBeInTheDocument()
   expect(screen.getByRole('checkbox', { name: /18 or older/ })).not.toBeChecked()
@@ -119,7 +148,7 @@ test('rejects an untrusted citation URL and keeps the question available', async
   const composer = await compose()
   fireEvent.click(screen.getByRole('button', { name: 'Send question' }))
   expect(await screen.findByRole('button', { name: 'Retry question' })).toBeInTheDocument()
-  expect(screen.queryByRole('link', { name: 'Open official source' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Open official source/ })).not.toBeInTheDocument()
   expect(composer).toHaveValue(assistantQuestion.en)
 })
 
@@ -137,7 +166,7 @@ test('shows readable regional names and one safety warning in the chosen answer 
   const warning = await screen.findByText(/Ilaaj se pehle apne ilaake/)
   expect(warning.closest('[lang]')).toHaveAttribute('lang', 'hi-Latn')
   expect(screen.getAllByText(/Ilaaj se pehle apne ilaake/)).toHaveLength(1)
-  fireEvent.click(screen.getByRole('button', { name: 'Source 1' }))
+  fireEvent.click(screen.getByText('Sources', { exact: true }))
   expect(screen.getByText(/Punjab, India/)).toBeInTheDocument()
   expect(screen.queryByText(/IN-PB/)).not.toBeInTheDocument()
 })
@@ -194,4 +223,59 @@ test('retries an unsaved turn in save-only mode using its original request ID', 
   expect(requests[1]).toMatchObject({ client_request_id: requests[0].client_request_id, conversation_id: id, save_only: true })
   await waitFor(() => expect(screen.queryByText('This reply was not saved to private history.')).not.toBeInTheDocument())
   expect(screen.getAllByText(assistantReply().claims[0].text)).toHaveLength(1)
+})
+
+test('a previous acknowledgment version requires explicit renewal and leaves privacy details collapsed', async () => {
+  fixtures(async () => jsonResponse(assistantReply()))
+  localStorage.setItem('futurecrop.ai-acknowledgment.' + user.uid, 'previous')
+  render(page())
+  const composer = await screen.findByPlaceholderText('Ask FutureCrop...')
+  fireEvent.change(composer, { target: { value: assistantQuestion.en } })
+  expect(screen.getByRole('button', { name: 'Send question' })).toBeDisabled()
+  const disclosure = screen.getByRole('button', { name: 'Before you send' })
+  expect(disclosure).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('link', { name: 'Gemini API terms' })).not.toBeInTheDocument()
+  fireEvent.click(disclosure)
+  expect(screen.getByRole('link', { name: 'Gemini API terms' })).toBeVisible()
+  const checkbox = screen.getByRole('checkbox', { name: /18 or older/ })
+  expect(checkbox).not.toBeChecked()
+  fireEvent.click(checkbox)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Send question' })).toBeEnabled())
+  expect(checkbox).toBeChecked()
+  expect(checkbox).toBeDisabled()
+})
+
+
+test('reports a missing Firebase Admin setup for both history and generation while keeping the draft', async () => {
+  const authDenied = () => jsonResponse(errorEnvelope('SERVICE_UNAVAILABLE'), {
+    status: 503, headers: { 'X-Assistant-Error': 'auth-unconfigured' },
+  })
+  fixtures(async () => authDenied(), assistantAvailability, authDenied)
+  render(page())
+  const notice = /backend needs its Firebase Admin credentials/
+  expect(await screen.findByText(notice)).toBeVisible()
+  expect(screen.getByRole('button', { name: 'New saved chat' })).toBeDisabled()
+  const composer = await compose()
+  fireEvent.click(screen.getByRole('button', { name: 'Send question' }))
+  await waitFor(() => expect(screen.getAllByText(notice)).toHaveLength(2))
+  expect(composer).toHaveValue(assistantQuestion.en)
+})
+
+test('isolated saved storage errors leave authenticated temporary generation operational', async () => {
+  const fetch = fixtures(async () => jsonResponse(assistantReply()), assistantAvailability, () =>
+    jsonResponse(errorEnvelope('SERVICE_UNAVAILABLE'), {
+      status: 503, headers: { 'X-Assistant-Error': 'history-unavailable' },
+    }))
+  render(page())
+  expect(await screen.findByText(/Private history is unavailable/)).toBeVisible()
+  expect(screen.getByRole('button', { name: 'New saved chat' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Temporary chat' })).toBeEnabled()
+  await compose()
+  fireEvent.click(screen.getByRole('button', { name: 'Send question' }))
+  expect(await screen.findByText(assistantReply().claims[0].text)).toBeVisible()
+  const request = fetch.mock.calls.map(([request]) => request).find((request) => request.method === 'POST')!
+  expect(request.headers.get('Authorization')).toBe('Bearer browser.fixture.token')
+  const body = await request.json()
+  expect(body.temporary_id).toBeTruthy()
+  expect(body).not.toHaveProperty('conversation_id')
 })

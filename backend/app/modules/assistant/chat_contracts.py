@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, PrivateAttr, field_validator, model_validator
 
 from .context import AppliedContext
 from .module_contracts import ModuleEvidence, ToolInputs
@@ -85,6 +85,7 @@ class ModuleLink(Contract):
 
 
 class ChatAnswer(Contract):
+    _grounded_here: bool = PrivateAttr(default=False)
     status: ChatOutcome
     language: QueryLanguage
     message: str | None = None
@@ -100,3 +101,4 @@ class ChatAnswer(Contract):
     persistence: Literal["temporary", "saved", "not_saved"] = "temporary"
     conversation_title: str | None = None
     save_retryable: bool = False
+    narration_id: str | None = Field(default=None, pattern=UUID4_PATTERN, exclude_if=lambda value: value is None)

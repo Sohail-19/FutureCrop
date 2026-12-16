@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { listConversations } from '../../api/assistant'
 import type { ConversationSummary } from '../../api/assistant'
-import { ApiError } from '../../api/errors'
+import { assistantFailure } from './assistantFailure'
 
 type HistoryList = {
   items: ConversationSummary[]
   next: string | null
   loading: boolean
-  error: boolean
-  unavailable: boolean
+  error?: string
 }
 
-const initial: HistoryList = { items: [], next: null, loading: true, error: false, unavailable: false }
+const initial: HistoryList = { items: [], next: null, loading: true }
 
 export function useAssistantHistory(getIdToken: () => Promise<string>) {
   const [list, setList] = useState<HistoryList>(initial)
@@ -21,17 +20,16 @@ export function useAssistantHistory(getIdToken: () => Promise<string>) {
     const controller = new AbortController()
     active.current = controller
     const { signal } = controller
-    setList((state) => ({ ...state, loading: true, error: false }))
+    setList((state) => ({ ...state, loading: true, error: undefined }))
     try {
       const next = await listConversations({ getIdToken, signal }, after)
       if (!signal.aborted) setList((state) => ({
         items: after ? [...state.items, ...next.items.filter(({ id }) => !state.items.some((item) => item.id === id))] : next.items,
-        next: next.next_after, loading: false, error: false, unavailable: false,
+        next: next.next_after, loading: false,
       }))
     } catch (error) {
       if (!signal.aborted) setList((state) => ({
-        ...state, loading: false, error: true,
-        unavailable: error instanceof ApiError && error.status === 503,
+        ...state, loading: false, error: assistantFailure(error, 'history'),
       }))
     }
   }, [getIdToken])

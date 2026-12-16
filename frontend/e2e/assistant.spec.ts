@@ -46,9 +46,9 @@ test('controlled signed-in conversation preserves citations, draft and request c
   await expect(checkbox).toBeVisible()
   expect(await checkbox.evaluate((node) => {
     const composer = document.getElementById('assistant-question')
-    return Boolean(composer && node.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING)
+    return Boolean(composer && node.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_PRECEDING)
   })).toBe(true)
-  await checkbox.check()
+  await checkbox.click()
   const mobile = info.project.name.startsWith('mobile-')
   const captures = mobile ? { en: 'dark', hi: 'light' } : { en: 'light', hi: 'dark' }
   for (const language of ['en', 'hi'] as const) {
@@ -66,9 +66,8 @@ test('controlled signed-in conversation preserves citations, draft and request c
     expect(questions).toHaveLength(language === 'en' ? 0 : 1)
     await composer.press('Enter')
     await expect(page.getByText(assistantReply(language).claims[0].text)).toBeVisible()
-    await page.getByRole('button', { name: labels.source.replace('{{count}}', '1'), exact: true }).click()
-    await expect(page.getByRole('link', { name: labels.open_source })).toHaveAttribute('href', assistantReply().citations[0].url)
-    await page.locator('summary', { hasText: labels.limitations }).click()
+    await page.getByText(labels.sources, { exact: true }).click()
+    await expect(page.getByRole('link', { name: new RegExp(labels.open_source) })).toHaveAttribute('href', assistantReply().citations[0].url)
     await expect(page.getByText(assistantReply().claims[0].limitations[0])).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
     if (process.env.FUTURECROP_CAPTURE_ASSISTANT_REVIEW === '1' && ['chromium', 'mobile-chromium'].includes(info.project.name)) {
@@ -97,7 +96,7 @@ test('controlled quota failure preserves the question and manual retry recovers'
   const questions = await controlChat(page, true)
   await page.goto('/assistant')
   const composer = page.getByRole('textbox', { name: english.question })
-  await page.getByRole('checkbox', { name: english.consent }).check()
+  await page.getByRole('checkbox', { name: english.consent }).click()
   await composer.fill(assistantQuestion.en)
   await page.getByRole('button', { name: english.send }).click()
   await expect(page.getByText(english.quota)).toBeVisible()

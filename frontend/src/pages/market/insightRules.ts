@@ -70,7 +70,9 @@ function dailyCoverage(daily: LatestMarketPrices): MarketInsight {
   const commodities = new Set(daily.records.map(({ series }) => series.commodity_id)).size
   return {
     id: 'daily-coverage', kind: 'observed', attribution: 'official_feed', sources: [daily.source],
-    summary: { key: 'insight_daily_summary', params: { markets: { type: 'count', value: markets }, commodities: { type: 'count', value: commodities } } },
+    summary: { key: 'insight_daily_summary', params: {
+      marketCount: { type: 'count', value: markets }, commodityCount: { type: 'count', value: commodities },
+    } },
     period: { start: dates[0], end: dates[dates.length - 1] },
     facts: [fact('latest_reporting_date', 'date', dates[dates.length - 1]), fact('retrieved', 'timestamp', daily.freshness.retrieved_at),
       fact('insight_cache', 'label', 'freshness_' + daily.freshness.cache), fact('insight_provider_matches', 'count', daily.pagination.total)],

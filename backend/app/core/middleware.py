@@ -15,7 +15,10 @@ PUBLIC_POST_PATHS = frozenset({
 })
 ASSISTANT_HISTORY_PATH = "/api/v1/assistant/conversations"
 SAVED_SCHEMES_PATH = "/api/v1/schemes/saved"
-ASSISTANT_POST_PATHS = frozenset({"/api/v1/assistant/knowledge/retrieve", "/api/v1/assistant/chat", "/api/v1/assistant/market-insights"})
+ASSISTANT_POST_PATHS = frozenset({
+    "/api/v1/assistant/knowledge/retrieve", "/api/v1/assistant/chat", "/api/v1/assistant/market-insights",
+    "/api/v1/assistant/chat/speech",
+})
 
 
 class ApiCorsMiddleware:

@@ -25,6 +25,7 @@ AI = "/api/v1/assistant/market-insights"
     ("What is the weather forecast for Patna?", ("weather.forecast",), "Patna"),
     ("पटना में कल बारिश होगी?", ("weather.forecast",), "पटना"),
     ("Should I irrigate wheat tomorrow in Patna?", ("weather.field_operation", "weather.forecast"), "Patna"),
+    ("Is tomorrow suitable for irrigation in Patna, Bihar?", ("weather.field_operation", "weather.forecast"), "Patna, Bihar"),
     ("Compare crops for my field", ("crop.suitability",), None),
     ("Assess soil health for my farm", ("crop.soil_assessment",), None),
     ("आज आलू का मंडी भाव क्या है?", ("market.latest_prices",), None),

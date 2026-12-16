@@ -20,6 +20,7 @@ The backend uses process environment variables first, then the optional `backend
 | `FUTURECROP_MARKET_FORECAST_REGISTRY_PATH` | Unset | Explicit plain-JSON registry file, limited to 1 MiB. Relative paths resolve under `backend/`. |
 | `FUTURECROP_MARKET_FORECAST_REGISTRY_SHA256` | Unset | SHA-256 of the exact registry file. Required whenever a registry path is configured. |
 | `FUTURECROP_FIREBASE_PROJECT_ID` | Unset | Exact project ID of the owner-controlled Firebase Web app. Empty or malformed values leave verification disabled. |
+| `FUTURECROP_FIREBASE_ADMIN_CREDENTIALS_FILE` | Unset | Optional absolute path to an existing service-account JSON for the same Firebase project. Keep the file outside the repository. When blank, Firebase uses standard Application Default Credentials. |
 | `FUTURECROP_FIRESTORE_ENABLED` | `false` | Enables the server-side profile store on the project’s `(default)` Firestore database. |
 | `FUTURECROP_KNOWLEDGE_INDEX_PATH` | Unset | Explicit approved SQLite artifact path. The dated release receipt uses the same basename with `.release.json`. |
 | `FUTURECROP_KNOWLEDGE_INDEX_SHA256` | Unset | Lowercase SHA-256 of the approved SQLite file. |
@@ -48,6 +49,7 @@ The assistant is opt-in. These backend settings are independent of Firebase and 
 | `FUTURECROP_ASSISTANT_ENABLED` | `false` | Explicit `true` enables provider configuration. |
 | `FUTURECROP_GEMINI_API_KEY` | Unset | Server-only Gemini Developer API key from the owner's eligible project. |
 | `FUTURECROP_GEMINI_MODEL` | Unset | Use `gemini-3.5-flash-lite`. `gemini-4-hydrogen` is an explicit alternative after owner entitlement and answer evaluation. |
+| `FUTURECROP_GEMINI_TTS_MODEL` | Unset | Optional Listen-only speech. Set `gemini-3.8-flash-tts` or `gemini-3.8-flash-lite-tts` after verifying the same project's free-tier access. Blank or unrecognized values keep device playback. |
 | `FUTURECROP_ASSISTANT_TIMEOUT_SECONDS` | `20` | Integer, 2–45 seconds. |
 | `FUTURECROP_ASSISTANT_MAX_INPUT_CHARS` | `512` | Integer, 64–512 characters. |
 | `FUTURECROP_ASSISTANT_MAX_OUTPUT_TOKENS` | `900` | Integer, 160–1,800 generated tokens. |
@@ -110,7 +112,7 @@ The example domains are reserved for documentation. They do not represent a runn
 2. In **Project settings → General → Your apps**, register a **Web** app. Copy `apiKey`, `authDomain`, `projectId`, and `appId` from its SDK config. This implementation uses the default `<project-id>.firebaseapp.com` authentication domain. These four values are public Web configuration. [Firebase Web config](https://firebase.google.com/docs/web/learn-more#config-object)
 3. In **Build → Authentication → Get started → Sign-in method**, enable **Email/Password**. Keep Email link sign-in disabled. In **Authentication → Settings → User actions**, confirm **Email enumeration protection** is enabled. The login and reset screens use account-neutral responses. Firebase's public sign-up endpoint can still return `EMAIL_EXISTS` directly. Under **Templates → Password reset**, keep the Firebase-hosted action handler or verify the configured handler before testing. [Email/password and enumeration protection](https://firebase.google.com/docs/auth/web/password-auth) · [Provider behavior for sign-up and reset](https://docs.cloud.google.com/identity-platform/docs/admin/email-enumeration-protection)
 4. In **Authentication → Settings → Authorized domains**, add `localhost` for local testing and the deployed frontend hostname when ready. Enter hostnames without paths or ports, and use HTTPS for the hosted app. New Firebase projects can omit localhost by default. For the local steps below, open `http://localhost:5173` as the browser origin. [Firebase authorized domains](https://firebase.google.com/docs/auth/faq-and-troubleshooting)
-5. In the same Google Cloud project, provide a dedicated backend service identity with read access to Firebase Authentication. A predefined **Firebase Authentication Viewer** role (`roles/firebaseauth.viewer`) grants the `firebaseauth.users.get` permission used for revocation and disabled-account checks. Prefer workload-provided Application Default Credentials (ADC) on a host that supports them. For a local key file, use **Google Cloud Console → IAM & Admin → Service Accounts**, select the dedicated account, and create a JSON key under **Keys** only if the project permits it. Keep the file outside the repository, restrict its permissions to your user, and export only its path into the backend shell. [Firebase Admin setup and ADC](https://firebase.google.com/docs/admin/setup) · [Firebase Auth IAM roles](https://docs.cloud.google.com/iam/docs/roles-permissions/firebaseauth)
+5. In the same Google Cloud project, provide a dedicated backend service identity with read access to Firebase Authentication. A predefined **Firebase Authentication Viewer** role (`roles/firebaseauth.viewer`) grants the `firebaseauth.users.get` permission used for revocation and disabled-account checks. Prefer workload-provided Application Default Credentials (ADC) on a host that supports them. Reuse an existing service-account JSON for local development and keep it outside the repository with permissions restricted to your user. [Firebase Admin setup and ADC](https://firebase.google.com/docs/admin/setup) · [Firebase Auth IAM roles](https://docs.cloud.google.com/iam/docs/roles-permissions/firebaseauth)
 6. Put the following settings in the indicated ignored local files. Start with the existing templates if those files do not exist. Replace each placeholder with the corresponding value from step 2.
 
    `frontend/.env.development.local`
@@ -127,15 +129,17 @@ The example domains are reserved for documentation. They do not represent a runn
 
    ```dotenv
    FUTURECROP_FIREBASE_PROJECT_ID=<projectId from Web config>
+   FUTURECROP_FIREBASE_ADMIN_CREDENTIALS_FILE="/absolute/path/to/existing-service-account.json"
    ```
 
-7. When using a local key file, export the absolute path in the **backend** terminal before starting Uvicorn. ADC reads the process environment. A value placed only in `backend/.env` is insufficient. With workload-provided ADC, the export is unnecessary.
+7. For a local key file, store only its path in the ignored `backend/.env` and restrict that file to your user with `chmod 600 backend/.env` from the repository root. The backend loads this setting directly at startup, including from a fresh terminal. Leave it blank for host-provided ADC or for a deliberately inherited `GOOGLE_APPLICATION_CREDENTIALS` export. A configured file that is missing, invalid, or belongs to another project disables protected routes and logs a sanitized startup warning.
 
    ```sh
-   export GOOGLE_APPLICATION_CREDENTIALS="$HOME/.config/futurecrop/futurecrop-service-account.json"
+   cd "$HOME/Documents/FutureCrop/backend"
+   uv run --locked --no-sync uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
    ```
 
-   Restart both services using the commands above. Register a test account at `/register`, open **Account**, and verify that the backend displays the account ID and email from the verified token. Refresh and switch themes, then sign out and reopen `/account` to check the login redirect. Confirm a wrong password gets a generic error. Request reset emails for a test account you control and an unused address, compare the messages, and follow the email link for the controlled account. Confirm public weather remains accessible when signed out.
+   To restart, stop the running backend with Ctrl+C in its terminal and run the same command again. If the locked local environment is missing, run `uv sync --locked` from `backend/` first. Register a test account at `/register`, open **Account**, and verify that the backend displays the account ID and email from the verified token. Refresh and switch themes, then sign out and reopen `/account` to check the login redirect. Confirm a wrong password gets a generic error. Request reset emails for a test account you control and an unused address, compare the messages, and follow the email link for the controlled account. Confirm public weather remains accessible when signed out.
 
 The Firebase Admin SDK makes a Firebase user lookup for each protected request and needs egress to Google certificate, authentication, and credential endpoints. Missing or invalid server configuration leaves public readiness available and protected requests fail closed. Keep `FIREBASE_AUTH_EMULATOR_HOST` unset for normal use. The application disables protected verification whenever it is set. [Token verification](https://firebase.google.com/docs/auth/admin/verify-id-tokens) · [Revocation checks](https://firebase.google.com/docs/auth/admin/manage-sessions#detect_id_token_revocation)
 

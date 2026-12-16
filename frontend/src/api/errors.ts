@@ -30,10 +30,18 @@ type ClientCode = (typeof clientErrors)[ClientErrorKind][0]
 
 type ApiErrorKind = 'http' | 'validation' | ClientErrorKind
 
+const assistantErrors = ['provider-quota', 'history-unavailable', 'auth-unconfigured', 'auth-unavailable',
+  'provider-configuration', 'provider-unavailable', 'assistant-unconfigured'] as const
+
+export function readAssistantError(status: number, value: string | null) {
+  if (status === 429 && value === 'provider-quota') return value
+  return status === 503 && value !== 'provider-quota' ? assistantErrors.find((known) => known === value) : undefined
+}
+
 export type ResponseMetadata = {
   status?: number
   requestId?: string
-  assistantError?: 'provider-quota' | 'history-unavailable'
+  assistantError?: typeof assistantErrors[number]
   retryAfterSeconds?: number
 }
 type ErrorMetadata = ResponseMetadata & { hasErrorEnvelope?: boolean }

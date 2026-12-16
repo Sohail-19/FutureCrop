@@ -65,13 +65,19 @@ test('the root displays Dashboard and activates its sidebar link', async () => {
   expect(await screen.findByText('64')).toBeInTheDocument()
 })
 
-test.each(registryModules)('the direct /$id route activates $name', async ({ id, name, planned_features }) => {
+test.each(registryModules)('the direct /$id route uses the shared introduction and activates $name', async ({ id, name, status, planned_features }) => {
   routeFixtures()
   renderAt(`/${id}`)
-  expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument()
+  const heading = await screen.findByRole('heading', { level: 1, name })
+  const intro = heading.closest<HTMLElement>('.shared-module-intro')!
+  expect(intro).toHaveAttribute('data-domain', id)
+  expect(intro.querySelector('.module-intro-icon svg')).toHaveAttribute('aria-hidden', 'true')
+  expect(intro.querySelector('.module-intro-copy p')).toHaveTextContent(/\S/)
+  expect(intro.querySelector('.module-intro-summary')).toHaveTextContent(/\S/)
+  const availability = await within(intro).findByText(`${planned_features} planned features`)
+  expect(availability.closest('[role="status"]')).toHaveTextContent(status === 'available' ? 'Available' : 'Partially available')
   expect(sidebarLink(name)).toHaveAttribute('aria-current', 'page')
   expect(sidebarLink('Dashboard')).not.toHaveAttribute('aria-current')
-  expect(await screen.findByText(`${planned_features} planned features`)).toBeInTheDocument()
 })
 
 test('sidebar navigation sets focus and title and Back to Dashboard returns home', async () => {

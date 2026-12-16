@@ -27,6 +27,13 @@ function InsightCard({ insight }: { insight: MarketInsight }) {
     }
   }
   function message(entry: MarketInsight['summary']) {
+    if (entry.key === 'insight_daily_summary') {
+      const { marketCount, commodityCount } = entry.params ?? {}
+      if (marketCount?.type === 'count' && commodityCount?.type === 'count') return t(entry.key, {
+        markets: t('insight_market_count', { count: marketCount.value, amount: format(marketCount) }),
+        commodities: t('insight_commodity_count', { count: commodityCount.value, amount: format(commodityCount) }),
+      })
+    }
     return t(entry.key, Object.fromEntries(Object.entries(entry.params ?? {}).map(([key, value]) => [key, format(value)])))
   }
   const { period, unit } = insight

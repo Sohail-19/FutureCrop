@@ -95,6 +95,7 @@ class Settings(BaseSettings):
     market_forecast_registry_path: Path | None = None
     market_forecast_registry_sha256: str | None = None
     firebase_project_id: str | None = None
+    firebase_admin_credentials_file: SecretStr = SecretStr("")
     firestore_enabled: bool = False
     knowledge_index_path: Path | None = None
     knowledge_index_sha256: str | None = None
@@ -102,6 +103,7 @@ class Settings(BaseSettings):
     assistant_enabled: bool = False
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = ""
+    gemini_tts_model: str = ""
     assistant_timeout_seconds: int | None = 20
     assistant_max_input_chars: int | None = 512
     assistant_max_output_tokens: int | None = 900
