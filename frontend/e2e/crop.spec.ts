@@ -1,4 +1,4 @@
-import { expect, setAppearance, test } from './fixtures'
+import { clickWorkspaceControl, expect, setAppearance, test } from './fixtures'
 import { apiOrigin, devOrigin } from './servers'
 
 const cropRoot = apiOrigin + '/api/v1/crop'
@@ -54,7 +54,7 @@ test('assesses the documented Punjab example through real CORS in both themes an
     expect(Math.max(...light.map((value, index) => Math.abs(dark[index] - value)))).toBeLessThanOrEqual(0.6)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   }
-  await page.getByRole('button', { name: 'हिंदी' }).click()
+  await clickWorkspaceControl(page.getByRole('button', { name: 'हिंदी' }))
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi')
   await expect(page.getByRole('textbox', { name: 'प्रयोगशाला में मापा मिट्टी का pH' })).toHaveValue('7.2')
   await expect(page.getByText(/6.5–7.5 की संदर्भ सीमा/)).toBeVisible()
@@ -133,8 +133,8 @@ test('screens soil, reviews fertilizer evidence and compares compatible and inco
 
   const requests: string[] = []
   page.on('request', (r) => { if (r.url().startsWith(apiOrigin + '/api/v1/')) requests.push(r.url()) })
-  await page.getByRole('switch', { name: 'Dark mode' }).click()
-  await page.getByRole('button', { name: 'हिंदी' }).click()
+  await clickWorkspaceControl(page.getByRole('switch', { name: 'Dark mode' }))
+  await clickWorkspaceControl(page.getByRole('button', { name: 'हिंदी' }))
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi')
   await expect(page.getByRole('region', { name: 'मिट्टी के स्वास्थ्य का आकलन' }).getByText('इस संदर्भ के अनुसार कम')).toBeVisible()
   const hindiComparison = page.getByRole('region', { name: 'फ़सलों की तुलना' })

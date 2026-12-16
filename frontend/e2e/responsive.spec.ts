@@ -1,11 +1,11 @@
-import { dashboard, expect, expectRegistry, readiness, test } from './fixtures'
+import { dashboard, expect, expectRegistry, readiness, test, withWorkspaceControls } from './fixtures'
 
 test('tablet and desktop widths fit, and short desktops can reach the full sidebar', async ({ page }) => {
   await page.goto('/')
   await expectRegistry(page)
   for (const width of [768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 })
-    await expect(readiness(page)).toBeVisible()
+    await withWorkspaceControls(page, () => expect(readiness(page)).toBeVisible())
     await expect(dashboard(page).getByRole('link', { name: 'Market Intelligence' })).toBeVisible()
     await expect.poll(() => page.evaluate(() => ({
       viewport: window.innerWidth,

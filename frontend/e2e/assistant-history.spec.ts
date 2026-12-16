@@ -2,7 +2,7 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { expect, setAppearance, test } from './fixtures'
+import { clickWorkspaceControl, expect, setAppearance, test } from './fixtures'
 import { mockBrowserSession } from './profileFixtures'
 import { apiOrigin, devOrigin, frontendDirectory } from './servers'
 import { isEvidenceList } from '../src/api/moduleEvidence'
@@ -162,7 +162,7 @@ test('review populated history, follow-up, citations and context across language
   for (const language of ['en', 'hi'] as const) {
     if (language === 'hi') {
       const reads = fixture.historyReads()
-      await page.getByRole('button', { name: 'हिंदी' }).click()
+      await clickWorkspaceControl(page.getByRole('button', { name: 'हिंदी' }))
       await expect(page.getByRole('heading', { name: 'बातचीत', exact: true })).toBeVisible()
       expect(fixture.historyReads()).toBe(reads)
     }
@@ -304,7 +304,7 @@ test('captures the final Assistant review screens with isolated fixture conversa
 
   for (const language of ['en', 'hi'] as const) {
     const hi = language === 'hi'
-    if (hi) await page.getByRole('button', { name: 'हिंदी' }).click()
+    if (hi) await clickWorkspaceControl(page.getByRole('button', { name: 'हिंदी' }))
     const theme = page.getByRole('switch', { name: hi ? 'गहरा मोड' : 'Dark mode' })
     const question = page.getByRole('textbox', { name: hi ? 'आपका प्रश्न' : 'Your question' })
     await expect(question).toBeInViewport({ ratio: 1 })
@@ -316,7 +316,7 @@ test('captures the final Assistant review screens with isolated fixture conversa
     }
   }
   if (mobile) return
-  await page.getByRole('button', { name: 'English' }).click()
+  await clickWorkspaceControl(page.getByRole('button', { name: 'English' }))
   await setAppearance(page.getByRole('switch', { name: 'Dark mode' }), 'light')
   const first = fixture.chats[0].summary.title!
   await page.getByRole('button', { name: first, exact: true }).click()

@@ -1,7 +1,7 @@
 import { exampleLocations, forecastFixture, weatherDashboardFixture } from '../tests/fixtures/weather'
 import { advisoryFixture } from '../tests/fixtures/advisories'
 import { intelligenceFixture, intelligenceSelection } from '../tests/fixtures/intelligence'
-import { expect, test, setAppearance } from './fixtures'
+import { clickWorkspaceControl, expect, test, setAppearance } from './fixtures'
 import { apiOrigin, devOrigin } from './servers'
 
 const locationsPath = '/api/v1/weather/locations'
@@ -108,7 +108,7 @@ test('real shell and module status support responsive search, selection and stab
   await planning.getByText('Weather-based disease indicators').click()
   await expect(planning.getByRole('heading', { name: 'Potato late blight' })).toBeVisible()
   await expect(planning.getByText('Weather cue for scouting')).toBeVisible()
-  await page.getByRole('button', { name: 'हिंदी' }).click()
+  await clickWorkspaceControl(page.getByRole('button', { name: 'हिंदी' }))
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi')
   await expect(page.getByRole('region', { name: 'अभी का मौसम' })).toContainText('31 °C')
   const hindiAdvisories = page.getByRole('region', { name: 'खेती के लिए मौसम की सलाह' })
@@ -120,7 +120,7 @@ test('real shell and module status support responsive search, selection and stab
   }
   await setAppearance(page.getByRole('switch', { name: 'गहरा मोड' }), 'dark')
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi')
-  await page.getByRole('button', { name: 'English' }).click()
+  await clickWorkspaceControl(page.getByRole('button', { name: 'English' }))
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   expect(planningRequests).toHaveLength(4)

@@ -153,10 +153,6 @@
   width: 32%;
 }
 
-.market-workspace h2[tabindex="-1"] {
-  scroll-margin-block-start: 10rem;
-}
-
 @media (min-width: 26rem) {
   .market-price-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -179,10 +175,6 @@
 }
 
 @media (min-width: 68rem) {
-  .market-workspace h2[tabindex="-1"] {
-    scroll-margin-block-start: 6rem;
-  }
-
   .market-filter-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -242,15 +234,10 @@
   background: var(--fc-primary);
 }
 
-#market-availability,
-#market-sources {
-  scroll-margin-block-start: 10rem;
-}
-
 @media (min-width: 80rem) and (min-height: 56rem) {
   .market-observation-grid > section:last-child {
     position: sticky;
-    top: 6rem;
+    top: calc(var(--workspace-header-height) + .75rem);
   }
 }
 

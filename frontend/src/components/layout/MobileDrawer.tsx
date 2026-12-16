@@ -1,13 +1,16 @@
 import { useLocale } from '../../i18n/useLocale'
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { KeyboardEvent, MouseEvent } from 'react'
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { Icon } from '../Icon'
+import { AccountActions } from './AccountActions'
 import { Brand } from './Brand'
 import { NavigationLinks } from './Sidebar'
 
-const desktopBreakpoint = '(min-width: 64rem)'
-
-export function MobileDrawer({ onDesktopClose }: { onDesktopClose: () => void }) {
+export function MobileDrawer({ desktop, onDesktopClose, children }: {
+  desktop: MediaQueryList
+  onDesktopClose: () => void
+  children: ReactNode
+}) {
   const { t } = useLocale('common')
   const [open, setOpen] = useState(false)
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -19,9 +22,8 @@ export function MobileDrawer({ onDesktopClose }: { onDesktopClose: () => void })
 
     const dialog = dialogRef.current
     const root = document.documentElement
-    const previousOverflow = root.style.overflow
-    const desktop = window.matchMedia(desktopBreakpoint)
-    root.style.overflow = 'hidden'
+    const previousOverflow = root.style.overflowY
+    root.style.overflowY = 'hidden'
 
     function closeAtDesktop() {
       if (!desktop.matches) return
@@ -33,21 +35,22 @@ export function MobileDrawer({ onDesktopClose }: { onDesktopClose: () => void })
     desktop.addEventListener('change', closeAtDesktop)
     return () => {
       desktop.removeEventListener('change', closeAtDesktop)
-      root.style.overflow = previousOverflow
+      root.style.overflowY = previousOverflow
       dialog?.close()
     }
-  }, [open, onDesktopClose])
+  }, [desktop, open, onDesktopClose])
 
   function showDrawer() {
     const dialog = dialogRef.current
-    if (!dialog || dialog.open || window.matchMedia(desktopBreakpoint).matches) return
+    if (!dialog || dialog.open || desktop.matches) return
     dialog.showModal()
     closeRef.current?.focus()
     setOpen(true)
   }
 
   function dismiss() {
-    dialogRef.current?.close()
+    if (!dialogRef.current?.open) return
+    dialogRef.current.close()
     setOpen(false)
     triggerRef.current?.focus({ preventScroll: true })
   }
@@ -58,9 +61,10 @@ export function MobileDrawer({ onDesktopClose }: { onDesktopClose: () => void })
 
   function containFocus(event: KeyboardEvent<HTMLDialogElement>) {
     if (event.key !== 'Tab') return
-    const links = event.currentTarget.querySelectorAll<HTMLAnchorElement>('nav a[href]')
-    const first = closeRef.current
-    const last = links.item(links.length - 1)
+    const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)'))
+      .filter((control) => control.tabIndex >= 0 && !control.closest('[hidden], [inert]'))
+    const first = controls[0]
+    const last = controls.at(-1)
     const active = document.activeElement
     if (event.shiftKey && active === first && last) {
       event.preventDefault()
@@ -72,7 +76,7 @@ export function MobileDrawer({ onDesktopClose }: { onDesktopClose: () => void })
   }
 
   return (
-    <div className="lg:hidden">
+    <div>
       <button ref={triggerRef} type="button" onClick={showDrawer} aria-label={t('open_navigation')}
         aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-navigation"
         className="flex size-11 items-center justify-center rounded-control border border-control text-action-ink hover:bg-neutral-soft motion-safe:transition-colors">
@@ -84,8 +88,8 @@ export function MobileDrawer({ onDesktopClose }: { onDesktopClose: () => void })
         onClose={() => setOpen(dialogRef.current?.open ?? false)}
         onClick={(event) => { if (event.target === event.currentTarget) dismiss() }}
         onKeyDown={containFocus}>
-        <div className="flex min-h-full flex-col gap-6 px-4 py-5">
-          <div className="flex items-center justify-between gap-2 border-b border-line px-1 pb-4">
+        <div className="flex min-h-full flex-col gap-4 px-4 py-4">
+          <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
             <h2 id="mobile-navigation-title" className="sr-only">{t('navigation')}</h2>
             <Brand />
             <button ref={closeRef} type="button" onClick={dismiss} aria-label={t('close_navigation')}
@@ -94,6 +98,10 @@ export function MobileDrawer({ onDesktopClose }: { onDesktopClose: () => void })
             </button>
           </div>
           <NavigationLinks onSelect={selectLink} />
+          <div className="grid min-w-0 gap-3 border-t border-line pt-3">
+            <AccountActions onSelect={selectLink} onSignedOut={dismiss} />
+            {children}
+          </div>
         </div>
       </dialog>
     </div>

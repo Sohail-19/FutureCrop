@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import type { AnswerLanguage } from '../src/api/assistant'
-import { expect, setAppearance, test } from './fixtures'
+import { clickWorkspaceControl, expect, setAppearance, test } from './fixtures'
 import { mockBrowserSession } from './profileFixtures'
 import { apiOrigin, devOrigin, frontendDirectory } from './servers'
 import { assistantAvailability, assistantQuestion, assistantReply } from '../tests/fixtures/assistant'
@@ -53,7 +53,7 @@ test('controlled signed-in conversation preserves citations, draft and request c
   const captures = mobile ? { en: 'dark', hi: 'light' } : { en: 'light', hi: 'dark' }
   for (const language of ['en', 'hi'] as const) {
     if (language === 'hi') {
-      await page.getByRole('button', { name: 'हिंदी' }).click()
+      await clickWorkspaceControl(page.getByRole('button', { name: 'हिंदी' }))
       await page.getByRole('button', { name: hindi.new }).click()
     }
     const labels = language === 'hi' ? hindi : english

@@ -1,4 +1,4 @@
-import { expect, setAppearance, test } from './fixtures'
+import { clickWorkspaceControl, expect, setAppearance, test } from './fixtures'
 import { apiOrigin } from './servers'
 import { compatibleFixture, fixtureMarketResponse, marketStatusFixture } from '../tests/fixtures/market'
 import { approvedStatus, blockedStatus, decisionFixture, forecastFixture, seasonFixture } from '../tests/fixtures/marketAdvanced'
@@ -45,7 +45,7 @@ test('market reports, exact chart and report table preserve state across theme a
   const before = await geometry()
   const dark = page.getByRole('switch', { name: 'Dark mode' })
   const originallyDark = await dark.getAttribute('aria-checked')
-  await dark.click()
+  await clickWorkspaceControl(dark)
   await expect(dark).toHaveAttribute('aria-checked', originallyDark === 'true' ? 'false' : 'true')
   const after = await geometry()
   expect(before.length).toBe(after.length)
@@ -53,7 +53,7 @@ test('market reports, exact chart and report table preserve state across theme a
     expect(Math.abs(width - after[i][0])).toBeLessThanOrEqual(.6)
     expect(Math.abs(height - after[i][1])).toBeLessThanOrEqual(.6)
   })
-  await page.getByRole('button', { name: 'हिंदी' }).click()
+  await clickWorkspaceControl(page.getByRole('button', { name: 'हिंदी' }))
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi')
   await expect(page.getByRole('combobox', { name: 'सटीक मंडी शृंखला' })).toHaveValue(compatibleFixture.series_id)
   await expect(page.getByRole('region', { name: 'चुनी हुई रिपोर्ट' })).toContainText('Fixture Onion')
@@ -121,7 +121,7 @@ test('advanced market shows fixture uncertainty and seasonal evidence with acces
   await summary.press('Enter')
   await expect(seasonalInsight).toHaveAttribute('open', '')
   await expect(seasonalInsight).toContainText('2023 and 2024')
-  await page.getByRole('button', { name: 'हिंदी' }).click()
+  await clickWorkspaceControl(page.getByRole('button', { name: 'हिंदी' }))
   await expect(seasonalInsight).toHaveAttribute('open', '')
   await page.evaluate(() => document.fonts.ready)
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -177,8 +177,8 @@ test('financial tools keep manual results in both themes with forecasts blocked'
   await profit.getByRole('button', { name: 'Calculate profit and costs' }).click()
   await expect(profit.getByText('9,000.00 INR', { exact: true })).toBeVisible()
   await profit.locator('summary', { hasText: 'How the calculations work' }).click()
-  await page.getByRole('switch', { name: 'Dark mode' }).click()
-  await page.getByRole('button', { name: 'हिंदी' }).click()
+  await clickWorkspaceControl(page.getByRole('switch', { name: 'Dark mode' }))
+  await clickWorkspaceControl(page.getByRole('button', { name: 'हिंदी' }))
   const translated = page.getByRole('region', { name: 'लाभ और खर्च कैलकुलेटर' })
   await expect(translated.getByText('9,000.00 INR', { exact: true })).toBeVisible()
   await expect(translated.locator('details', { hasText: 'गणना कैसे होती है' })).toHaveAttribute('open', '')

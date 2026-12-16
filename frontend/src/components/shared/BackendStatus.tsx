@@ -1,18 +1,23 @@
+import { useRef } from 'react'
 import { useLocale } from '../../i18n/useLocale'
-import { getReadiness } from '../../api/system'
-import { useApiRequest } from '../../hooks/useApiRequest'
+import type { ReadinessResponse } from '../../api/types'
+import type { useApiRequest } from '../../hooks/useApiRequest'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { ApiErrorReference } from './ApiErrorState'
 
-export function BackendStatus({ className }: { className: string }) {
+export function BackendStatus({ className, request }: {
+  className?: string
+  request: Pick<ReturnType<typeof useApiRequest<ReadinessResponse>>, 'state' | 'retry'>
+}) {
   const { t } = useLocale('common')
-  const { state, retry } = useApiRequest(getReadiness)
+  const { state, retry } = request
+  const statusRef = useRef<HTMLDivElement>(null)
   const notReady = state.status === 'error' && state.error.status === 503 && state.error.hasErrorEnvelope
 
   return (
-    <div className={`flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 ${className}`}>
-      <div role="status" aria-atomic="true" className="min-w-0 text-muted">
+    <div className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 ${className ?? ''}`}>
+      <div ref={statusRef} role="status" aria-atomic="true" tabIndex={-1} className="min-w-0 rounded-control text-muted">
         {state.status === 'loading' && <Badge variant="info">{t('checking_backend')}</Badge>}
         {state.status === 'success' && <Badge variant="success">{t('backend_foundation_ready')}</Badge>}
         {state.status === 'error' && (
@@ -22,7 +27,8 @@ export function BackendStatus({ className }: { className: string }) {
           </>
         )}
       </div>
-      {state.status === 'error' && <Button size="sm" variant="ghost" onClick={retry}>{t('retry_connection')}</Button>}
+      {state.status === 'error' && <Button size="sm" variant="ghost" className="min-h-11"
+        onClick={() => { statusRef.current?.focus({ preventScroll: true }); retry() }}>{t('retry_connection')}</Button>}
     </div>
   )
 }

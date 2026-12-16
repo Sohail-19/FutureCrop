@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
-import { expect, modules, test } from './fixtures'
+import { clickWorkspaceControl, expect, modules, test } from './fixtures'
 import { mockBrowserSession } from './profileFixtures'
 import { apiOrigin, devOrigin, frontendDirectory } from './servers'
 import { assistantAvailability, assistantReply } from '../tests/fixtures/assistant'
@@ -57,11 +57,11 @@ test('all five module introductions share geometry and preserve registry metadat
     if (process.env.FUTURECROP_CAPTURE_SHARED_INTRO === '1' && info.project.name === 'chromium') {
       await capture(page, 'desktop-' + module.id)
     }
-    await page.getByRole('button', { name: 'हिंदी' }).click()
+    await clickWorkspaceControl(page.getByRole('button', { name: 'हिंदी' }))
     await expect(page.locator('html')).toHaveAttribute('lang', 'hi')
     await expect(intro.getByRole('heading', { level: 1 })).toBeVisible()
     expect(await intro.evaluate((node) => node.scrollWidth)).toBeLessThanOrEqual(await intro.evaluate((node) => node.clientWidth))
-    await page.getByRole('button', { name: 'English' }).click()
+    await clickWorkspaceControl(page.getByRole('button', { name: 'English' }))
   }
   for (const style of metrics) expect(style).toEqual(metrics[0])
 })

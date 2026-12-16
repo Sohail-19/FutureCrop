@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { Page, TestInfo } from '@playwright/test'
 import { isEvidenceList } from '../src/api/moduleEvidence'
 import type { ModuleEvidence } from '../src/api/moduleEvidence'
-import { expect, setAppearance, test } from './fixtures'
+import { clickWorkspaceControl, expect, setAppearance, test } from './fixtures'
 import { mockBrowserSession } from './profileFixtures'
 import { apiOrigin, devOrigin, frontendDirectory } from './servers'
 import { assistantAvailability, assistantReply } from '../tests/fixtures/assistant'
@@ -97,11 +97,11 @@ test('assistant renders compact weather and scheme evidence across theme and acc
   await expect(page.getByText(`${reading.value} ${reading.unit}`, { exact: true })).toBeVisible()
   if (info.project.name === 'chromium') await capture(page, info, 'assistant-weather', displayedWeather.title)
   if (mobile) await capture(page, info, 'assistant-mobile', displayedWeather.title)
-  await page.getByRole('switch', { name: 'Dark mode' }).click()
-  await page.getByRole('button', { name: 'हिंदी' }).click()
+  await clickWorkspaceControl(page.getByRole('switch', { name: 'Dark mode' }))
+  await clickWorkspaceControl(page.getByRole('button', { name: 'हिंदी' }))
   await expect(page.getByText('मौसम पूर्वानुमान · उपलब्ध', { exact: true })).toBeVisible()
   expect(requests).toHaveLength(1)
-  await page.getByRole('button', { name: 'English' }).click()
+  await clickWorkspaceControl(page.getByRole('button', { name: 'English' }))
   await question.fill('Which scheme should I read about?')
   await question.press('Enter')
   await expect(page.getByText('These schemes match the reviewed catalog search.')).toBeVisible()
@@ -143,11 +143,11 @@ test('market AI requires consent and clears results when the exact series or acc
   await generate.click()
   await expect(page.getByText(observation.title, { exact: true })).toBeVisible()
   if (info.project.name === 'chromium') await capture(page, info, 'market-ai-insights', observation.title)
-  await page.getByRole('switch', { name: 'Dark mode' }).click()
-  await page.getByRole('button', { name: 'हिंदी' }).click()
+  await clickWorkspaceControl(page.getByRole('switch', { name: 'Dark mode' }))
+  await clickWorkspaceControl(page.getByRole('button', { name: 'हिंदी' }))
   await expect(page.getByRole('heading', { name: 'AI-सहायता वाले मंडी विश्लेषण' })).toBeVisible()
   expect(requests).toBe(1)
-  await page.getByRole('button', { name: 'English' }).click()
+  await clickWorkspaceControl(page.getByRole('button', { name: 'English' }))
   await page.getByRole('button', { name: /View report for Fixture Onion/ }).click()
   await expect(page.getByText(observation.title, { exact: true })).toHaveCount(0)
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-auth-change', { detail: null })))

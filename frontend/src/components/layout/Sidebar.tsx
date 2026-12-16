@@ -13,13 +13,13 @@ export function NavigationLinks({ onSelect }: { onSelect?: MouseEventHandler<HTM
       <p className="mb-3 px-2 text-[0.6875rem] font-bold tracking-[0.13em] text-muted uppercase">{t('workspace')}</p>
       <ul className="grid gap-1.5">
         {primaryNavigation.map(({ path, name, icon }) => (
-          <li key={path}>
+          <li key={path} className="min-w-0">
             <NavLink to={path} end onClick={onSelect}
-              className={({ isActive }) => `flex min-h-12 items-center gap-3 rounded-control border-s-2 px-3 py-2 text-sm leading-snug font-semibold motion-safe:transition-colors ${
+              className={({ isActive }) => `flex min-h-11 min-w-0 items-center gap-2.5 rounded-control border-s-2 px-3 py-2 text-sm leading-snug font-semibold motion-safe:transition-colors ${
                 isActive ? 'border-focus bg-nav-active text-nav-active-ink' : 'border-transparent text-nav-ink hover:bg-nav-hover'
               }`}>
               <Icon name={icon} />
-              {navigationText(path, name)}
+              <span className="min-w-0 wrap-anywhere">{navigationText(path, name)}</span>
             </NavLink>
           </li>
         ))}
@@ -31,12 +31,12 @@ export function NavigationLinks({ onSelect }: { onSelect?: MouseEventHandler<HTM
 export function Sidebar() {
   const { t } = useLocale('common')
   return (
-    <aside className="workspace-sidebar sticky top-0 hidden h-dvh min-w-0 self-start overflow-y-auto overscroll-contain border-e border-line text-nav-ink lg:block">
-      <div className="flex min-h-full flex-col px-4 py-5 xl:px-5">
+    <aside aria-label={t('workspace')} className="workspace-sidebar sticky top-0 hidden h-dvh min-w-0 self-start overflow-y-auto overscroll-contain border-e border-line text-nav-ink lg:block">
+      <div className="flex min-h-full flex-col px-3 py-4 xl:px-5">
         <Link to={dashboard.path} className="inline-flex min-h-11 self-start rounded-control px-2 text-ink">
           <Brand />
         </Link>
-        <div aria-hidden="true" className="my-5 border-t border-line" />
+        <div aria-hidden="true" className="my-4 border-t border-line" />
         <NavigationLinks />
         <div className="mt-auto grid gap-3 pt-6">
           <div className="sidebar-field rounded-panel border border-line" aria-hidden="true">

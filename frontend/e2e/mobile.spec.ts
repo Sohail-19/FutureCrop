@@ -1,4 +1,4 @@
-import { dashboard, expect, expectRegistry, readiness, test, setAppearance } from './fixtures'
+import { dashboard, expect, expectRegistry, readiness, test, setAppearance, withWorkspaceControls } from './fixtures'
 import { expectShowcaseGeometry } from './componentChecks'
 
 test('the mobile drawer and Dashboard cards share the canonical order with reduced motion', async ({ page }) => {
@@ -15,7 +15,8 @@ test('the mobile drawer and Dashboard cards share the canonical order with reduc
     const cards = dashboard(page).locator('.module-link')
     expect(await cards.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).toEqual(cardPaths)
     await menu.click()
-    expect(await dialog.getByRole('link').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).toEqual(['/', ...cardPaths])
+    const nav = dialog.getByRole('navigation', { name: 'Primary navigation' })
+    expect(await nav.getByRole('link').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).toEqual(['/', ...cardPaths])
     await expect(dialog).toHaveCSS('transition-duration', '0s')
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
@@ -27,7 +28,7 @@ test('showcase controls and identical theme geometry fit both mobile widths', as
   await expectShowcaseGeometry(page, [320, 393])
 })
 
-test('the theme toggle fits beside navigation at both mobile widths and keeps card geometry', async ({ page }) => {
+test('the compact header and drawer controls fit at both mobile widths and keep theme geometry', async ({ page }) => {
   await page.goto('/')
   await expectRegistry(page)
   await page.evaluate(() => document.fonts.ready)
@@ -47,16 +48,18 @@ test('the theme toggle fits beside navigation at both mobile widths and keeps ca
     if (before && after) {
       for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(before[key] - after[key])).toBeLessThan(0.6)
     }
-    const header = await page.getByRole('banner').evaluate((element) => {
+    const header = await page.getByRole('banner', { name: 'Workspace' }).evaluate((element) => {
       const brand = element.querySelector('a')!.getBoundingClientRect()
-      const toggle = element.querySelector('[role="switch"]')!.getBoundingClientRect()
+      const title = element.querySelector('[data-workspace-title]')!.getBoundingClientRect()
       const menu = element.querySelector('button[aria-controls="mobile-navigation"]')!.getBoundingClientRect()
-      return { overlaps: brand.right > toggle.left || toggle.right > menu.left, overflow: document.documentElement.scrollWidth > innerWidth,
-        touchTarget: toggle.height >= 44 && toggle.width >= 44 }
+      return { overlaps: brand.right > title.left || title.right > menu.left, overflow: document.documentElement.scrollWidth > innerWidth,
+        touchTarget: menu.height >= 44 && menu.width >= 44 }
     })
     expect(header).toEqual({ overlaps: false, overflow: false, touchTarget: true })
+    await expect(theme).toBeHidden()
     await drawer.click()
     await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible()
+    expect((await theme.boundingBox())?.height).toBeGreaterThanOrEqual(44)
     await page.getByRole('button', { name: 'Close navigation' }).click()
   }
 })
@@ -66,7 +69,7 @@ test('both mobile widths fit the connected Dashboard', async ({ page }) => {
   await expectRegistry(page)
   for (const width of [393, 320]) {
     await page.setViewportSize({ width, height: 852 })
-    await expect(readiness(page)).toBeVisible()
+    await withWorkspaceControls(page, () => expect(readiness(page)).toBeVisible())
     await expect(dashboard(page).getByRole('link', { name: 'Crop Intelligence' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible()
     await expect.poll(() => page.evaluate(() => ({
@@ -82,7 +85,7 @@ test('drawer traps focus and dismisses with Escape, close button, and backdrop',
   const opener = page.getByRole('button', { name: 'Open navigation' })
   const dialog = page.getByRole('dialog', { name: 'Navigation' })
   const close = dialog.getByRole('button', { name: 'Close navigation' })
-  const last = dialog.getByRole('link', { name: 'AI Farming Assistant' })
+  const last = dialog.getByRole('switch', { name: 'Dark mode' })
   const root = page.locator('html')
 
   await opener.click()

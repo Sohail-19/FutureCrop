@@ -39,11 +39,10 @@ test('short mobile reflow and doubled root text retain readable layouts and cont
   const drawer = page.getByRole('dialog', { name: 'Navigation' })
   const expectReflow = async () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => innerWidth))
-    for (const control of [theme, opener]) {
-      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44)
-    }
+    expect((await opener.boundingBox())?.height).toBeGreaterThanOrEqual(44)
     await opener.click()
     await expect(drawer.getByRole('button', { name: 'Close navigation' })).toBeFocused()
+    expect((await theme.boundingBox())?.height).toBeGreaterThanOrEqual(44)
     await drawer.getByRole('link', { name: 'AI Farming Assistant' }).scrollIntoViewIfNeeded()
     await expect(drawer.getByRole('link', { name: 'Government Schemes Advisor' })).toBeVisible()
     await page.keyboard.press('Escape')

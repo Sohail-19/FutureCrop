@@ -26,10 +26,27 @@ export const test = base.extend<{ verifyBrowser: void }>({
 
 export { expect }
 
+export async function withWorkspaceControls<T>(page: Page, action: () => Promise<T>) {
+  const opener = page.locator('button[aria-controls="mobile-navigation"][aria-expanded="false"]')
+  const opened = await opener.isVisible()
+  if (opened) await opener.click()
+  try {
+    return await action()
+  } finally {
+    if (opened && await page.locator('#mobile-navigation[open]').isVisible()) await page.keyboard.press('Escape')
+  }
+}
+
+export function clickWorkspaceControl(control: Locator) {
+  return withWorkspaceControls(control.page(), () => control.click())
+}
+
 export async function setAppearance(toggle: Locator, appearance: string) {
-  const checked = String(appearance === 'dark')
-  if (await toggle.getAttribute('aria-checked') !== checked) await toggle.click()
-  await expect(toggle).toHaveAttribute('aria-checked', checked)
+  await withWorkspaceControls(toggle.page(), async () => {
+    const checked = String(appearance === 'dark')
+    if (await toggle.getAttribute('aria-checked') !== checked) await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-checked', checked)
+  })
 }
 
 // These are expected results for the current registry, not substitutes for live responses.
@@ -46,7 +63,7 @@ export const registryPath = '/api/v1/modules'
 export const schemeCatalogPath = '/api/v1/schemes/catalog'
 export const modulePath = (id: string) => `/api/v1/${id}/status`
 export const dashboard = (page: Page) => page.getByRole('main', { name: 'Dashboard' })
-export const readiness = (page: Page) => page.getByRole('banner').getByRole('status')
+export const readiness = (page: Page) => page.locator('header:has([data-workspace-title]) [role="status"]')
 
 export async function expectRegistry(page: Page, plannedFeatures = 64) {
   await expect(dashboard(page).locator('dl dd')).toHaveText(['5', String(plannedFeatures)])

@@ -1,4 +1,5 @@
 :root {
+  --workspace-header-height: 3.5rem;
   --fc-workspace-halo: light-dark(#d4ebdf, #184436);
   --fc-workspace-lowlight: light-dark(#e9f2eb, #0c2820);
   --fc-sidebar-top: light-dark(#f4faf5, #142e25);
@@ -16,11 +17,34 @@
   --fc-weather-surface: light-dark(#edf8f6, #14382f);
 }
 
+@media (min-width: 64rem) {
+  :root { --workspace-header-height: 4.5rem; }
+}
+
+html:has(.workspace-shell) {
+  scroll-padding-block-start: calc(var(--workspace-header-height) + .75rem);
+}
+
 .shared-module-intro > div:first-child {
   padding: clamp(.75rem, 1.8vw, 1.25rem);
 }
 
 @layer components {
+  .workspace-content {
+    inline-size: 100%;
+    max-inline-size: 82rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+  }
+
+  @media (min-width: 48rem) {
+    .workspace-content { padding-inline: 1.5rem; }
+  }
+
+  @media (min-width: 64rem) {
+    .workspace-content { padding-inline: 2rem; }
+  }
+
   .workspace-shell {
     background: radial-gradient(ellipse 62rem 32rem at 92% 10rem, var(--fc-workspace-halo), transparent 83%),
       radial-gradient(ellipse 45rem 24rem at 55% 64rem, var(--fc-workspace-lowlight), transparent), var(--fc-canvas);

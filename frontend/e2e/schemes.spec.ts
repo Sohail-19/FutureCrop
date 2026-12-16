@@ -1,4 +1,4 @@
-import { expect, setAppearance, test } from './fixtures'
+import { clickWorkspaceControl, expect, setAppearance, test, withWorkspaceControls } from './fixtures'
 import { mockBrowserSession } from './profileFixtures'
 import { apiOrigin, devOrigin } from './servers'
 import { sampleFarm } from '../tests/fixtures/profiles'
@@ -72,7 +72,7 @@ test('actual scheme catalog supports central browsing, Hindi search, state filte
     { scheme_id: 'pm-kisan', facts: { land_tenure: 'owner', income_taxpayer: true } },
     { scheme_id: 'pm-kisan', facts: { land_tenure: 'owner', income_taxpayer: false } },
   ])
-  await page.getByRole('button', { name: 'हिंदी' }).click()
+  await clickWorkspaceControl(page.getByRole('button', { name: 'हिंदी' }))
   await setAppearance(page.getByRole('switch', { name: 'गहरा मोड' }), 'dark')
   await expect(status.getByRole('heading')).toHaveText('सरकारी सत्यापन ज़रूरी')
   await expect(status.locator('details').first()).toHaveAttribute('open', '')
@@ -260,8 +260,10 @@ test('private bookmark actions preserve the public workspace and discard a delay
     const saveName = { name: 'Save PM-KISAN Samman Nidhi', exact: true }
     const save = directory.getByRole('button', saveName)
     const saveInDetail = detail.getByRole('button', saveName)
-    await expect(page.getByRole('link', { name: 'Account', exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
+    await withWorkspaceControls(page, async () => {
+      await expect(page.getByRole('link', { name: 'Account', exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
+    })
     await directory.getByRole('button', { name: 'View details for PM-KISAN Samman Nidhi' }).click()
     await expect(save).toHaveAttribute('aria-busy', 'true')
     await expect(saveInDetail).toBeDisabled()
@@ -285,11 +287,11 @@ test('private bookmark actions preserve the public workspace and discard a delay
     await expect(detail.getByRole('button', { name: 'Remove bookmark for PM-KISAN Samman Nidhi' })).toBeVisible()
     const currentReads = reads
     await setAppearance(page.getByRole('switch', { name: 'Dark mode' }), 'dark')
-    await page.getByRole('button', { name: 'हिंदी' }).click()
+    await clickWorkspaceControl(page.getByRole('button', { name: 'हिंदी' }))
     await expect(records.getByRole('heading', { name: 'पीएम-किसान सम्मान निधि' })).toBeVisible()
     await expect(detail.getByRole('button', { name: 'पीएम-किसान सम्मान निधि का बुकमार्क हटाएँ' })).toBeVisible()
     expect(reads).toBe(currentReads)
-    await page.getByRole('button', { name: 'English' }).click()
+    await clickWorkspaceControl(page.getByRole('button', { name: 'English' }))
     await page.reload()
     await expect(records.getByRole('heading', { name: 'PM-KISAN Samman Nidhi' })).toBeVisible()
     await records.getByRole('button', { name: 'Remove bookmark for PM-KISAN Samman Nidhi' }).click()

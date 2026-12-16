@@ -2,10 +2,6 @@
   min-width: 0;
 }
 
-.schemes-workspace :is([id], [tabindex="-1"]) {
-  scroll-margin-block-start: 8rem;
-}
-
 .scheme-overview {
   background-image: radial-gradient(ellipse at 88% 0%, color-mix(in srgb, var(--fc-primary) 12%, transparent), transparent 56%);
 }

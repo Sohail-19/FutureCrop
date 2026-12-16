@@ -89,6 +89,9 @@ function renderAt(path: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 64rem)', addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  }))
   localStorage.clear()
   fakeUser.getIdToken.mockResolvedValue(token)
   callback = undefined

@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
-import { expect, setAppearance, test } from './fixtures'
+import { clickWorkspaceControl, expect, setAppearance, test } from './fixtures'
 import { mockBrowserSession } from './profileFixtures'
 import { apiOrigin, devOrigin, frontendDirectory } from './servers'
 import { assistantAvailability, assistantQuestion, assistantReply } from '../tests/fixtures/assistant'
@@ -184,7 +184,7 @@ test('Hindi and English speech playback is manual and stops on conversation and 
   for (const language of ['en', 'hi'] as const) {
     const hi = language === 'hi'
     const labels = hi ? hindi : english
-    if (hi) await page.getByRole('button', { name: 'हिंदी' }).click()
+    if (hi) await clickWorkspaceControl(page.getByRole('button', { name: 'हिंदी' }))
     const appearance = mobile ? hi ? 'light' : 'dark' : hi ? 'dark' : 'light'
     await setAppearance(page.getByRole('switch', { name: hi ? 'गहरा मोड' : 'Dark mode' }), appearance)
     const acknowledgment = page.getByRole('checkbox', { name: labels.consent })

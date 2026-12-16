@@ -19,6 +19,7 @@ function mockSystem(matches: boolean) {
     removeEventListener: vi.fn(events.removeEventListener.bind(events)),
   }
   vi.stubGlobal('matchMedia', vi.fn((query: string) => {
+    if (query === '(min-width: 64rem)') return { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }
     expect(query).toBe(darkScheme)
     return media
   }))

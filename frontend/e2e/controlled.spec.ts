@@ -1,4 +1,4 @@
-import { dashboard, expect, expectRegistry, modulePath, modules, readiness, readinessPath, registryPath, test, setAppearance } from './fixtures'
+import { dashboard, expect, expectRegistry, modulePath, modules, readiness, readinessPath, registryPath, test, setAppearance, withWorkspaceControls } from './fixtures'
 import { apiOrigin, devOrigin } from './servers'
 
 const cors = { 'access-control-allow-origin': devOrigin, 'access-control-expose-headers': 'X-Request-ID' }
@@ -18,7 +18,7 @@ test('delayed discovery announces loading at 320px and restores actual counts', 
   })
   try {
     await page.goto('/')
-    await expect(readiness(page)).toHaveText('Backend foundation ready')
+    await withWorkspaceControls(page, () => expect(readiness(page)).toHaveText('Backend foundation ready'))
     await expect(dashboard(page).locator('[aria-labelledby=platform-overview-title]').getByRole('status')).toHaveText('Loading module metadata…')
     await expect(dashboard(page).locator('.module-link')).toHaveCount(5)
     await expect(dashboard(page).locator('dl')).toHaveAttribute('aria-busy', 'true')

@@ -3,7 +3,7 @@ import { forecastFixture } from '../tests/fixtures/weather'
 import { advisoryFixture } from '../tests/fixtures/advisories'
 import { intelligenceFixture, intelligenceSelection } from '../tests/fixtures/intelligence'
 import { mockBrowserSession } from './profileFixtures'
-import { expect, test, setAppearance } from './fixtures'
+import { clickWorkspaceControl, expect, test, setAppearance } from './fixtures'
 import { apiOrigin, devOrigin } from './servers'
 
 test('protected profile editor validates, saves and preserves input while changing themes', async ({ page }) => {
@@ -95,7 +95,7 @@ test('account links and profile layout stay usable across themes and viewport wi
   }
 
   expect(requests.toSorted()).toEqual(['/api/v1/auth/me', '/api/v1/farm', '/api/v1/profile', '/api/v1/profile'])
-  await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click()
+  await clickWorkspaceControl(page.getByRole('button', { name: 'Sign out' }))
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
   await expect(page.getByText('Fixture draft survives theme changes')).toHaveCount(0)
@@ -155,7 +155,7 @@ test('saved farm weather requires selection and clears on sign-out', async ({ pa
   await intelligence.getByRole('combobox', { name: 'Use a crop from my farm' }).selectOption('rice')
   await expect(intelligence.getByRole('combobox', { name: 'Crop', exact: true })).toHaveValue('rice')
   await expect.poll(() => requests.filter((entry) => entry === 'selected crop')).toHaveLength(1)
-  await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click()
+  await clickWorkspaceControl(page.getByRole('button', { name: 'Sign out' }))
   await expect(page).toHaveURL(/\/weather$/)
   await expect(saved).toHaveCount(0)
   await expect(current).toHaveCount(0)
