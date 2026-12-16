@@ -30,11 +30,16 @@ REVIEWED_FILES: dict[int, str] = {
     2023: "7f5a6ee607afe9731de0412862bd6e6dfe30079eacba3928432e2580136b95e1",
     2024: "59794b7a4dad2fa5e3f1a116851b584368ca99ce44a9fe90b2638e8a5faf7a60",
     2025: "0070d5c0fd8f95a2268420eaa3f9b712f74bbb179e8c09025c4f32d4999bb45a",
+    2026: "881de61a36fbcd00cc992f0f98abf67e980a0011daea255383a596305f875da5",
 }
+# The publisher describes price units for 2001–2025. The separate 2026 file changes reporting labels.
+UNVERIFIED_PRICE_PARTITION = 2026
+PARTITION_2026_DATES = (date(2025, 12, 30), date(2026, 4, 21))
 REVIEWED_EXTRACTS: dict[int, str] = {
     2023: "9c63776d34c4d8342002dee659e19467ee6334b5f10e1ec03d69351f8123a18a",
     2024: "b43356287c309aea265ed0259596e5505b33809a8ec2d34a3ebcaf1f4c076217",
     2025: "5dd1c184f003e55e6305c2ae3d6d636f8f597b822a58aae6101b73d43cc2c974",
+    2026: "43ddfc922ba3df7b17ecf367cd2050e373a6e91ddb95520e9d3cd6e7ad9de63a",
 }
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -97,6 +102,8 @@ def extract(directory: Path, output: Path, selections, stamp: datetime, years: t
     if (not years or len(years) != len(set(years)) or not set(years) <= REVIEWED_FILES.keys()
             or stamp.utcoffset() is None or stamp.astimezone(INDIA).year < max(years)):
         raise DataError("Select reviewed annual files and a compatible timezone-aware retrieval date.")
+    if UNVERIFIED_PRICE_PARTITION in years and len(years) != 1:
+        raise DataError("Archive the unit-unverified 2026 partition separately from reviewed historical observations.")
     # Validate the exact selectors before scanning the source files.
     series = TypeAdapter(Annotated[list[SeriesSelection], Field(min_length=1, max_length=20)]).validate_python(selections)
     if len(series) != len(set(series)):
@@ -124,6 +131,9 @@ def research_input(path: Path) -> tuple[Source, Iterable[Record]]:
             or any(REVIEWED_FILES.get(entry.year) != entry.raw_sha256
                    or REVIEWED_EXTRACTS.get(entry.year) != entry.extract_sha256 for entry in receipt.files)):
         raise DataError("Research capture lacks reviewed original or excerpt file checksums.")
+    unknown_unit = any(entry.year == UNVERIFIED_PRICE_PARTITION for entry in receipt.files)
+    if unknown_unit and len(receipt.files) != 1:
+        raise DataError("Research capture mixes distinct price-unit evidence.")
     file_metadata = []
     for entry in receipt.files:
         extract_path = path / f"{entry.year}-selected.csv"
@@ -133,14 +143,17 @@ def research_input(path: Path) -> tuple[Source, Iterable[Record]]:
         file_metadata.append({**entry.model_dump(), "name": f"csv/{entry.year}.csv", "sha256": entry.raw_sha256})
     source = Source(
         "khandelwal_v134", KHANDELWAL_PRICE, KHANDELWAL_URL, GODL, KHANDELWAL_ATTRIBUTION,
-        KHANDELWAL_LOCAL, "review_required", "review_required", KHANDELWAL_TRAINING, "hold",
+        KHANDELWAL_LOCAL, "review_required", "review_required",
+        "hold_unverified_price_denominator" if unknown_unit else KHANDELWAL_TRAINING, "hold",
         {"version": VERSION, "retrieved_at": receipt.retrieved_at.isoformat(), "files": file_metadata,
-         "scope": receipt.series, "price_unit_basis": "publisher_declared_inr_per_quintal"},
+         "scope": receipt.series, "price_unit_basis": ("partition_2026_denominator_unverified" if unknown_unit
+                                                       else "publisher_declared_inr_per_quintal")},
     )
 
     def records():
         selections = set(receipt.series)
         for entry in receipt.files:
+            first, last = PARTITION_2026_DATES if unknown_unit else (date(entry.year, 1, 1), date(entry.year, 12, 31))
             file = path / f"{entry.year}-selected.csv"
             with file.open(encoding="utf-8", newline="") as handle:
                 reader = csv.DictReader(handle, strict=True)
@@ -156,8 +169,8 @@ def research_input(path: Path) -> tuple[Source, Iterable[Record]]:
                     count += 1
                     observation = normalize_record(
                         row, RowLocation("khandelwal_v134", receipt.retrieved_at, f"{entry.year}.csv", position),
-                        currency="INR", unit="quintal", first=date(entry.year, 1, 1),
-                        last=min(date(entry.year, 12, 31), receipt.retrieved_at.astimezone(INDIA).date()),
+                        currency="INR", unit=None if unknown_unit else "quintal", first=first,
+                        last=min(last, receipt.retrieved_at.astimezone(INDIA).date()),
                     )
                     # Commodity codes are publisher identifiers. They are namespaced by the source in normalization.
                     code = row["Commodity_Code"]

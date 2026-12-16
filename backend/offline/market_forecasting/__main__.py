@@ -7,6 +7,7 @@ import json
 import sqlite3
 import sys
 from dataclasses import asdict
+from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -18,11 +19,16 @@ from offline.market_data.read_model import DEFAULT_STORE
 from .chronology import HORIZONS, FeatureConfig, spaced_evaluation
 from .dataset import HistoricalDataset, load_dataset
 from .evaluation import baseline_predictions, daily_naive_scale, point_metrics
+from .readiness import assess_readiness
 
 
 def _options() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(description=__doc__)
     sub = root.add_subparsers(dest="command", required=True)
+    readiness = sub.add_parser("readiness", help="Audit recent data, reporting gaps and point-in-time eligibility.")
+    readiness.add_argument("--snapshot", type=Path, required=True)
+    readiness.add_argument("--series-id", action="append", required=True)
+    readiness.add_argument("--as-of", type=date.fromisoformat, required=True, help="Forecast origin date in India.")
     for task in ("assess", "prepare", "baseline"):
         parser = sub.add_parser(task)
         parser.add_argument("--snapshot", type=Path, required=True)
@@ -100,27 +106,34 @@ def baseline(dataset: HistoricalDataset, horizon: int) -> dict:
 
 def main() -> int:
     args = _options().parse_args()
-    overrides = {name: tuple(values) for name in ("calendar_lags", "report_lags", "rolling_windows")
-                 if (values := getattr(args, name)) is not None}
-    if args.rolling_min_fraction is not None:
-        overrides["rolling_min_fraction"] = args.rolling_min_fraction
     try:
-        config = FeatureConfig(include_arrivals=not args.no_arrivals, **overrides)
-        dataset = load_dataset(args.snapshot, args.series_id, config)
-        if args.command == "assess":
-            result = dataset.report
-        elif args.command == "prepare":
-            directory, reused = prepare(dataset, args.horizon, args.output)
-            result = {"dataset_version": dataset.report["dataset_version"], "output": str(directory), "reused": reused}
-        else:
-            result = baseline(dataset, args.horizon)
-        print(stable_json(result).decode(), end="")
-        return 0
+        if args.command == "readiness":
+            print(stable_json(assess_readiness(args.snapshot, args.series_id, args.as_of)).decode(), end="")
+            return 0
+        return _historical_command(args)
     except DataError as error:
         print(error, file=sys.stderr)
     except (OSError, sqlite3.Error, ValueError, KeyError, TypeError):
         print("The local forecasting dataset could not be read or verified.", file=sys.stderr)
     return 1
+
+
+def _historical_command(args: argparse.Namespace) -> int:
+    overrides = {name: tuple(values) for name in ("calendar_lags", "report_lags", "rolling_windows")
+                 if (values := getattr(args, name)) is not None}
+    if args.rolling_min_fraction is not None:
+        overrides["rolling_min_fraction"] = args.rolling_min_fraction
+    config = FeatureConfig(include_arrivals=not args.no_arrivals, **overrides)
+    dataset = load_dataset(args.snapshot, args.series_id, config)
+    if args.command == "assess":
+        result = dataset.report
+    elif args.command == "prepare":
+        directory, reused = prepare(dataset, args.horizon, args.output)
+        result = {"dataset_version": dataset.report["dataset_version"], "output": str(directory), "reused": reused}
+    else:
+        result = baseline(dataset, args.horizon)
+    print(stable_json(result).decode(), end="")
+    return 0
 
 
 if __name__ == "__main__":

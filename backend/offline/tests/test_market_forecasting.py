@@ -20,6 +20,7 @@ from offline.market_forecasting.chronology import (
 )
 from offline.market_forecasting.dataset import load_dataset
 from offline.market_forecasting.evaluation import baseline_predictions, daily_naive_scale, interval_metrics, point_metrics
+from offline.market_forecasting.readiness import assess_readiness
 
 STAMP = datetime(2026, 1, 10, tzinfo=timezone.utc)
 FIRST = date(2022, 1, 1)
@@ -98,6 +99,45 @@ def test_unreviewed_or_synthetic_source_is_rejected(tmp_path):
     path, ids = _snapshot(tmp_path, source, [row(FIRST)])
     with pytest.raises(DataError, match="unreviewed or synthetic"):
         load_dataset(path, ids[0][0])
+
+
+def test_readiness_separates_retrospective_eligibility_from_current_evidence(dense):
+    path, ids = dense
+    report = assess_readiness(path, [ids[0][0]], date(2026, 12, 17))
+    series, = report["readiness"]
+    assert all(item["retrospective_evaluation_eligible"] for item in series["horizons"])
+    assert not any(item["point_in_time_evaluation_eligible"] for item in series["horizons"])
+    assert all("stale_or_not_before_forecast_origin" in item["blockers"] for item in series["horizons"])
+
+
+def test_readiness_uses_only_exact_versions_captured_before_midnight_ist(tmp_path):
+    def source(byte, stamp):
+        return replace(FIXTURE, manifest={**FIXTURE.manifest, "bundle_id": byte * 64, "retrieved_at": stamp,
+                       "files": [{"sha256": byte * 64, "name": "fixture.csv", "retrieved_at": stamp, "http_status": 200}]})
+
+    past = source("a", "2026-01-08T18:29:59+00:00")
+    at_origin = source("b", "2026-01-08T18:30:00+00:00")
+    late = source("c", "2026-01-09T00:00:00+00:00")
+    day = date(2026, 1, 8)
+    earlier_report = row(day - timedelta(days=1))
+    current_report = row(day)
+    revised_report = row(day - timedelta(days=1), price=103)
+    path, _ = build_snapshot([(past, [earlier_report]), (at_origin, [current_report]), (late, [earlier_report])],
+                             tmp_path / "initial", built_at=STAMP)
+    revised, _ = build_snapshot([(past, [earlier_report]), (at_origin, [current_report]), (late, [revised_report])],
+                                tmp_path / "conflict", built_at=STAMP)
+    with sqlite3.connect(path) as db:
+        series_id = db.execute("SELECT lower(hex(id)) FROM series").fetchone()[0]
+    origin = date(2026, 1, 9)
+    initial, = assess_readiness(path, [series_id], origin)["readiness"]
+    assert initial["availability"]["report_versions_seen_locally_before_origin"] == 1
+    assert initial["availability"]["latest_locally_seen_observation_date"] == "2026-01-07"
+    assert initial["availability"]["verified_first_publication"] is None
+    assert initial["horizons"][0]["fresh_by_reporting_date"] is True
+    assert initial["horizons"][0]["point_in_time_evaluation_eligible"] is False
+    conflict, = assess_readiness(revised, [series_id], origin)["readiness"]
+    assert conflict["availability"]["report_versions_seen_locally_before_origin"] == 0
+    assert "unresolved_source_conflicts" in conflict["horizons"][0]["blockers"]
 
 
 def test_lags_rolls_changes_and_arrivals_use_strictly_previous_days():

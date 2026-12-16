@@ -36,6 +36,11 @@ _ALIASES = {
     "arrival_unit": ("arrivalunit", "arrivalsunit", "arrivaluom"),
 }
 _FIELDS = {alias: field for field, aliases in _ALIASES.items() for alias in aliases}
+_PRICE_FIELDS = ("min_price", "modal_price", "max_price")
+_PRICE_HEADING = re.compile(
+    r"((?:min(?:imum)?|modal|max(?:imum)?)price)(?:rs|inr)(?:per)?(quintal|qtl|100kg|kg|tonne|mt|number|piece)"
+)
+_HEADER_UNITS = {"qtl": "quintal", "100kg": "quintal", "mt": "tonne", "piece": "number"}
 REQUIRED_COLUMNS = {"observation_date", "state", "district", "market", "commodity", "modal_price"}
 FILTER_FIELDS = ("state", "district", "market", "commodity", "variety", "grade")
 
@@ -80,10 +85,25 @@ def name_key(value: str) -> str:
     return " ".join(value.casefold().split())
 
 
+def _heading(name: str) -> tuple[str | None, str | None]:
+    normalized = re.sub(r"[^a-z0-9]", "", name.lower().replace("₹", "rs"))
+    if match := _PRICE_HEADING.fullmatch(normalized):
+        price, unit = match.groups()
+        return _FIELDS[price], _HEADER_UNITS.get(unit, unit)
+    return _FIELDS.get(normalized), None
+
+
+def export_price_unit(columns: list[str]) -> str | None:
+    """Use a header-level unit only when all named price columns explicitly agree."""
+    prices = headings({column: column for column in columns})
+    units = {_heading(prices[field])[1] for field in _PRICE_FIELDS if field in prices}
+    return next(iter(units)) if len(units) == 1 else None
+
+
 def headings(row: dict) -> dict:
     fields = {}
     for name, value in row.items():
-        field = _FIELDS.get(re.sub(r"[^a-z0-9]", "", name.lower())) if isinstance(name, str) else None
+        field = _heading(name)[0] if isinstance(name, str) else None
         if field:
             if field in fields:
                 raise DataError("Ambiguous observation fields.")
@@ -149,18 +169,22 @@ def observe(row: dict, location: RowLocation, *, export_price_unit: str | None =
         raise DataError("Invalid price value.") from None
     if modal is None:
         raise DataError("Missing modal price.")
-    if (minimum is not None and minimum > modal) or (maximum is not None and maximum < modal):
-        raise DataError("Inconsistent price order.")
     currency = _text(fields.get("currency"))
     if currency and currency.casefold().strip(".") not in {"inr", "rs", "rupee", "rupees", "₹"}:
         raise DataError("Unsupported currency.")
     price_unit = _unit(fields.get("price_unit"), price=True)
     if price_unit and export_price_unit and price_unit != export_price_unit:
         raise DataError("Price unit conflicts with the export.")
+    header_units = {unit for name in row if isinstance(name, str) and (unit := _heading(name)[1])}
+    reported_unit = price_unit or export_price_unit
+    if len(header_units) > 1 or (reported_unit and header_units and header_units != {reported_unit}):
+        raise DataError("Price units conflict across observation fields.")
+    if (minimum is not None and minimum > modal) or (maximum is not None and maximum < modal):
+        raise DataError("Inconsistent price order.")
     arrival_value = _quantity(fields.get("arrival_quantity"), allow_zero=True)
     return Observation(
         **identity, observation_date=observed_date, min_price=minimum, max_price=maximum,
-        modal_price=modal, currency="INR", price_unit=price_unit or export_price_unit,
+        modal_price=modal, currency="INR", price_unit=reported_unit,
         arrival_quantity=arrival_value, arrival_unit=_unit(fields.get("arrival_unit")),
         source_id=location.source_id, retrieved_at=location.retrieved_at, raw_file=location.raw_file,
         raw_row=location.raw_row,

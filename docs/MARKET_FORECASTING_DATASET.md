@@ -61,3 +61,17 @@ uv run --locked --offline --no-sync python -m offline.market_forecasting baselin
 ```
 
 Preparation and baseline commands refuse an ineligible horizon. Use `--calendar-lags`, `--report-lags`, `--rolling-windows`, `--rolling-min-fraction` or `--no-arrivals` to evaluate a different feature configuration. Feature options change the dataset version. The standard automated tests use synthetic infrastructure fixtures.
+
+## Point-in-time readiness
+
+Phase 13.5.3 adds `readiness` to audit an explicit midnight-in-India forecast origin without training. It reuses the established 1-, 3- and 7-day thresholds, validates the snapshot and exact series, and reports calendar coverage, split bounds, origin counts, staleness, and blockers for each horizon. The research cohorts are retrospective and use the complete selected snapshot. They are separate from point-in-time eligibility, which is withheld for current inputs. No forecast or training split is emitted by this command.
+
+```sh
+uv run --locked --offline --no-sync python -m offline.market_forecasting readiness \
+  --snapshot "$SNAPSHOT" --as-of 2026-12-17 \
+  --series-id 0db9659fa9d045f1eb6aa708f32179ae25c4a2c95250c338e85c1ee41692e831
+```
+
+The provenance audit uses the earliest successful Data.gov.in capture attached to each surviving canonical observation, by exact raw file and source record. A capture at or after the chosen midnight is unavailable to that origin. Conflicting versions remain quarantined with their source records. Local capture time gives a conservative time at which FutureCrop saw that version. It cannot establish when the exchange first published it or when a revision occurred. A historical file learned about today cannot establish point-in-time availability for earlier origins. The capture-derived times are diagnostic and are never added as feature or label availability timestamps by the existing research commands.
+
+Before an independent release evaluation, obtain version-level source evidence for the exact values or build an explicitly reviewed prospective archive with a point-in-time replay protocol. Train on labels whose selected versions were published strictly before the fit cutoff. Build each origin's features only from values and revisions available before that origin. Freeze an outcome-vintage policy, such as the first verified publication of each target, and apply it to baselines and candidates on the same exact target dates. Keep the occurrence, first publication, version publication, retrieval and first locally observed times distinct. Full history, calibration and freshness thresholds remain in force. [Acquisition and current pilot readiness](MARKET_DATA.md#phase-1353-historical-resolution-and-readiness)

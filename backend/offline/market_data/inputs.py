@@ -2,6 +2,7 @@
 
 import csv
 import hashlib
+import re
 from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
@@ -10,7 +11,7 @@ from app.modules.market.observations import FILTER_FIELDS, INDIA, DataError, Rec
 from app.modules.market.provider import GODL, MAX_PAGE_BYTES, MAX_PAGE_SIZE, OGD_RESOURCE, OGD_SOURCE, api_filters, page_records
 from app.modules.market.sources import AGMARKNET_POLICY, DMI_ATTRIBUTION, DMI_PRICE, OGD_DISPLAY_POLICY, REPORT_URLS, Source
 
-from .archive import _read_export, verify_bundle
+from .archive import EXPORT_PRICE_HEADER_POLICY, Manifest, _read_export, verify_bundle
 
 LEGACY_SHA256 = "6cb065ec7df3a08c10d4267827d88b02753ddc26654ffd51531349f38d6a43c3"
 LEGACY_HEADER = [
@@ -53,7 +54,24 @@ def legacy_input(path: Path) -> tuple[Source, Iterable[Record]]:
 
 
 def bundle_input(path: Path) -> tuple[Source, Iterable[Record]]:
-    manifest = verify_bundle(path)
+    return _manifest_input(path, verify_bundle(path))
+
+
+def daily_archive_inputs(directory: Path) -> Iterable[tuple[Source, Iterable[Record]]]:
+    """Replay completed, verified acquisitions and ignore interrupted archive staging folders."""
+    for path in sorted(directory.iterdir()):
+        if not re.fullmatch(r"[a-f0-9]{64}", path.name):
+            continue
+        if path.is_symlink() or not path.is_dir():
+            raise DataError("Invalid path for a completed acquisition bundle.")
+        manifest = verify_bundle(path)
+        if path.name != manifest.batch_id:
+            raise DataError("Acquisition directory does not match its verified bundle ID.")
+        if manifest.source_id == "ogd_daily":
+            yield _manifest_input(path, manifest)
+
+
+def _manifest_input(path: Path, manifest: Manifest) -> tuple[Source, Iterable[Record]]:
     ogd = manifest.source_id == "ogd_daily"
     if (manifest.retrieved_at.utcoffset() is None
             or any(capture.retrieved_at.utcoffset() is None for capture in manifest.captures)
@@ -70,7 +88,8 @@ def bundle_input(path: Path) -> tuple[Source, Iterable[Record]]:
                 or any(capture.bytes > MAX_PAGE_BYTES for capture in manifest.captures)):
         raise DataError("OGD capture exceeds supported page limits.")
     safe_params = ({"page_size": page_size, "sample": not manifest.complete} if ogd else
-                   {"report_from": first.isoformat(), "report_to": last.isoformat()})
+                   {"report_from": first.isoformat(), "report_to": last.isoformat(),
+                    "price_header_policy": EXPORT_PRICE_HEADER_POLICY})
     filters = {}
     supplied_filters = params.get("filters", {})
     if not isinstance(supplied_filters, dict):
@@ -108,7 +127,7 @@ def bundle_input(path: Path) -> tuple[Source, Iterable[Record]]:
             for number, row in enumerate(rows, 1):
                 actual_count = number
                 yield normalize_record(row, RowLocation(manifest.source_id, capture.retrieved_at, capture.name, number),
-                                       unit=unit, currency="INR" if ogd or unit == "quintal" else None,
+                                       unit=unit, currency="INR" if ogd or unit is not None else None,
                                        first=first, last=last, filters=filters)
             if actual_count != capture.rows:
                 raise DataError("Acquisition contains a different row count than its manifest.")

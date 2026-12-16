@@ -33,6 +33,7 @@ def test_research_capture_keeps_only_verified_exact_records_with_original_row_po
     assert file.examined_rows == 3 and file.selected_rows == 2
     with pytest.raises(DataError, match="reviewed original or excerpt"):
         research.research_input(output)
+
     monkeypatch.setitem(research.REVIEWED_EXTRACTS, 2023, file.extract_sha256)
     source, stream = research.research_input(output)
     records = list(stream)
@@ -70,3 +71,33 @@ def test_research_capture_keeps_only_verified_exact_records_with_original_row_po
     manifest_file.write_text(json.dumps(manifest))
     with pytest.raises(DataError, match="reviewed original or excerpt"):
         research.research_input(output)
+
+
+def test_2026_partition_keeps_actual_boundary_dates_and_never_inherits_old_units(tmp_path, monkeypatch):
+    raw = tmp_path / "2026.csv"
+    with raw.open("w", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(research.FIELDS)
+        writer.writerow([*IDENTITY, "2025-12-30", "7.00", "13.00", "10.00", "28"])
+        writer.writerow([*IDENTITY, "2026-01-04", "8.00", "14.00", "11.00", "28"])
+    monkeypatch.setitem(research.REVIEWED_FILES, 2026, hashlib.sha256(raw.read_bytes()).hexdigest())
+    output = tmp_path / "research-2026"
+    with pytest.raises(DataError, match="separately"):
+        research.extract(tmp_path, output, [IDENTITY], STAMP, (2025, 2026))
+    receipt = research.extract(tmp_path, output, [IDENTITY], STAMP, (2026,))
+    monkeypatch.setitem(research.REVIEWED_EXTRACTS, 2026, receipt.files[0].extract_sha256)
+    source, stream = research.research_input(output)
+    records = list(stream)
+    assert [record.observation.observation_date.isoformat() for record in records] == ["2025-12-30", "2026-01-04"]
+    assert all(record.currency == "INR" and record.observation.price_unit is None for record in records)
+    assert source.manifest["price_unit_basis"] == "partition_2026_denominator_unverified"
+    path, _ = build_snapshot([research.research_input(output)], tmp_path / "store", built_at=STAMP)
+    repository = MarketRepository(Settings(_env_file=None, market_snapshot_path=path))
+    try:
+        with repository._connection() as db:
+            series_id = db.execute("SELECT lower(hex(id)) FROM series").fetchone()[0]
+        report = load_dataset(path, series_id).report
+        assert not report["eligibility"]["historical_visualization"]
+        assert all(not horizon["forecasting_evaluation_eligible"] for horizon in report["horizons"])
+    finally:
+        repository.close()

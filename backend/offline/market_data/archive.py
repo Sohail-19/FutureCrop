@@ -14,7 +14,9 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, ValidationError
 
 
-from app.modules.market.observations import INDIA, REQUIRED_COLUMNS, DataError, RowLocation, SourceId, headings, name_key, observe
+from app.modules.market.observations import (
+    INDIA, REQUIRED_COLUMNS, DataError, RowLocation, SourceId, export_price_unit, headings, name_key, observe,
+)
 from app.modules.market.observations import stable_json as _json
 from app.modules.market.provider import GODL, OGD_CONTRACT, OGD_ENDPOINT, OGD_RESOURCE, OGD_SOURCE, api_filters
 from app.modules.market.sources import AGMARKNET_POLICY, REPORT_URLS
@@ -27,6 +29,7 @@ DEFAULT_OUTPUT = Path(__file__).resolve().parents[1] / "market_data_raw"
 MAX_EXPORT_BYTES = 32 * 1024 * 1024
 MAX_EXPORT_ROWS = 100_000
 MAX_MANIFEST_BYTES = 256 * 1024
+EXPORT_PRICE_HEADER_POLICY = "shared_explicit_price_headers_v2"
 ARTIFACT_NAMES = re.compile(r"(?:raw-[0-9]{4}\.(?:json|csv)|observations\.jsonl|quality\.json)")
 PUBLISHER = "Directorate of Marketing and Inspection (DMI), Department of Agriculture and Farmers Welfare, Government of India"
 
@@ -88,6 +91,12 @@ def verify_bundle(path: Path) -> Manifest:
             f"raw-{index:04}.{expected_suffix}" for index in range(1, len(manifest.captures) + 1)
         ]:
             raise DataError("Bundle capture list is invalid.")
+        stamps = [capture.retrieved_at for capture in manifest.captures]
+        if (any(stamp.utcoffset() is None for stamp in stamps) or stamps != sorted(stamps)
+                or manifest.retrieved_at.utcoffset() is None or manifest.retrieved_at != stamps[0]
+                or any(capture.http_status != (200 if manifest.source_id == "ogd_daily" else None)
+                       for capture in manifest.captures)):
+            raise DataError("Bundle acquisition timestamps or HTTP status are invalid.")
         for entry in (*manifest.captures, *manifest.artifacts):
             if not ARTIFACT_NAMES.fullmatch(entry.name):
                 raise DataError("Bundle artifact path is invalid.")
@@ -187,9 +196,7 @@ def _read_export(path: Path):
         if (len(headers) > 60 or len(set(headers)) != len(headers)
                 or not REQUIRED_COLUMNS.issubset(headings(dict.fromkeys(headers)))):
             raise DataError("CSV is missing the official observation columns or has ambiguous columns.")
-        modal_heading = headings({header: header for header in headers}).get("modal_price", "")
-        price_unit = "quintal" if re.search(r"\brs\.?\s*(?:/|per)\s*quintal\b", modal_heading, re.IGNORECASE) else None
-        return body, reader, price_unit
+        return body, reader, export_price_unit(headers)
     except (UnicodeError, csv.Error):
         raise DataError("Export is not a valid UTF-8 CSV file.") from None
 
@@ -226,5 +233,6 @@ def import_export(output: Path, path: Path, *, report_url: str, first: date, las
         if not actual_rows or not coverage.observations:
             raise DataError("CSV export contains no validated observations for the supplied report.")
         capture = capture.model_copy(update={"rows": actual_rows})
-        params = {"format": "csv", "report_from": first.isoformat(), "report_to": last.isoformat(), "filters": filters}
+        params = {"format": "csv", "report_from": first.isoformat(), "report_to": last.isoformat(), "filters": filters,
+                  "price_header_policy": EXPORT_PRICE_HEADER_POLICY}
         return _finish(output, staging, "agmarknet_export", report_url, params, [capture], coverage, complete=False)

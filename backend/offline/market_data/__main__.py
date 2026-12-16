@@ -15,7 +15,7 @@ from app.modules.market.observations import FILTER_FIELDS, DataError
 
 from .archive import DEFAULT_OUTPUT, REPORT_URLS, acquire_daily, import_export, verify_bundle
 from .ceda import ceda_input
-from .inputs import bundle_input, legacy_input
+from .inputs import bundle_input, daily_archive_inputs, legacy_input
 from .read_model import DEFAULT_STORE, build_snapshot, snapshot_summary
 from .research import research_input
 
@@ -43,6 +43,7 @@ def parser() -> argparse.ArgumentParser:
     check.add_argument("bundle", type=Path)
     build = sub.add_parser("build", help="Build a read-only market database from local source files.")
     build.add_argument("--bundle", type=Path, action="append", default=[])
+    build.add_argument("--daily-archive", type=Path, help="Replay completed Data.gov.in bundles in this directory.")
     build.add_argument("--legacy-csv", type=Path)
     build.add_argument("--ceda-capture", type=Path, action="append", default=[])
     build.add_argument("--research-capture", type=Path, action="append", default=[])
@@ -81,6 +82,8 @@ def main() -> int:
             return 0
         if args.command == "build":
             inputs = [bundle_input(path) for path in args.bundle]
+            if args.daily_archive:
+                inputs.extend(daily_archive_inputs(args.daily_archive))
             inputs.extend(ceda_input(path) for path in args.ceda_capture)
             inputs.extend(research_input(path) for path in args.research_capture)
             if args.legacy_csv:

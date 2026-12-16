@@ -11,7 +11,9 @@ import pytest
 from offline.market_data.archive import REPORT_URLS, acquire_daily, import_export, verify_bundle
 from app.modules.market.observations import DataError
 from app.modules.market.provider import OGD_ENDPOINT, OGD_RESOURCE, page_records
+from offline.market_data.inputs import bundle_input, daily_archive_inputs
 from offline.market_data.provider import daily_pages
+from offline.market_data.read_model import build_snapshot, snapshot_summary
 
 FIXTURE_KEY = "synthetic-test-credential-67890"
 DAYS = (date(2023, 1, 1), date(2023, 1, 5))
@@ -199,7 +201,8 @@ def test_body_redaction_checks_decoded_values_as_well_as_raw_bytes():
 
 def test_export_preserves_raw_bytes_series_and_measurements_and_does_not_fill_gaps(tmp_path):
     export = tmp_path / "fixture.csv"
-    header = "State,District,Market,Commodity,Variety,Grade,Arrival Date,Minimum Price,Modal Price (Rs./Quintal),Maximum Price,Arrivals,Arrival Unit\n"
+    header = ("State,District,Market,Commodity,Variety,Grade,Arrival Date,Minimum Price (Rs./Quintal),"
+              "Modal Price (Rs./Quintal),Maximum Price (Rs./Quintal),Arrivals,Arrival Unit\n")
     row = "Demo,District,Mandi,Paddy,Named,FAQ,01-01-2023,10,12,14,0,tonne\n"
     export.write_text(header + row + row + row.replace(",12,", ",13,") +
                       row.replace("01-01-2023", "05-01-2023") +
@@ -218,6 +221,48 @@ def test_export_preserves_raw_bytes_series_and_measurements_and_does_not_fill_ga
     row = json.loads((bundle / "observations.jsonl").read_text().splitlines()[0])
     assert row["price_unit"] == "quintal" and row["arrival_quantity"] == "0" and row["arrival_unit"] == "tonne"
     assert row["observation_date"] == "2023-01-01" and row["raw_row"] == 1
+
+
+def test_modal_header_alone_does_not_verify_the_export_triplet(tmp_path):
+    export = tmp_path / "partial-unit.csv"
+    export.write_text("State,District,Market,Commodity,Variety,Grade,Arrival Date,Min Price,Modal Price (Rs./Quintal),Max Price\n"
+                      "Demo,District,Mandi,Paddy,Named,FAQ,01-01-2023,10,12,14\n")
+    bundle, _ = import_export(tmp_path / "raw", export, report_url=sorted(REPORT_URLS)[0],
+                              first=DAYS[0], last=DAYS[1], retrieved_at=RETRIEVED, filters={})
+    snapshot, _ = build_snapshot([bundle_input(bundle)], tmp_path / "snapshot", built_at=RETRIEVED)
+    assert stats(bundle)["missing_fields"]["price_unit"] == 1
+    assert snapshot_summary(snapshot)["series_eligibility"]["historical_visualization"] == 0
+
+
+def test_conflicting_export_headers_are_not_compared_or_converted(tmp_path):
+    export = tmp_path / "mixed-unit.csv"
+    export.write_text("State,District,Market,Commodity,Arrival Date,Min Price (Rs./kg),Modal Price (Rs./Quintal),Max Price\n"
+                      "Demo,District,Mandi,Paddy,01-01-2023,10,12,14\n")
+    with pytest.raises(DataError, match="no validated observations"):
+        import_export(tmp_path / "raw", export, report_url=sorted(REPORT_URLS)[0], first=DAYS[0], last=DAYS[1],
+                      retrieved_at=RETRIEVED, filters={})
+
+
+def test_prospective_archive_replay_keeps_revisions_and_is_idempotent(tmp_path):
+    raw = tmp_path / "raw"
+    original, _ = acquire(raw, lambda request: reply(request, [fixture_row()]))
+    (raw / ".receiving-interrupted").mkdir()
+    renewed = fixture_row(modal_price="94")
+    newer, _ = acquire(raw, lambda request: reply(request, [renewed, fixture_row(arrival_date="05-01-2023")]))
+    first, _ = build_snapshot(daily_archive_inputs(raw), tmp_path / "first", built_at=RETRIEVED)
+    second, _ = build_snapshot([bundle_input(newer), *daily_archive_inputs(raw), bundle_input(original)],
+                               tmp_path / "second", built_at=RETRIEVED)
+    assert first.read_bytes() == second.read_bytes()
+    assert build_snapshot(daily_archive_inputs(raw), tmp_path / "first", built_at=RETRIEVED) == (first, True)
+    summary = snapshot_summary(first)
+    assert summary["market_prices"] == 1 and summary["source_records"] == 3
+    assert summary["findings"]["conflict"] == 2
+    manifest_path = newer / "manifest.json"
+    updated = json.loads(manifest_path.read_bytes())
+    updated["captures"][0]["retrieved_at"] = RETRIEVED.isoformat()
+    manifest_path.write_text(json.dumps(updated))
+    with pytest.raises(DataError, match="timestamps"):
+        list(daily_archive_inputs(raw))
 
 
 def test_export_rejects_invented_origin_and_malformed_columns(tmp_path):
