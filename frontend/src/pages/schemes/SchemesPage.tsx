@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useLocation } from 'react-router'
 import type { ReadOptions } from '../../api/client'
 import { getScheme, getSchemeDataStatus, getSchemeFilters, listSchemes } from '../../api/schemes'
 import type { Catalog, CatalogQuery, DataStatus, Detail, Filters, Summary } from '../../api/schemes'
@@ -164,6 +165,8 @@ export function SchemesPage({ module }: { module: ModuleNavigationItem }) {
   const detailHeading = useRef<HTMLHeadingElement>(null)
   const directoryHeading = useRef<HTMLHeadingElement>(null)
   const checkerHeading = useRef<HTMLHeadingElement>(null)
+  const savedHeading = useRef<HTMLHeadingElement>(null)
+  const { hash } = useLocation()
   const metadata = useApiRequest(getSchemeDataStatus)
   const filters = useApiRequest(getSchemeFilters)
   const saved = useSavedSchemes(user, auth.status === 'loading')
@@ -174,6 +177,13 @@ export function SchemesPage({ module }: { module: ModuleNavigationItem }) {
   const loadDetail = useCallback((options: ReadOptions) => selectedId ? getScheme(selectedId, options) : Promise.resolve(null), [selectedId])
   const detail = useApiRequest(loadDetail)
   const chosen = detail.state.status === 'success' ? detail.state.data : null
+
+  useEffect(() => {
+    if (hash === '#saved-schemes') {
+      savedHeading.current?.focus({ preventScroll: true })
+      savedHeading.current?.scrollIntoView?.({ block: 'start' })
+    }
+  }, [hash])
 
   function apply(raw: DirectoryFilters) {
     const next = { ...raw, q: raw.q.trim() }
@@ -250,7 +260,7 @@ export function SchemesPage({ module }: { module: ModuleNavigationItem }) {
         </div>
       </section>
       <section className="grid min-w-0 gap-3" aria-labelledby="saved-schemes">
-        <h2 className="text-xl font-bold" id="saved-schemes">{t('saved_title')}</h2>
+        <h2 className="scroll-mt-36 text-xl font-bold lg:scroll-mt-24" id="saved-schemes" ref={savedHeading} tabIndex={-1}>{t('saved_title')}</h2>
         <SavedSchemes saved={saved} onSelect={choose} />
       </section>
       <section aria-labelledby="scheme-assessment" className="grid min-w-0 gap-3">

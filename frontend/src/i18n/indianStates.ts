@@ -14,3 +14,9 @@ export const stateOptions = [
   ['TR', 'Tripura', 'त्रिपुरा'], ['UP', 'Uttar Pradesh', 'उत्तर प्रदेश'],
   ['UK', 'Uttarakhand', 'उत्तराखंड'], ['WB', 'West Bengal', 'पश्चिम बंगाल'],
 ] as const
+
+export function findIndianState(state: string | null | undefined) {
+  const name = state?.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ')
+  const code = ({ 'nct of delhi': 'DL', 'national capital territory of delhi': 'DL', orissa: 'OD', 'jammu & kashmir': 'JK' } as Record<string, string>)[name ?? '']
+  return stateOptions.find(([id, en, hi]) => id === code || [id, en, hi].some((label) => label.toLowerCase() === name))
+}

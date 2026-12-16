@@ -16,7 +16,7 @@ import { ThemeProvider } from '../src/theme/ThemeProvider'
 import { deferred, errorEnvelope, jsonResponse, mockFetch, registryModules, sentinel } from './fixtures/api'
 import { forecastFixture } from './fixtures/weather'
 import { sampleFarm } from './fixtures/profiles'
-import { cropCatalogFixture, cropModelFixture, suitabilityFixture } from './fixtures/crop'
+import { cropCatalogFixture, cropModelFixture, haryanaAssessmentFixture, punjabAssessmentFixture, suitabilityFixture } from './fixtures/crop'
 
 const crop = moduleNavigation.find((module) => module.id === 'crop')!
 
@@ -84,6 +84,8 @@ test('keeps the form blank, validates pH and submits only supplied readings', as
   await user.click(screen.getByRole('button', { name: 'Assess suitability' }))
   const ranked = await screen.findByRole('region', { name: 'Ranked crop matches' })
   expect(ranked).toHaveTextContent('66.7 / 100')
+  expect(screen.getByRole('heading', { name: 'Suitability assessment' })).toHaveFocus()
+  expect(ph).toHaveValue('7.2')
   expect(requests).toEqual([{ site: { location: { state: 'Punjab', source: 'manual' }, soil_ph: { value: 7.2, source: 'laboratory_test' } } }])
   await user.click(screen.getByText('Individual crop assessments'))
   const evidence = screen.getByText('Explain Wheat assessment').closest('details')!
@@ -92,6 +94,64 @@ test('keeps the form blank, validates pH and submits only supplied readings', as
   expect(within(evidence).getByRole('link', { name: 'Agronomy fixture reference' })).toHaveAttribute('href', 'https://agriculture.example.test/reference')
   expect(screen.getByText('Production prediction unavailable')).toBeVisible()
   expect(fetch.mock.calls.every(([request]) => !request.url.endsWith('/crop/predict'))).toBe(true)
+})
+
+test('the Haryana submission shows loading, then focuses the valid partial result and explains the incompatible field evidence', async () => {
+  const user = userEvent.setup()
+  const pending = deferred<Response>()
+  const inputs: unknown[] = []
+  services(async (request) => { inputs.push(await request.json()); return pending.promise })
+  renderPage()
+  const heading = screen.getByRole('heading', { name: 'Suitability assessment' })
+  const scroll = vi.fn()
+  Object.defineProperty(heading, 'scrollIntoView', { value: scroll })
+  await user.selectOptions(screen.getByRole('combobox', { name: 'State' }), await screen.findByRole('option', { name: 'Haryana' }))
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Growing season' }), 'rabi')
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Planting month' }), '12')
+  const ph = screen.getByRole('textbox', { name: 'Laboratory soil pH' })
+  await user.type(ph, '6')
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Soil type or texture' }), 'alluvial')
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Field drainage' }), 'yes')
+  await user.click(screen.getByRole('button', { name: 'Assess suitability' }))
+  expect(within(screen.getByRole('form', { name: 'Field conditions' })).getByRole('status')).toHaveTextContent('Checking crop suitability')
+  expect(scroll).not.toHaveBeenCalled()
+  await waitFor(() => expect(inputs).toEqual([{ site: {
+    location: { state: 'Haryana', source: 'manual' }, season: { value: 'rabi', source: 'manual' },
+    planting_month: { value: 12, source: 'manual' }, soil_ph: { value: 6, source: 'laboratory_test' },
+    soil_type: { value: 'alluvial', source: 'manual' }, well_drained: { value: true, source: 'field_observation' },
+  } }]))
+  await act(async () => pending.resolve(jsonResponse(haryanaAssessmentFixture())))
+  const result = within(screen.getByRole('region', { name: 'Suitability assessment' }))
+  expect(heading).toHaveFocus()
+  expect(scroll).toHaveBeenCalledWith({ block: 'start' })
+  expect(heading).toHaveClass('scroll-mt-40')
+  expect(result.getByText('No comparable ranking')).toBeVisible()
+  expect(result.getByText('Assessed field · Haryana · Rabi · December')).toBeVisible()
+  expect(result.getByText(/reviewed Haryana mustard calendar lists October/, { selector: 'li' })).toBeVisible()
+  expect(result.getByText(/mustard reference uses sandy loam/, { selector: 'li' })).toBeVisible()
+  expect(result.queryByRole('meter')).not.toBeInTheDocument()
+  expect(ph).toHaveValue('6')
+})
+
+test('the supported Punjab inputs show the reviewed wheat result and retain the form', async () => {
+  const user = userEvent.setup()
+  const fetch = services(async () => jsonResponse(punjabAssessmentFixture()))
+  renderPage()
+  await user.selectOptions(screen.getByRole('combobox', { name: 'State' }), await screen.findByRole('option', { name: 'Punjab' }))
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Growing season' }), 'rabi')
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Planting month' }), '11')
+  await user.type(screen.getByRole('textbox', { name: 'Laboratory soil pH' }), '7')
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Soil type or texture' }), 'loamy')
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Field drainage' }), 'yes')
+  await user.click(screen.getByRole('button', { name: 'Assess suitability' }))
+  const ranked = await screen.findByRole('region', { name: 'Ranked crop matches' })
+  expect(ranked).toHaveTextContent('Wheat')
+  expect(within(ranked).getByRole('meter')).toHaveAttribute('value', '100')
+  expect(screen.getByRole('heading', { name: 'Suitability assessment' })).toHaveFocus()
+  expect(screen.getByRole('combobox', { name: 'State' })).toHaveValue('Punjab')
+  const request = fetch.mock.calls.map(([call]) => call).find(({ url }) => url.endsWith('/crop/suitability'))!
+  expect(await request.json()).toMatchObject({ site: { location: { state: 'Punjab' }, season: { value: 'rabi' }, planting_month: { value: 11 },
+    soil_ph: { value: 7 }, soil_type: { value: 'loamy' }, well_drained: { value: true } } })
 })
 
 test('keeps input, open evidence and existing results when language or theme changes', async () => {
@@ -142,12 +202,17 @@ test('shows a safe API error, retries, and ignores a late result after the draft
     return jsonResponse(suitabilityFixture('missing'))
   })
   renderPage()
+  const ph = screen.getByRole('textbox', { name: 'Laboratory soil pH' })
+  await user.type(ph, '6')
   await user.click(screen.getByRole('button', { name: 'Assess suitability' }))
   const retry = await screen.findByRole('button', { name: 'Retry assessment' })
+  expect(screen.getByRole('heading', { name: 'Suitability assessment' })).toHaveFocus()
+  expect(ph).toHaveValue('6')
   expect(screen.queryByText(sentinel)).not.toBeInTheDocument()
   await user.click(retry)
   await screen.findByRole('button', { name: 'Checking crop suitability…' })
-  await user.type(screen.getByRole('textbox', { name: 'Laboratory soil pH' }), '7')
+  await user.clear(ph)
+  await user.type(ph, '7')
   expect(old?.signal.aborted).toBe(true)
   await user.click(screen.getByRole('button', { name: 'Assess suitability' }))
   await screen.findByText('No comparable ranking')
@@ -252,6 +317,32 @@ const session = {
 }
 const owner = (uid: string): AuthState => ({ status: 'ready', session, user: { uid, getIdToken: async () => uid + '.fixture.token' } })
 
+test('loads farm details using a receiver-dependent Firebase token method', async () => {
+  const firebaseUser = {
+    uid: 'bound-user',
+    tokenManager: { token: 'bound.user.token' },
+    async getIdToken() { return this.tokenManager.token },
+  }
+  const fetch = services(undefined, async (request) => {
+    expect(request.method).toBe('GET')
+    expect(new URL(request.url).pathname).toBe('/preview/api/v1/farm')
+    expect(request.headers.get('Authorization')).toBe('Bearer bound.user.token')
+    return jsonResponse({ ...sampleFarm, state: ' उत्तर प्रदेश ', growing_season: 'rabi' })
+  })
+  const view = renderPage({ status: 'loading' })
+  expect(screen.queryByRole('button', { name: 'Use saved farm details' })).not.toBeInTheDocument()
+  expect(fetch.mock.calls.some(([request]) => request.url.endsWith('/farm'))).toBe(false)
+  view.rerender(page({ status: 'ready', session, user: firebaseUser }))
+  await userEvent.click(screen.getByRole('button', { name: 'Use saved farm details' }))
+  expect(await screen.findByText('Saved farm profile loaded.')).toBeVisible()
+  expect(screen.getByRole('combobox', { name: 'State' })).toHaveValue('Uttar Pradesh')
+  expect(screen.getByRole('combobox', { name: 'Growing season' })).toHaveValue('rabi')
+  expect(screen.getByRole('combobox', { name: 'Soil type or texture' })).toHaveValue('alluvial')
+  expect(screen.getByRole('textbox', { name: 'Laboratory soil pH' })).toHaveValue('')
+  expect(screen.getByRole('combobox', { name: 'Planting month' })).toHaveValue('')
+  expect(screen.getByRole('combobox', { name: 'Field drainage' })).toHaveValue('')
+})
+
 test('reviews saved farm values, preserves manual overrides, and clears the private workspace on sign-out', async () => {
   const user = userEvent.setup()
   const bodies: unknown[] = []
@@ -281,9 +372,8 @@ test('reviews saved farm values, preserves manual overrides, and clears the priv
   await user.selectOptions(state, 'Punjab')
   expect(calls).toBe(0)
   await user.click(screen.getByRole('button', { name: 'Use saved farm details' }))
-  expect(await screen.findByText(/Demo Village/)).toBeVisible()
+  expect(await screen.findByText('Saved farm profile loaded.')).toBeVisible()
   expect(screen.getByText(/22 mg\/kg/)).toBeVisible()
-  await user.click(screen.getByRole('button', { name: 'Apply to blank fields' }))
   expect(state).toHaveValue('Punjab')
   await user.click(screen.getByRole('button', { name: 'Use current weather' }))
   await user.click(screen.getByRole('button', { name: 'Use saved farm location' }))
@@ -315,17 +405,67 @@ test('aborts a stale farm lookup on account change', async () => {
       initialRequest = request
       return pending.promise
     }
-    return jsonResponse({ ...sampleFarm, locality: 'Second fixture farm' })
+    return jsonResponse({ ...sampleFarm, locality: 'Second fixture farm', state: 'HR' })
   })
   const rendered = renderPage(owner('fixture-one'))
   await user.click(screen.getByRole('button', { name: 'Use saved farm details' }))
   await waitFor(() => expect(initialRequest).toBeDefined())
   rendered.rerender(page(owner('fixture-two')))
   expect(initialRequest?.signal.aborted).toBe(true)
+  expect(screen.getByRole('combobox', { name: 'State' })).toHaveValue('')
   await user.click(screen.getByRole('button', { name: 'Use saved farm details' }))
-  expect(await screen.findByText(/Second fixture farm/)).toBeVisible()
+  expect(await screen.findByText('Saved farm profile loaded.')).toBeVisible()
   await act(async () => pending.resolve(jsonResponse(sampleFarm)))
+  expect(screen.getByRole('combobox', { name: 'State' })).toHaveValue('Haryana')
   expect(screen.queryByText(/Demo Village/)).not.toBeInTheDocument()
+})
+
+test.each([null, { ...sampleFarm, state: 'unknown fixture region', soil_type: null, growing_season: null }])(
+  'leaves unsupported or missing farm fields unspecified', async (profile) => {
+    const user = userEvent.setup()
+    const requests: unknown[] = []
+    services(async (request) => {
+      requests.push(await request.json())
+      return jsonResponse(suitabilityFixture())
+    }, async () => jsonResponse(profile))
+    renderPage(owner('incomplete'))
+    await user.click(screen.getByRole('button', { name: 'Use saved farm details' }))
+    expect(await screen.findByText(profile ? 'Saved farm profile loaded.' : 'There are no saved farm details for this account.')).toBeVisible()
+    expect(screen.getByRole('combobox', { name: 'State' })).toHaveValue('')
+    expect(screen.getByRole('combobox', { name: 'Growing season' })).toHaveValue('')
+    expect(screen.getByRole('combobox', { name: 'Soil type or texture' })).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'Assess suitability' }))
+    await waitFor(() => expect(requests).toEqual([{ site: {} }]))
+  },
+)
+
+test.each(['http', 'validation'] as const)('keeps manual values during loading and a failed farm %s response; retry imports once', async (failure) => {
+  const user = userEvent.setup()
+  const pending = deferred<Response>()
+  let reads = 0
+  services(undefined, async (request) => {
+    expect(request.method).toBe('GET')
+    expect(request.headers.get('Authorization')).toBe('Bearer retry.fixture.token')
+    return reads++ === 0 ? pending.promise : jsonResponse(sampleFarm)
+  })
+  renderPage(owner('retry'))
+  const ph = screen.getByRole('textbox', { name: 'Laboratory soil pH' })
+  await user.type(ph, '6.1')
+  await user.click(screen.getByRole('button', { name: 'Use saved farm details' }))
+  expect(screen.getByText('Loading saved farm details…')).toBeVisible()
+  await act(async () => pending.resolve(failure === 'http'
+    ? jsonResponse(errorEnvelope('SERVICE_UNAVAILABLE'), { status: 503 })
+    : jsonResponse({ ...sampleFarm, growing_season: 'invalid' })))
+  expect(await screen.findByText('Saved farm details could not be loaded')).toBeVisible()
+  expect(screen.queryByText('Saved farm profile loaded.')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Remove saved details' })).not.toBeInTheDocument()
+  expect(ph).toHaveValue('6.1')
+  expect(screen.getByRole('combobox', { name: 'Soil type or texture' })).toHaveValue('')
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText('Saved farm profile loaded.')).toBeVisible()
+  expect(ph).toHaveValue('6.1')
+  expect(screen.getByRole('combobox', { name: 'Soil type or texture' })).toHaveValue('alluvial')
+  expect(reads).toBe(2)
 })
 
 test('compares selected results and identifies an unsupported area with a maximum of three selections', async () => {
@@ -378,8 +518,15 @@ test('uses the current field inputs for soil and fertilizer independently and ig
 test('removing and reviewing a saved farm requires choosing its weather location again', async () => {
   const user = userEvent.setup()
   let forecasts = 0
-  services(undefined, async (request) => {
-    if (request.url.endsWith('/farm')) return jsonResponse(sampleFarm)
+  const bodies: unknown[] = []
+  services(async (request) => {
+    bodies.push(await request.json())
+    return jsonResponse(suitabilityFixture())
+  }, async (request) => {
+    if (request.url.endsWith('/farm')) {
+      expect(request.method).toBe('GET')
+      return jsonResponse(sampleFarm)
+    }
     const forecast = forecastFixture(sampleFarm.coordinates!)
     forecast.cache.expires_at = new Date(Date.now() + 300_000).toISOString()
     forecasts += 1
@@ -388,14 +535,25 @@ test('removing and reviewing a saved farm requires choosing its weather location
   renderPage(owner('fixture-one'))
   const apply = async () => {
     await user.click(screen.getByRole('button', { name: 'Use saved farm details' }))
-    await user.click(await screen.findByRole('button', { name: 'Apply to blank fields' }))
+    expect(await screen.findByText('Saved farm profile loaded.')).toBeVisible()
   }
   await apply()
   await user.click(screen.getByRole('button', { name: 'Use current weather' }))
   await user.click(screen.getByRole('button', { name: 'Use saved farm location' }))
   expect(await screen.findByRole('link', { name: 'Open-Meteo' })).toBeVisible()
+  const soil = screen.getByRole('combobox', { name: 'Soil type or texture' })
+  const season = screen.getByRole('combobox', { name: 'Growing season' })
+  await user.selectOptions(soil, 'loamy')
+  await user.selectOptions(season, '')
+  await user.click(screen.getByRole('button', { name: 'Assess suitability' }))
+  await waitFor(() => expect(bodies).toEqual([{ site: {
+    location: { state: 'Bihar', source: 'farm_profile' }, soil_type: { value: 'loamy', source: 'manual' },
+  } }]))
   await user.click(screen.getByRole('button', { name: 'Remove saved details' }))
   expect(screen.queryByRole('link', { name: 'Open-Meteo' })).not.toBeInTheDocument()
+  expect(screen.getByRole('combobox', { name: 'State' })).toHaveValue('')
+  expect(season).toHaveValue('')
+  expect(soil).toHaveValue('loamy')
   await apply()
   expect(forecasts).toBe(1)
   expect(screen.queryByRole('link', { name: 'Open-Meteo' })).not.toBeInTheDocument()

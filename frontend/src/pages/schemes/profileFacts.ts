@@ -1,14 +1,8 @@
 import type { FarmProfile, FarmerProfile } from '../../api/profiles'
 import type { Facts, RuleField } from '../../api/schemes'
 
-import { stateOptions } from '../../i18n/indianStates'
+import { findIndianState } from '../../i18n/indianStates'
 export { stateOptions } from '../../i18n/indianStates'
-
-function stateCode(state: string | null | undefined) {
-  const name = state?.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ')
-  return stateOptions.find((item) => item.some((namePart) => namePart.toLowerCase() === name))?.[0] ??
-    ({ 'nct of delhi': 'DL', 'national capital territory of delhi': 'DL', orissa: 'OD', 'jammu & kashmir': 'JK' } as Record<string, string>)[name ?? '']
-}
 
 export type DraftField = RuleField | 'area_unit'
 export type Draft = Partial<Record<DraftField, { value: string; origin: 'profile' | 'manual' }>>
@@ -17,8 +11,8 @@ export type PlotReference = Pick<FarmProfile, 'area' | 'area_unit' | 'area_hecta
 export function savedAnswers(farmer: FarmerProfile | null, farm: FarmProfile | null, fields: RuleField[]) {
   const answers: Draft = {}
   const entries: Partial<Record<RuleField, string | undefined>> = {
-    residence_state: stateCode(farmer?.state),
-    farm_state: stateCode(farm?.state),
+    residence_state: findIndianState(farmer?.state)?.[0],
+    farm_state: findIndianState(farm?.state)?.[0],
     crop: farm?.current_crops.join(', '),
   }
   for (const field of fields) {

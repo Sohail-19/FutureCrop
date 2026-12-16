@@ -64,3 +64,45 @@ export function suitabilityFixture(mode: State = 'scored'): SuitabilityResponse 
     ranking_status: mode === 'scored' ? 'ranked' : 'insufficient_comparable_evidence',
   }
 }
+
+// The owner scenario's evidence states are checked against FastAPI in test_crop.py.
+export function haryanaAssessmentFixture(): SuitabilityResponse {
+  const mustard = assessment('mustard', 'missing')
+  const ownerFactors: Partial<Record<CropFactorName, Partial<CropFactor>>> = {
+    location: { status: 'within_reference', input_value: 'haryana', reason: 'Reviewed geographic scope is Haryana.', translations: undefined },
+    season: { status: 'within_reference', weight: 1, input_value: 'rabi', source: 'manual' },
+    planting_month: { status: 'outside_reference', weight: 1, input_value: 12, source: 'manual', reason: 'The reviewed Haryana mustard calendar lists October.' },
+    soil_type: { status: 'incompatible_input', weight: 1, input_value: 'alluvial', source: 'manual', reason: 'The reviewed mustard reference uses sandy loam.' },
+    soil_ph: { status: 'reference_only', weight: 0, input_value: 6, source: 'laboratory_test' },
+    well_drained: { status: 'within_reference', weight: 1, input_value: true, source: 'field_observation' },
+  }
+  return {
+    ...suitabilityFixture('outside'),
+    assessments: cropIds.map((crop) => crop === 'mustard' ? {
+      ...mustard, factors: mustard.factors.map((factor) => ({ ...factor, ...ownerFactors[factor.name] })),
+      matched_conditions: ['location', 'season', 'well_drained'], unmatched_conditions: ['planting_month'], missing_inputs: [],
+      coverage: { applicable_factors: ['season', 'planting_month', 'soil_type', 'well_drained'],
+        evaluated_factors: ['season', 'planting_month', 'well_drained'], applicable_weight: 4, evaluated_weight: 3, matched_weight: 2 },
+    } : assessment(crop, 'outside')),
+  }
+}
+
+export function punjabAssessmentFixture(): SuitabilityResponse {
+  const original = suitabilityFixture()
+  const supported: Partial<Record<CropFactorName, Partial<CropFactor>>> = {
+    season: { status: 'within_reference', weight: 1, input_value: 'rabi', source: 'manual' },
+    planting_month: { input_value: 11, source: 'manual' },
+    soil_type: { status: 'within_reference', weight: 1, input_value: 'loamy', source: 'manual' },
+    soil_ph: { input_value: 7 },
+    well_drained: { status: 'within_reference', input_value: true },
+  }
+  const applicable: CropFactorName[] = ['season', 'soil_ph', 'soil_type', 'well_drained']
+  return {
+    ...original, ranked_matches: [{ crop: 'wheat', score: 100 }],
+    assessments: original.assessments.map((item) => item.crop === 'wheat' ? {
+      ...item, score: 100, factors: item.factors.map((factor) => ({ ...factor, ...supported[factor.name] })),
+      matched_conditions: ['location', ...applicable], unmatched_conditions: [],
+      coverage: { applicable_factors: applicable, evaluated_factors: applicable, applicable_weight: 5, evaluated_weight: 5, matched_weight: 5 },
+    } : item),
+  }
+}

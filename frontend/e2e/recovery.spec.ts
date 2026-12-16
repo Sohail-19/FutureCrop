@@ -87,7 +87,7 @@ test('a dedicated backend process can stop and recover without reloading the Das
     await expect(readiness(page)).toHaveText('Unable to connect to backend')
     await expect(dashboard(page).getByText('Live module metadata unavailable')).toBeVisible()
     await expect(dashboard(page).locator('dl')).toHaveCount(0)
-    await expect(dashboard(page).getByRole('link')).toHaveCount(5)
+    await expect(dashboard(page).locator('.module-link')).toHaveCount(5)
 
     const themeRequests: string[] = []
     const recordRequest = (request: { url: () => string }) => {

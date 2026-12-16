@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ReadOptions } from '../../api/client'
 import { nutrients } from '../../api/cropSoil'
 import { getFarm } from '../../api/profiles'
@@ -10,27 +10,29 @@ import { Spinner } from '../../components/ui/Spinner'
 import { useApiRequest } from '../../hooks/useApiRequest'
 import { useLocale } from '../../i18n/useLocale'
 
-export function CropFarm({ user, farm, onUse }: {
-  user: AuthUser; farm: FarmProfile | null; onUse: (profile: FarmProfile | null) => void
+export function CropFarm({ user, applied, onUse }: {
+  user: AuthUser; applied: boolean; onUse: (profile: FarmProfile | null) => void
 }) {
   const { t, locale } = useLocale('crop')
   const { t: common } = useLocale()
   const [review, setReview] = useState(false)
   const { state, retry } = useApiRequest(useCallback((options: ReadOptions) =>
-    review ? getFarm(user.getIdToken, options) : Promise.resolve(null), [review, user.getIdToken]))
-  const data = state.status === 'success' ? state.data : null
+    review ? getFarm(() => user.getIdToken(), options) : Promise.resolve(null), [review, user]))
+  const data = review && state.status === 'success' ? state.data : null
+  useEffect(() => { if (data) onUse(data) }, [data, onUse])
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 })
   const location = [data?.locality, data?.district, data?.state].filter(Boolean).join(', ')
   return <div className="mb-4 grid gap-3 rounded-control border border-line bg-surface p-3 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="font-bold">{t('source_farm_profile')}</p>
       {!review && <Button variant="outline" onClick={() => setReview(true)}>{t('farm_review_action')}</Button>}
-      {review && <Button variant="outline" onClick={() => { setReview(false); onUse(null) }}>{t('farm_remove_action')}</Button>}
+      {review && <Button variant="outline" onClick={() => { setReview(false); if (applied) onUse(null) }}>
+        {applied ? t('farm_remove_action') : common('cancel')}
+      </Button>}
     </div>
     {!review && <p className="text-muted">{t('farm_review_help')}</p>}
     {review && (state.status === 'loading' ? <Spinner label={t('farm_loading')} /> :
-      state.status === 'error' ? state.error.status === 404 ? <p role="status">{t('farm_missing')}</p> :
-        <ApiErrorState heading={t('farm_error')} error={state.error} onRetry={retry} retryLabel={t('advanced_retry')} /> :
+      state.status === 'error' ? <ApiErrorState heading={t('farm_error')} error={state.error} onRetry={retry} retryLabel={t('advanced_retry')} /> :
         data ? <div className="grid gap-2">
           <dl className="grid gap-2 sm:grid-cols-2">
             <div><dt className="text-muted">{t('farm_location')}</dt><dd className="wrap-anywhere">{location ||
@@ -48,8 +50,7 @@ export function CropFarm({ user, farm, onUse }: {
             })}
           </dl>
           <p className="text-muted">{t('farm_apply_help')}</p>
-          {farm ? <p role="status" className="font-semibold">{t('farm_applied')}</p> :
-            <Button className="w-fit" variant="secondary" onClick={() => onUse(data)}>{t('farm_apply')}</Button>}
+          {applied && <p role="status" className="font-semibold">{t('farm_applied')}</p>}
         </div> : <p role="status">{t('farm_missing')}</p>)}
   </div>
 }

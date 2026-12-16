@@ -1,4 +1,4 @@
-import { dashboard, expect, expectRegistry, modulePath, modules, readiness, readinessPath, registryPath, test } from './fixtures'
+import { dashboard, expect, expectRegistry, modulePath, modules, readiness, readinessPath, registryPath, schemeCatalogPath, test } from './fixtures'
 import { apiOrigin, devOrigin } from './servers'
 
 const statusLabels = { available: 'Available', partial: 'Partially available', planned: 'Planned' } as const
@@ -31,7 +31,7 @@ test('Dashboard reads the real registry and readiness without polling', async ({
   }
 
   await page.clock.runFor(60_000)
-  expect(requests.sort()).toEqual([registryPath, readinessPath].sort())
+  expect(requests.sort()).toEqual([registryPath, readinessPath, schemeCatalogPath].sort())
 })
 
 for (const module of modules) {

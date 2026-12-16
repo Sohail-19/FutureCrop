@@ -2,7 +2,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { expect, test } from 'vitest'
+import { beforeEach, expect, test } from 'vitest'
 import type { FarmInput, FarmProfile, FarmerInput } from '../src/api/profiles'
 import { RequireAuth } from '../src/auth/RequireAuth'
 import { AuthContext } from '../src/auth/useAuth'
@@ -10,6 +10,8 @@ import type { AuthState, AuthUser } from '../src/auth/useAuth'
 import { ThemeToggle } from '../src/components/ui/ThemeToggle'
 import { FarmProfilePage } from '../src/pages/profiles/FarmProfilePage'
 import { FarmerProfilePage } from '../src/pages/profiles/FarmerProfilePage'
+import { WeatherLocationProvider } from '../src/pages/weather/WeatherLocationProvider'
+import { weatherLocationSessionKey } from '../src/pages/weather/weatherLocationSession'
 import { ThemeProvider } from '../src/theme/ThemeProvider'
 import { deferred, errorEnvelope, jsonResponse, mockFetch, sentinel } from './fixtures/api'
 import { deviceCoordinates, mockDeviceCoordinates, reverseLocationFixture } from './fixtures/deviceLocation'
@@ -32,7 +34,7 @@ const sampleFarm: FarmProfile = {
 function mount(path: string, user: AuthUser | null = owner) {
   function element(current: AuthUser | null) {
     const auth: AuthState = { status: 'ready', user: current, session }
-    return <ThemeProvider><AuthContext value={auth}>
+    return <ThemeProvider><AuthContext value={auth}><WeatherLocationProvider>
       <ThemeToggle />
       <MemoryRouter initialEntries={[path]}>
         <Routes>
@@ -43,11 +45,13 @@ function mount(path: string, user: AuthUser | null = owner) {
           <Route path="/login" element={<h1>Sign-in fixture</h1>} />
         </Routes>
       </MemoryRouter>
-    </AuthContext></ThemeProvider>
+    </WeatherLocationProvider></AuthContext></ThemeProvider>
   }
   const rendered = render(element(user))
   return { switchUser: (next: AuthUser | null) => rendered.rerender(element(next)) }
 }
+
+beforeEach(() => sessionStorage.clear())
 
 test('farmer profile creates, edits, and cancels using explicit authentication', async () => {
   const user = userEvent.setup()
@@ -217,6 +221,8 @@ test('switching accounts aborts a farm GPS lookup and rejects its late result', 
 
 test('delete requires confirmation and removes only the displayed farm', async () => {
   const user = userEvent.setup()
+  const reference = JSON.stringify({ owner: owner.uid, choice: { kind: 'farm' } })
+  sessionStorage.setItem(weatherLocationSessionKey, reference)
   const fetch = mockFetch(async (request) => {
     expect(request.headers.get('Authorization')).toBe('Bearer fixture.owner.token')
     return jsonResponse(request.method === 'DELETE' ? { deleted: true } : sampleFarm)
@@ -228,11 +234,33 @@ test('delete requires confirmation and removes only the displayed farm', async (
   expect(fetch).toHaveBeenCalledOnce()
   await user.click(screen.getByRole('button', { name: 'Keep farm profile' }))
   expect(screen.getByText(sampleFarm.farm_name)).toBeVisible()
+  expect(sessionStorage.getItem(weatherLocationSessionKey)).toBe(reference)
   await user.click(screen.getByRole('button', { name: 'Delete farm profile' }))
   await user.click(screen.getByRole('button', { name: 'Confirm deletion' }))
   expect(await screen.findByText('Farm profile deleted.')).toBeVisible()
   expect(screen.getByRole('heading', { name: 'No farm profile saved' })).toBeVisible()
+  expect(sessionStorage.getItem(weatherLocationSessionKey)).toBeNull()
   expect(fetch.mock.calls.map(([request]) => request.method)).toEqual(['GET', 'DELETE'])
+})
+
+test('saving a farm after removing its coordinates clears its weather location reference', async () => {
+  const user = userEvent.setup()
+  const reference = JSON.stringify({ owner: owner.uid, choice: { kind: 'farm' } })
+  sessionStorage.setItem(weatherLocationSessionKey, reference)
+  const withLocation = { ...sampleFarm, locality: 'Profile village', coordinates: { latitude: 25, longitude: 80 } }
+  const fetch = mockFetch(async (request) => {
+    if (request.method === 'GET') return jsonResponse(withLocation)
+    expect((await request.json()).coordinates).toBeNull()
+    return jsonResponse({ ...withLocation, coordinates: null })
+  })
+  mount('/farm-profile')
+  await user.click(await screen.findByRole('button', { name: 'Edit farm profile' }))
+  await user.click(screen.getByRole('button', { name: 'Remove coordinates' }))
+  expect(sessionStorage.getItem(weatherLocationSessionKey)).toBe(reference)
+  await user.click(screen.getByRole('button', { name: /Save (?:farm|profile)/ }))
+  expect(await screen.findByText('Farm profile saved.')).toBeVisible()
+  expect(sessionStorage.getItem(weatherLocationSessionKey)).toBeNull()
+  expect(fetch.mock.calls.map(([request]) => request.method)).toEqual(['GET', 'PUT'])
 })
 
 test('switching accounts cancels the previous read and discards its late data', async () => {

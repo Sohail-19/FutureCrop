@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { CropAssessment, CropCatalog, CropFactor, CropFactorName, CropId, SuitabilityResponse } from '../../api/crop'
+import type { Ref } from 'react'
+import type { CropAssessment, CropCatalog, CropFactor, CropFactorName, CropId, CropSite, SuitabilityResponse } from '../../api/crop'
 import { seasons, soilTypes } from '../../api/profiles'
 import { Icon } from '../../components/Icon'
 import { ApiErrorState } from '../../components/shared/ApiErrorState'
@@ -11,6 +12,9 @@ import { Spinner } from '../../components/ui/Spinner'
 import type { useApiRequest } from '../../hooks/useApiRequest'
 import { useLocale } from '../../i18n/useLocale'
 import { cropPlace, cropText } from './cropCopy'
+import { AssessmentContext } from './AssessmentContext'
+import { assessmentBlockers, rankingExplanation } from './assessmentEvidence'
+import type { SessionCropAssessment } from './cropAssessmentContext'
 
 const factorVariants = {
   within_reference: 'success', outside_reference: 'warning', missing_input: 'neutral',
@@ -92,6 +96,8 @@ function AssessmentCard({ item }: { item: CropAssessment }) {
     insufficient_information: 'neutral', outside_reference_scope: 'info',
   } as const
   const location = item.factors.find((factor) => factor.name === 'location')
+  const incompleteEvidence = item.status === 'insufficient_information' ? [...assessmentBlockers(item),
+    ...item.factors.filter(({ name, status }) => name !== 'location' && status === 'outside_reference')] : []
   const groups: { label: string; items: CropFactorName[] }[] = [
     { label: 'matched_conditions', items: item.matched_conditions },
     { label: 'unmatched_conditions', items: item.unmatched_conditions },
@@ -107,6 +113,12 @@ function AssessmentCard({ item }: { item: CropAssessment }) {
           <Score score={item.score} crop={name} />}
         {location && <p className="text-sm text-muted">{cropText(location, 'reason', location.reason)}</p>}
         <EvidenceCount item={item} />
+        {incompleteEvidence.length > 0 && <ul className="list-disc space-y-1 ps-4 text-sm text-muted">
+          {incompleteEvidence.map((factor) => <li key={factor.name}>
+            <strong>{t('factor_' + factor.name)} · {t('factor_status_' + factor.status)}</strong>
+            {' '}{cropText(factor, 'reason', factor.reason)}
+          </li>)}
+        </ul>}
         <details className="rounded-control border-t border-line pt-1">
           <summary className="min-h-11 cursor-pointer rounded-control py-3 text-sm font-bold text-action-ink">
             {t('explain_crop', { crop: name })}
@@ -160,7 +172,7 @@ function Results({ data }: { data: SuitabilityResponse }) {
         </li>)}
       </ol>
     </section> : <Alert heading={t('no_ranked_matches')} variant="info">
-      {t(data.ranking_status === 'different_evidence_coverage' ? 'different_coverage_help' : 'insufficient_ranking_help')}
+      {t(rankingExplanation(data))}
     </Alert>}
     <details className="rounded-control border border-line bg-surface px-4">
       <summary className="min-h-11 cursor-pointer rounded-control py-3 text-sm font-bold text-action-ink">{t('scoring_method')}</summary>
@@ -261,22 +273,28 @@ function Comparison({ data, catalog }: { data: SuitabilityResponse; catalog?: Cr
   </Card>
 }
 
-export function CropResults({ request, submitted, catalog, outdated }: {
-  request: ReturnType<typeof useApiRequest<SuitabilityResponse | null>>; submitted: boolean; catalog?: CropCatalog; outdated: boolean
+export function CropResults({ request, site, restored, headingRef, catalog, outdated }: {
+  request: ReturnType<typeof useApiRequest<SuitabilityResponse | null>>; site?: CropSite; restored?: SessionCropAssessment
+  headingRef: Ref<HTMLHeadingElement>; catalog?: CropCatalog; outdated: boolean
 }) {
   const { t } = useLocale('crop')
   const { state, retry } = request
-  const data = submitted && state.status === 'success' ? state.data : null
+  const data = site && state.status === 'success' ? state.data : restored?.result
+  const assessedSite = site ?? restored?.site
   return <>
     <section aria-labelledby="crop-assessment-heading" className="grid gap-3">
-      <div><h2 id="crop-assessment-heading" tabIndex={-1} className="text-xl font-bold">{t('suitability_assessment')}</h2>
+      <div><h2 id="crop-assessment-heading" ref={headingRef} tabIndex={-1} className="scroll-mt-40 text-xl font-bold lg:scroll-mt-24">{t('suitability_assessment')}</h2>
         <p className="mt-1 text-sm text-muted">{t('assessment_intro')}</p></div>
-      {!submitted ? (outdated ? <Alert announcement="polite" heading={t('field_inputs_changed')} variant="info">
+      {assessedSite && <AssessmentContext site={assessedSite} />}
+      {restored && <a href="#crop-fields" className="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-action-ink underline">
+        {t('assessment_enter_new_conditions')}
+      </a>}
+      {data ? <Results data={data} /> : !site ? (outdated ? <Alert announcement="polite" heading={t('field_inputs_changed')} variant="info">
         <a href="#crop-fields" className="inline-flex min-h-11 items-center underline">{t('field_conditions')}</a>
       </Alert> : <Card><EmptyState heading={t('choose_conditions')} description={t('choose_conditions_help')} /></Card>) :
         state.status === 'loading' ? <Card><Spinner label={t('assessing')} /></Card> :
-          state.status === 'error' ? <Card><ApiErrorState heading={t('assessment_error')} error={state.error}
-            onRetry={retry} retryLabel={t('retry_assessment')} /></Card> : data && <Results data={data} />}
+          state.status === 'error' && <Card><ApiErrorState heading={t('assessment_error')} error={state.error}
+            onRetry={retry} retryLabel={t('retry_assessment')} /></Card>}
     </section>
     <section aria-labelledby="crop-compare-heading" className="grid gap-3">
       <h2 id="crop-compare-heading" tabIndex={-1} className="text-xl font-bold">{t('compare_crops')}</h2>

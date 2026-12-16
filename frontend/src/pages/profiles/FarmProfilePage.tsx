@@ -8,6 +8,7 @@ import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { LocationSelector } from '../weather/LocationSelector'
 import type { SelectedLocation } from '../weather/LocationSelector'
+import { useWeatherLocationSession } from '../weather/weatherLocationSession'
 import { profileNumber, profileOptionLabel, profileOptions, profileText } from './fields'
 import { ProfileDetails, ProfileSection, ProfileWorkspace, SaveActions } from './ProfileWorkspace'
 import type { ProfileFormProps } from './ProfileWorkspace'
@@ -141,8 +142,18 @@ function FarmEditor({ existing, pending, onSave, onCancel }: ProfileFormProps<Fa
 
 export function FarmProfilePage() {
   const { t, locale } = useLocale('common')
+  const { clearFarm } = useWeatherLocationSession()
   const displayNumber = new Intl.NumberFormat(locale, { maximumSignificantDigits: 8 })
-  return <ProfileWorkspace title={t('farm_profile')} icon="crop" load={getFarm} save={saveFarm} remove={deleteFarm}
+  return <ProfileWorkspace title={t('farm_profile')} icon="crop" load={getFarm}
+    save={async (draft, token, options) => {
+      const saved = await saveFarm(draft, token, options)
+      if (!saved.coordinates && !options.signal?.aborted) clearFarm()
+      return saved
+    }}
+    remove={async (token, options) => {
+      await deleteFarm(token, options)
+      if (!options.signal?.aborted) clearFarm()
+    }}
     editor={FarmEditor}
     details={(farm) => <>
       <ProfileSection title={t('farm_identity_and_location')} icon="pin">

@@ -13,6 +13,7 @@ const execute = promisify(execFile)
 const observed: Record<string, unknown> = {
   '/health/ready': { status: 'ready' },
   '/api/v1/modules': { modules, total_planned_features: 64 },
+  '/api/v1/schemes/catalog': { catalog_version: 'fixture-v1', items: [], total: 0, limit: 2, offset: 0 },
   ...Object.fromEntries(modules.map((module) => [`/api/v1/${module.id}/status`, module])),
 }
 

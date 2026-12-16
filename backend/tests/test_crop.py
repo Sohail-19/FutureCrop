@@ -58,6 +58,31 @@ def test_wheat_score_reports_measured_factors_and_uses_explicit_weights(client):
     assert output["ranked_matches"] == [{"crop": "wheat", "score": 80.0}]
 
 
+@pytest.mark.parametrize(("state", "month", "ph", "texture", "ranking", "matches"), [
+    ("Haryana", 12, 6, "alluvial", "insufficient_comparable_evidence", []),
+    ("Punjab", 11, 7, "loamy", "ranked", [{"crop": "wheat", "score": 100.0}]),
+])
+def test_full_field_submission_respects_regional_evidence(client, state, month, ph, texture, ranking, matches):
+    response = client.post("/api/v1/crop/suitability", json={"site": {
+        "location": {"state": state, "source": "manual"},
+        "season": sourced("rabi"), "planting_month": sourced(month),
+        "soil_ph": sourced(ph, "laboratory_test"), "soil_type": sourced(texture),
+        "well_drained": sourced(True, "field_observation"),
+    }})
+    assert response.status_code == 200
+    output = response.json()
+    assert output["ranking_status"] == ranking
+    assert output["ranked_matches"] == matches
+    if state == "Haryana":
+        mustard = next(item for item in output["assessments"] if item["crop"] == "mustard")
+        assert mustard["status"] == "insufficient_information"
+        assert mustard["score"] is None and mustard["missing_inputs"] == []
+        factors = by_name(mustard)
+        assert factors["planting_month"]["status"] == "outside_reference"
+        assert factors["soil_type"]["status"] == "incompatible_input"
+        assert factors["soil_ph"]["status"] == "reference_only"
+
+
 def test_missing_and_incompatible_evidence_does_not_score(client):
     result = check(client, ["wheat"], location=location("Punjab"), season=sourced("rabi"),
                    soil_ph=sourced(6.9, "weather_grid"), rainfall_mm=sourced(56, "weather_forecast", period="seven_day_forecast")

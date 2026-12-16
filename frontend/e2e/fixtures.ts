@@ -43,11 +43,12 @@ export const modules = [
 
 export const readinessPath = '/health/ready'
 export const registryPath = '/api/v1/modules'
+export const schemeCatalogPath = '/api/v1/schemes/catalog'
 export const modulePath = (id: string) => `/api/v1/${id}/status`
 export const dashboard = (page: Page) => page.getByRole('main', { name: 'Dashboard' })
 export const readiness = (page: Page) => page.getByRole('banner').getByRole('status')
 
 export async function expectRegistry(page: Page, plannedFeatures = 64) {
   await expect(dashboard(page).locator('dl dd')).toHaveText(['5', String(plannedFeatures)])
-  await expect(dashboard(page).getByRole('link')).toHaveCount(5)
+  await expect(dashboard(page).locator('.module-link')).toHaveCount(5)
 }

@@ -49,6 +49,7 @@ function routeFixtures() {
     const path = new URL(request.url).pathname
     if (path === '/preview/health/ready') return jsonResponse({ status: 'ready' })
     if (path === '/preview/api/v1/modules') return jsonResponse({ modules: registryModules, total_planned_features: 64 })
+    if (path === '/preview/api/v1/schemes/catalog') return jsonResponse({ catalog_version: 'fixture-v1', items: [], total: 0, limit: 2, offset: 0 })
     const module = registryModules.find(({ id }) => path === `/preview/api/v1/${id}/status`)
     if (module) return jsonResponse(module)
     throw new Error('Unexpected fixture request')
@@ -60,7 +61,7 @@ const sidebarLink = (name: string) => within(screen.getByRole('complementary')).
 test('the root displays Dashboard and activates its sidebar link', async () => {
   routeFixtures()
   renderAt('/')
-  expect(screen.getByRole('heading', { level: 1, name: 'Intelligence for smarter farming.' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { level: 1, name: 'Intelligence for smarter farming.' })).toBeInTheDocument()
   expect(sidebarLink('Dashboard')).toHaveAttribute('aria-current', 'page')
   expect(await screen.findByText('64')).toBeInTheDocument()
 })

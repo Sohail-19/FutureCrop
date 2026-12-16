@@ -27,6 +27,7 @@ import { WeatherAnalysis, WeatherSectionHeading } from './WeatherAnalysis'
 import { WeatherAdvisories } from './WeatherAdvisories'
 import { WeatherIntelligence } from './WeatherIntelligence'
 import { useForecastExpired } from './useForecastExpired'
+import { useResolvedWeatherLocation } from './weatherLocationSession'
 import './weather.css'
 
 type Times = ReturnType<typeof forecastTimes>
@@ -175,45 +176,43 @@ function SelectedForecast({ location, farmCrops }: { location: SelectedLocation;
   </>
 }
 
-type PublicWeatherLocation = {
-  publicLocation: SelectedLocation | null
-  onSelectPublic: (location: SelectedLocation) => void
-}
-
-function WeatherLocations({ farm, publicLocation, onSelectPublic }: PublicWeatherLocation & { farm?: WeatherFarmRequest }) {
+function WeatherLocations({ farm }: { farm?: WeatherFarmRequest }) {
   const { t } = useLocale('weather')
-  const [saved, setSaved] = useState<{ location: SelectedLocation; selection: number } | null>(null)
-  const location = saved?.location ?? publicLocation
+  const { ready, selectedFarm, location, select, selectFarm, clear } = useResolvedWeatherLocation(farm)
+  const [editorReset, resetEditor] = useState(0)
+  if (!ready) return <Card><Spinner label={t('restoring_weather_location')} /></Card>
   return <div className="grid gap-5">
-    {farm && <SavedFarmLocation request={farm} onSelect={(next) => setSaved((previous) => ({ location: next, selection: (previous?.selection ?? 0) + 1 }))} />}
-    <LocationSelector key={saved?.selection ?? 0} location={location}
-      onSelect={(next) => { setSaved(null); onSelectPublic(next) }} />
-    {location ? <SelectedForecast location={location} farmCrops={farm?.state.status === 'success' ? farm.state.data?.current_crops : undefined} /> : (
+    {farm && <SavedFarmLocation request={farm} onSelect={() => { selectFarm(); resetEditor((value) => value + 1) }} />}
+    <LocationSelector key={editorReset} location={location} onSelect={select} onClear={clear} />
+    <p className="text-xs text-muted">{t('weather_location_tab_notice')}</p>
+    {selectedFarm && !location && <Button className="justify-self-start" size="sm" variant="ghost" onClick={() => { clear(); resetEditor((value) => value + 1) }}>
+      {t('clear_weather_location')}
+    </Button>}
+    {location ? <SelectedForecast location={location} farmCrops={farm?.state.status === 'success' ? farm.state.data?.current_crops : undefined} /> : !selectedFarm && (
       <section aria-label={t('weather_forecast')}><EmptyState heading={t('select_a_location_to_see_the_forecast')}
         description={t('search_indian_places_use_your_device_location_or')} /></section>
     )}
   </div>
 }
 
-function SignedInWeatherLocations({ user, ...props }: PublicWeatherLocation & { user: AuthUser }) {
+function SignedInWeatherLocations({ user }: { user: AuthUser }) {
   const loadFarm = useCallback((options: ReadOptions) => getFarm(() => user.getIdToken(), options), [user])
   const farm = useApiRequest(loadFarm)
-  return <WeatherLocations {...props} farm={farm} />
+  return <WeatherLocations farm={farm} />
 }
 
 export function WeatherPage({ module }: { module: ModuleNavigationItem }) {
   const { t } = useLocale('weather')
   const auth = useAuth()
   const user = auth.status === 'ready' ? auth.user : null
-  const [publicLocation, setPublicLocation] = useState<SelectedLocation | null>(null)
   return (
     <div className="weather-dashboard min-w-0">
       <BackToDashboard />
       <ModulePageIntro module={module} description={t('local_forecasts_field_conditions_and_weather_trends_for')}
         summary={t('forecasts_and_weather_based_farming_advisories_are_available')} />
       {user
-        ? <SignedInWeatherLocations key={user.uid} user={user} publicLocation={publicLocation} onSelectPublic={setPublicLocation} />
-        : <WeatherLocations publicLocation={publicLocation} onSelectPublic={setPublicLocation} />}
+        ? <SignedInWeatherLocations key={user.uid} user={user} />
+        : <WeatherLocations />}
     </div>
   )
 }

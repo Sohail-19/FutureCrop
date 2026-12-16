@@ -1,7 +1,12 @@
 import { useLocale } from '../i18n/useLocale'
-import { useRef } from 'react'
+import { useCallback, useRef } from 'react'
+import type { ReadOptions } from '../api/client'
 import { getModules } from '../api/modules'
+import { getFarm } from '../api/profiles'
+import type { ModuleDiscoveryResponse } from '../api/types'
 import landscape from '../assets/illustrations/field-orbit.svg?no-inline'
+import { useAuth } from '../auth/useAuth'
+import type { AuthState, AuthUser } from '../auth/useAuth'
 import { Icon } from '../components/Icon'
 import { ApiErrorState } from '../components/shared/ApiErrorState'
 import { Badge } from '../components/ui/Badge'
@@ -9,17 +14,48 @@ import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { Skeleton } from '../components/ui/Skeleton'
 import { useApiRequest } from '../hooks/useApiRequest'
+import { findIndianState } from '../i18n/indianStates'
 import { moduleNavigation } from '../navigation/modules'
 import { DashboardModuleCard } from './DashboardModuleCard'
+import { DashboardCrop } from './dashboard/DashboardCrop'
+import { DashboardFarm } from './dashboard/DashboardFarm'
+import { DashboardMarket } from './dashboard/DashboardMarket'
+import { DashboardSchemes } from './dashboard/DashboardSchemes'
+import { DashboardWeather } from './dashboard/DashboardWeather'
 
 export function DashboardPage() {
-  const { t, locale } = useLocale('common')
+  const auth = useAuth()
+  const user = auth.status === 'ready' ? auth.user : null
   const { state, retry } = useApiRequest(getModules)
+  return <DashboardWorkspace key={user ? 'farm-owner:' + user.uid : 'public'} user={user} authStatus={auth.status}
+    registry={{ state, retry }} />
+}
+
+function DashboardWorkspace({ user, authStatus, registry: { state, retry } }: {
+  user: AuthUser | null
+  authStatus: AuthState['status']
+  registry: Pick<ReturnType<typeof useApiRequest<ModuleDiscoveryResponse>>, 'state' | 'retry'>
+}) {
+  const { t, locale, language } = useLocale()
   const modulesHeading = useRef<HTMLHeadingElement>(null)
   const number = new Intl.NumberFormat(locale)
   const discovery = state.status === 'success' ? state.data : undefined
   const loading = state.status === 'loading'
   const modulesById = new Map(discovery?.modules.map((module) => [module.id, module]))
+  const farmRequest = useApiRequest(useCallback((options: ReadOptions) => user
+    ? getFarm(() => user.getIdToken(), options) : Promise.resolve(null), [user]))
+  const farm = farmRequest.state.status === 'success' ? farmRequest.state.data : null
+  const waiting = authStatus === 'loading' || (!!user && farmRequest.state.status === 'loading')
+  const region = findIndianState(farm?.state)
+  const stateLabel = region?.[language === 'hi' ? 2 : 1]
+  const place = [...new Set([farm?.locality, farm?.district, stateLabel ?? farm?.state].filter(Boolean))].join(', ')
+  const content = {
+    weather: <DashboardWeather farm={farmRequest} />,
+    crop: <DashboardCrop />,
+    market: <DashboardMarket state={region?.[1]} stateLabel={stateLabel} waiting={waiting} crops={farm?.current_crops ?? []} />,
+    schemes: <DashboardSchemes user={user} waiting={waiting} state={region?.[0]} stateLabel={stateLabel} />,
+    assistant: <p className="text-muted">{t(user ? 'dashboard_assistant_ready' : 'dashboard_assistant_guest')}</p>,
+  }
 
   function exploreModules() {
     modulesHeading.current?.focus({ preventScroll: true })
@@ -29,15 +65,18 @@ export function DashboardPage() {
   return (
     <div className="grid gap-6 md:gap-7">
       <section aria-labelledby="welcome-title" className="dashboard-hero grid overflow-hidden rounded-[1.5rem] border md:grid-cols-2">
-        <div className="dashboard-hero-copy relative flex min-w-0 flex-col items-start justify-center px-5 py-7 md:px-7 md:py-6 xl:px-9 xl:py-7">
+        <div className="dashboard-hero-copy relative flex min-w-0 flex-col items-start justify-center px-5 py-5 md:px-7 xl:px-9">
           <Badge variant="neutral">{t('platform_label')}</Badge>
-          <h1 id="welcome-title" className="dashboard-hero-title mt-4 leading-[1.04] font-bold tracking-[-0.05em]">
+          <h1 id="welcome-title" className="dashboard-hero-title mt-3 leading-[1.04] font-bold tracking-[-0.05em]">
             {t('intelligence_for')} <span className="dashboard-hero-emphasis">{t('smarter_farming_52')}</span>
           </h1>
-          <p className="dashboard-hero-description mt-4 max-w-[39ch] text-sm leading-relaxed md:text-base">
-            {t('explore_the_planned_tools_for_crop_decisions_agricultural')}
+          <p className="dashboard-hero-description mt-2 max-w-[43ch] text-sm leading-relaxed md:text-base">
+            {t('dashboard_intro')}
           </p>
-          <Button onClick={exploreModules} className="dashboard-hero-action mt-5">
+          {farm && <p className="dashboard-hero-description mt-2 text-sm font-semibold wrap-anywhere">
+            <Icon name="pin" className="me-1 inline size-4" />{farm.farm_name}{place && ' · ' + place}
+          </p>}
+          <Button onClick={exploreModules} className="dashboard-hero-action mt-3">
             {t('explore_modules')} <Icon name="down" className="size-4" />
           </Button>
         </div>
@@ -45,6 +84,20 @@ export function DashboardPage() {
           <img src={landscape} alt="" width={880} height={480} fetchPriority="high" />
         </div>
       </section>
+
+      <section aria-labelledby="module-list-title">
+        <h2 id="module-list-title" ref={modulesHeading} tabIndex={-1}
+          className="mb-4 w-fit scroll-mt-40 rounded-sm text-[1.7rem] font-bold tracking-tight lg:scroll-mt-24">{t('dashboard_modules')}</h2>
+        <ul aria-labelledby="module-list-title" className="module-bento grid gap-3 md:grid-cols-2 md:gap-4 lg:gap-5">
+          {moduleNavigation.map((module) => (
+            <DashboardModuleCard key={module.id} module={module} metadata={modulesById.get(module.id)} loading={loading}>
+              {content[module.id]}
+            </DashboardModuleCard>
+          ))}
+        </ul>
+      </section>
+
+      <DashboardFarm user={user} authStatus={authStatus} request={farmRequest} />
 
       <section aria-labelledby="platform-overview-title">
         <h2 id="platform-overview-title" className="sr-only">{t('platform_overview')}</h2>
@@ -86,15 +139,6 @@ export function DashboardPage() {
         </p>
       </section>
 
-      <section aria-labelledby="module-list-title">
-        <h2 id="module-list-title" ref={modulesHeading} tabIndex={-1}
-          className="mb-4 w-fit scroll-mt-40 rounded-sm text-[1.7rem] font-bold tracking-tight lg:scroll-mt-24">{t('dashboard_modules')}</h2>
-        <ul className="module-bento grid gap-3 md:grid-cols-2 md:gap-4 lg:gap-5">
-          {moduleNavigation.map((module) => (
-            <DashboardModuleCard key={module.id} module={module} metadata={modulesById.get(module.id)} loading={loading} />
-          ))}
-        </ul>
-      </section>
     </div>
   )
 }

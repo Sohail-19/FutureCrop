@@ -17,7 +17,7 @@ import { locationContext, locationDisplay, weatherNumber } from './weatherFormat
 
 export type SelectedLocation = Coordinates & {
   label: string
-  labelKey?: 'device_location' | 'manual_location' | 'saved_coordinates'
+  labelKey?: 'device_location' | 'last_device_location' | 'manual_location' | 'saved_coordinates'
   context?: string
   attribution?: LocationSearch['attribution']
   state?: string | null
@@ -254,9 +254,10 @@ function LocationEditor({ onSelect, mode }: { onSelect: (location: SelectedLocat
   )
 }
 
-export function LocationSelector({ location, onSelect, heading }: {
+export function LocationSelector({ location, onSelect, onClear, heading }: {
   location: SelectedLocation | null
   onSelect: (location: SelectedLocation) => void
+  onClear?: () => void
   heading?: string
 }) {
   const { t } = useLocale('weather')
@@ -292,6 +293,7 @@ export function LocationSelector({ location, onSelect, heading }: {
             <Button variant="outline" onClick={() => setEditing(editing ? null : 'search')} aria-expanded={editing !== null} aria-controls={controlsId}>
               {t(editing ? 'keep_location' : 'change_location')}
             </Button>
+            {onClear && <Button variant="ghost" onClick={() => { setEditing('search'); onClear() }}>{t('clear_weather_location')}</Button>}
           </div>
         </div>}
         <div id={controlsId} hidden={location !== null && !editing} className={location ? 'mt-4' : undefined}>

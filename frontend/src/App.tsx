@@ -8,9 +8,11 @@ import { RequireAuth } from './auth/RequireAuth'
 import { AppLayout } from './components/layout/AppLayout'
 import { Spinner } from './components/ui/Spinner'
 import { moduleNavigation } from './navigation/modules'
-import { DashboardPage } from './pages/DashboardPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { CropAssessmentProvider } from './pages/crop/CropAssessmentProvider'
+import { WeatherLocationProvider } from './pages/weather/WeatherLocationProvider'
 
+const Dashboard = lazy(() => import('./pages/DashboardPage').then(({ DashboardPage }) => ({ default: DashboardPage })))
 const Weather = lazy(() => import('./pages/weather/WeatherPage').then(({ WeatherPage }) => ({ default: WeatherPage })))
 const Crop = lazy(() => import('./pages/crop/CropPage').then(({ CropPage }) => ({ default: CropPage })))
 const Market = lazy(() => import('./pages/market/MarketPage').then(({ MarketPage }) => ({ default: MarketPage })))
@@ -41,36 +43,38 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AccountLanguage />
-        <Routes>
-          <Route element={<AppLayout />}>
-            <Route index element={<DashboardPage />} />
-            {moduleNavigation.map((module) => (
-              <Route key={module.id} path={module.path}
-                element={module.id === 'weather' ? (
-                  <Suspense fallback={<Spinner label={t('loading_weather_dashboard')} />}><Weather module={module} /></Suspense>
-                ) : module.id === 'crop' ? (
-                  <Suspense fallback={<Spinner label={t('loading_crop_dashboard')} />}><Crop module={module} /></Suspense>
-                ) : module.id === 'market' ? (
-                  <Suspense fallback={<Spinner label={t('loading_market_dashboard')} />}><Market module={module} /></Suspense>
-                ) : module.id === 'schemes' ? (
-                  <Suspense fallback={<Spinner label={t('loading_schemes_dashboard')} />}><Schemes module={module} /></Suspense>
-                ) : (
-                  <Suspense fallback={<Spinner label={t('loading_module_status')} />}><Assistant module={module} /></Suspense>
-                )} />
-            ))}
-            <Route element={<RequireAuth />}>
-              <Route path={accountPath} element={<Suspense fallback={<Spinner label={t('loading_account')} />}><Account /></Suspense>} />
-              <Route path={profilePath} element={<Suspense fallback={<Spinner label={t('loading_profile')} />}><FarmerProfile /></Suspense>} />
-              <Route path={farmProfilePath} element={<Suspense fallback={<Spinner label={t('loading_profile')} />}><FarmProfile /></Suspense>} />
+        <WeatherLocationProvider>
+          <AccountLanguage />
+          <Routes>
+            <Route element={<CropAssessmentProvider><AppLayout /></CropAssessmentProvider>}>
+              <Route index element={<Suspense fallback={<Spinner label={t('dashboard_loading')} />}><Dashboard /></Suspense>} />
+              {moduleNavigation.map((module) => (
+                <Route key={module.id} path={module.path}
+                  element={module.id === 'weather' ? (
+                    <Suspense fallback={<Spinner label={t('loading_weather_dashboard')} />}><Weather module={module} /></Suspense>
+                  ) : module.id === 'crop' ? (
+                    <Suspense fallback={<Spinner label={t('loading_crop_dashboard')} />}><Crop module={module} /></Suspense>
+                  ) : module.id === 'market' ? (
+                    <Suspense fallback={<Spinner label={t('loading_market_dashboard')} />}><Market module={module} /></Suspense>
+                  ) : module.id === 'schemes' ? (
+                    <Suspense fallback={<Spinner label={t('loading_schemes_dashboard')} />}><Schemes module={module} /></Suspense>
+                  ) : (
+                    <Suspense fallback={<Spinner label={t('loading_module_status')} />}><Assistant module={module} /></Suspense>
+                  )} />
+              ))}
+              <Route element={<RequireAuth />}>
+                <Route path={accountPath} element={<Suspense fallback={<Spinner label={t('loading_account')} />}><Account /></Suspense>} />
+                <Route path={profilePath} element={<Suspense fallback={<Spinner label={t('loading_profile')} />}><FarmerProfile /></Suspense>} />
+                <Route path={farmProfilePath} element={<Suspense fallback={<Spinner label={t('loading_profile')} />}><FarmProfile /></Suspense>} />
+              </Route>
+              <Route path="*" element={<NotFoundPage />} />
             </Route>
-            <Route path="*" element={<NotFoundPage />} />
-          </Route>
-          <Route path="/login" element={<Suspense fallback={<Spinner label={t('loading_sign_in')} />}><AuthPage action="login" /></Suspense>} />
-          <Route path="/register" element={<Suspense fallback={<Spinner label={t('loading_registration')} />}><AuthPage action="register" /></Suspense>} />
-          <Route path="/forgot-password" element={<Suspense fallback={<Spinner label={t('loading_password_reset')} />}><AuthPage action="reset" /></Suspense>} />
-          {__FUTURECROP_DEV_SERVER__ && <Route path="/dev/design-system" element={<DevelopmentShowcase />} />}
-        </Routes>
+            <Route path="/login" element={<Suspense fallback={<Spinner label={t('loading_sign_in')} />}><AuthPage action="login" /></Suspense>} />
+            <Route path="/register" element={<Suspense fallback={<Spinner label={t('loading_registration')} />}><AuthPage action="register" /></Suspense>} />
+            <Route path="/forgot-password" element={<Suspense fallback={<Spinner label={t('loading_password_reset')} />}><AuthPage action="reset" /></Suspense>} />
+            {__FUTURECROP_DEV_SERVER__ && <Route path="/dev/design-system" element={<DevelopmentShowcase />} />}
+          </Routes>
+        </WeatherLocationProvider>
       </AuthProvider>
     </BrowserRouter>
   )

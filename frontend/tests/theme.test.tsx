@@ -149,13 +149,16 @@ test('a change preserves child state and element identity', async () => {
   expect(draft).toHaveValue('A working draft')
 })
 
-test('Dashboard theme changes preserve the rendered registry and make no readiness or discovery calls', async () => {
+test('Dashboard theme changes preserve the rendered registry and catalog without new calls', async () => {
   const user = userEvent.setup()
   mockSystem(false)
   window.history.replaceState({}, '', '/')
-  const fetch = mockFetch(async (request) => new URL(request.url).pathname.endsWith('/health/ready')
-    ? jsonResponse({ status: 'ready' })
-    : jsonResponse({ modules: registryModules, total_planned_features: 64 }))
+  const fetch = mockFetch(async (request) => {
+    const path = new URL(request.url).pathname
+    if (path.endsWith('/health/ready')) return jsonResponse({ status: 'ready' })
+    if (path.endsWith('/schemes/catalog')) return jsonResponse({ catalog_version: 'fixture-v1', items: [], total: 0, limit: 2, offset: 0 })
+    return jsonResponse({ modules: registryModules, total_planned_features: 64 })
+  })
   render(<StrictMode><ThemeProvider><App /></ThemeProvider></StrictMode>)
   const dashboard = screen.getByRole('main', { name: 'Dashboard' })
   await screen.findByText('Backend foundation ready')
@@ -164,5 +167,5 @@ test('Dashboard theme changes preserve the rendered registry and make no readine
   await waitFor(() => expect(root).toHaveAttribute('data-theme', 'dark'))
   expect(screen.getByRole('main', { name: 'Dashboard' })).toBe(dashboard)
   expect(screen.getByText('64')).toBeInTheDocument()
-  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(fetch).toHaveBeenCalledTimes(3)
 })

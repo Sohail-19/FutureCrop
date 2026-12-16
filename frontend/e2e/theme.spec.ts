@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test'
-import { dashboard, expect, expectRegistry, modulePath, readiness, readinessPath, registryPath, test, setAppearance } from './fixtures'
+import { dashboard, expect, expectRegistry, modulePath, readiness, readinessPath, registryPath, schemeCatalogPath, test, setAppearance } from './fixtures'
 import { apiOrigin, devOrigin } from './servers'
 import { mockBrowserSession } from './profileFixtures'
 
@@ -109,7 +109,7 @@ test('Light and Dark preserve Dashboard geometry, scroll, module status and API 
     expect(await page.evaluate(() => ({ y: window.scrollY, overflow: document.documentElement.scrollWidth > innerWidth }))).toEqual({ y: scroll, overflow: false })
     await expectRegistry(page)
   }
-  expect(requests.sort()).toEqual([readinessPath, registryPath].sort())
+  expect(requests.sort()).toEqual([readinessPath, registryPath, schemeCatalogPath].sort())
   const weatherMetadata = page.waitForResponse(apiOrigin + modulePath('weather'))
   await dashboard(page).getByRole('link', { name: 'AgriWeather Intelligence' }).click()
   expect((await weatherMetadata).ok()).toBe(true)
@@ -118,7 +118,7 @@ test('Light and Dark preserve Dashboard geometry, scroll, module status and API 
   await setAppearance(theme, 'light')
   await expect(page).toHaveURL(/\/weather$/)
   await expect(weather).toContainText('23 planned features')
-  expect(requests.sort()).toEqual([readinessPath, registryPath, modulePath('weather')].sort())
+  expect(requests.sort()).toEqual([readinessPath, registryPath, schemeCatalogPath, modulePath('weather')].sort())
 })
 
 test('the showcase retains the draft and density, loads local type, and honors reduced motion', async ({ page }) => {

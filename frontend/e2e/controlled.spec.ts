@@ -19,8 +19,8 @@ test('delayed discovery announces loading at 320px and restores actual counts', 
   try {
     await page.goto('/')
     await expect(readiness(page)).toHaveText('Backend foundation ready')
-    await expect(dashboard(page).getByRole('status')).toHaveText('Loading module metadata…')
-    await expect(dashboard(page).getByRole('link')).toHaveCount(5)
+    await expect(dashboard(page).locator('[aria-labelledby=platform-overview-title]').getByRole('status')).toHaveText('Loading module metadata…')
+    await expect(dashboard(page).locator('.module-link')).toHaveCount(5)
     await expect(dashboard(page).locator('dl')).toHaveAttribute('aria-busy', 'true')
     await expect(dashboard(page).locator('dl dd')).toHaveText(['', ''])
     await expect(dashboard(page).locator('dl [aria-hidden="true"]').first()).toHaveCSS('animation-name', 'none')
@@ -50,7 +50,7 @@ test('network failure leaves navigation available and one keyboard retry per att
     await expect(discoveryError(page)).toContainText('could not be reached')
     await expect(dashboard(page).getByText(/Reference/)).toBeHidden()
     await expect(dashboard(page).locator('dl')).toHaveCount(0)
-    await expect(dashboard(page).getByRole('link')).toHaveCount(5)
+    await expect(dashboard(page).locator('.module-link')).toHaveCount(5)
     const theme = page.getByRole('switch', { name: 'Dark mode' })
     await setAppearance(theme, 'dark')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
@@ -65,11 +65,11 @@ test('network failure leaves navigation available and one keyboard retry per att
       control.addEventListener('keydown', () => { control.click(); control.click() }, { once: true })
     })
     await page.keyboard.press('Enter')
-    await expect(dashboard(page).getByRole('status')).toHaveText('Loading module metadata…')
+    await expect(dashboard(page).locator('[aria-labelledby=platform-overview-title]').getByRole('status')).toHaveText('Loading module metadata…')
     await expect.poll(() => requests).toBe(2)
     await setAppearance(theme, 'light')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-    await expect(dashboard(page).getByRole('status')).toHaveText('Loading module metadata…')
+    await expect(dashboard(page).locator('[aria-labelledby=platform-overview-title]').getByRole('status')).toHaveText('Loading module metadata…')
     expect(requests).toBe(2)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   } finally {
@@ -88,7 +88,7 @@ for (const [label, body] of [
     await page.goto('/')
     await expect(discoveryError(page)).toContainText('unexpected response')
     await expect(dashboard(page).locator('dl')).toHaveCount(0)
-    await expect(dashboard(page).getByRole('link')).toHaveCount(5)
+    await expect(dashboard(page).locator('.module-link')).toHaveCount(5)
   })
 }
 

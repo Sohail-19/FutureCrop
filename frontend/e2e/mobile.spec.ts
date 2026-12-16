@@ -12,7 +12,7 @@ test('the mobile drawer and Dashboard cards share the canonical order with reduc
   for (const appearance of ['light', 'dark']) {
     await setAppearance(theme, appearance)
     await expect(page.locator('html')).toHaveAttribute('data-theme', appearance)
-    const cards = dashboard(page).getByRole('link')
+    const cards = dashboard(page).locator('.module-link')
     expect(await cards.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).toEqual(cardPaths)
     await menu.click()
     expect(await dialog.getByRole('link').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).toEqual(['/', ...cardPaths])

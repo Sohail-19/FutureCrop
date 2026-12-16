@@ -1,7 +1,9 @@
 import { i18n } from '../../i18n'
 import type { IconName } from '../../components/Icon'
 import type { Advisory } from '../../api/advisories'
+import type { FarmProfile } from '../../api/profiles'
 import type { WeatherLocation } from '../../api/weather'
+import type { SelectedLocation } from './LocationSelector'
 
 export const advisoryActivities = {
   irrigation: ['Irrigation', 'rain'], sowing: ['Sowing', 'crop'], harvesting: ['Harvesting', 'calendar'],
@@ -92,4 +94,12 @@ export function locationContext(location: WeatherLocation) {
 
 export function locationDisplay(location: { label: string; labelKey?: string }) {
   return location.labelKey ? weatherText(location.labelKey, location.label) : location.label
+}
+
+export function savedFarmLocation(farm: FarmProfile | null): SelectedLocation | null {
+  return farm?.coordinates ? {
+    ...farm.coordinates,
+    label: farm.locality ?? farm.farm_name,
+    context: [...new Set([farm.district, farm.state].filter(Boolean))].join(', '),
+  } : null
 }

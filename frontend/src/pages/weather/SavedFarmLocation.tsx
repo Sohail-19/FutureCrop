@@ -9,20 +9,16 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Spinner } from '../../components/ui/Spinner'
 import type { useApiRequest } from '../../hooks/useApiRequest'
-import type { SelectedLocation } from './LocationSelector'
+import { savedFarmLocation } from './weatherFormatting'
 
 export type WeatherFarmRequest = ReturnType<typeof useApiRequest<FarmProfile | null>>
 
-export function SavedFarmLocation({ request, onSelect }: { request: WeatherFarmRequest; onSelect: (location: SelectedLocation) => void }) {
+export function SavedFarmLocation({ request, onSelect }: { request: WeatherFarmRequest; onSelect: () => void }) {
   const { t } = useLocale('weather')
   const headingId = useId()
   const { state, retry } = request
   const farm = state.status === 'success' ? state.data : null
-  const location: SelectedLocation | null = farm?.coordinates ? {
-    ...farm.coordinates,
-    label: farm.locality ?? farm.farm_name,
-    context: [...new Set([farm.district, farm.state].filter(Boolean))].join(', '),
-  } : null
+  const location = savedFarmLocation(farm)
 
   return <section aria-labelledby={headingId}>
     <Card surface="glass">
@@ -33,7 +29,7 @@ export function SavedFarmLocation({ request, onSelect }: { request: WeatherFarmR
           </h2>
           {location && <p className="mt-1 text-sm text-muted wrap-anywhere">{farm?.farm_name}{location.label !== farm?.farm_name && ' · ' + location.label}</p>}
         </div>
-        {location && <Button size="sm" onClick={() => onSelect(location)}>{t('use_saved_farm_location')}</Button>}
+        {location && <Button size="sm" onClick={onSelect}>{t('use_saved_farm_location')}</Button>}
       </div>
       {location && <p className="mt-2 text-sm text-muted">{t('using_this_location_sends_its_coordinates_to_the')}</p>}
       {state.status === 'loading' && <div className="mt-2"><Spinner label={t('checking_your_farm_profile')} /></div>}

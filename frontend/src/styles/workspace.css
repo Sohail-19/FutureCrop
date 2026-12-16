@@ -14,7 +14,6 @@
   --fc-registry-highlight: light-dark(#fafff5, #43846b);
   --fc-registry-border: light-dark(#a4c9b8, #4c8b76);
   --fc-weather-surface: light-dark(#edf8f6, #14382f);
-  --fc-orbit-line: light-dark(#397e76, #88cfb2);
 }
 
 .shared-module-intro > div:first-child {
@@ -63,7 +62,7 @@
   .dashboard-hero-description { color: var(--fc-hero-description); }
 
   .dashboard-hero-art {
-    min-block-size: clamp(9rem, 44vw, 14rem);
+    min-block-size: clamp(7rem, 31vw, 12rem);
     background-color: var(--fc-hero-copy-end);
   }
 
@@ -77,7 +76,7 @@
   }
 
   @media (min-width: 48rem) {
-    .dashboard-hero-art { min-block-size: 18rem; }
+    .dashboard-hero-art { min-block-size: 14rem; }
 
     .dashboard-hero-art::after {
       position: absolute;
@@ -98,9 +97,6 @@
     --fc-glass: light-dark(rgb(250 255 252 / 68%), rgb(16 43 36 / 70%));
     --fc-glass-border: var(--fc-registry-border);
   }
-
-  .module-link .module-card > div { block-size: 100%; }
-  .module-card-content { grid-template-rows: auto 1fr auto; }
 
   .module-intro {
     box-shadow: inset 0 2px var(--domain-ink), var(--fc-elevated-shadow);
@@ -173,7 +169,7 @@
     .module-intro-summary { margin-top: .6rem; padding-top: .55rem; }
   }
 
-  .module-link:focus-visible .module-card {
+  .module-card:focus-within {
     border-color: var(--fc-focus);
   }
 
@@ -221,35 +217,10 @@
     --domain-ink: light-dark(#5e467b, #e0c9ff);
   }
 
-  .module-link[data-domain='weather'] > .module-card { --fc-elevated: var(--fc-weather-surface); }
-
-  .module-orbit {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-end: 0;
-    display: none;
-    inline-size: 29%;
-    place-items: center;
-    overflow: hidden;
-    color: var(--fc-orbit-line);
-    background: radial-gradient(circle, color-mix(in srgb, currentColor 12%, transparent), transparent 63%),
-      repeating-radial-gradient(circle, transparent 0 17px, color-mix(in srgb, currentColor 29%, transparent) 18px 19px, transparent 20px 34px);
-    mask-image: linear-gradient(90deg, transparent, black 28%);
-    pointer-events: none;
-  }
-
-  .module-orbit svg {
-    padding: 0.5rem;
-    border-radius: 50%;
-    background-color: var(--fc-weather-surface);
-  }
-
-  @media (min-width: 48rem) {
-    .module-orbit { display: grid; }
-  }
+  [data-domain='weather'] > .module-card { --fc-elevated: var(--fc-weather-surface); }
 
   @media (hover: hover) {
-    .module-link:hover .module-card {
+    .module-card:has(.module-link:hover) {
       border-color: var(--fc-control);
       box-shadow: var(--fc-elevated-shadow);
     }

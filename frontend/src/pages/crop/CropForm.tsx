@@ -11,26 +11,28 @@ import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { useLocale } from '../../i18n/useLocale'
 import { blankCropDraft } from './cropFields'
-import type { CropDraft, FieldSnapshot } from './cropFields'
+import type { CropDraft, FieldSnapshot, ImportedCropFields } from './cropFields'
 import { cropPlace } from './cropCopy'
 
 const soilOptions = [...Object.keys(soilTypes), ...extraTextures]
 
-export function CropForm({ catalog, busy, draft, fields, farm, review, labConfirmed, onEdit, onConfirmLab, onAssess }: {
+export function CropForm({ catalog, busy, draft, imported, fields, farm, review, feedback, labConfirmed, onEdit, onConfirmLab, onAssess }: {
   catalog?: CropCatalog; busy: boolean; draft: CropDraft; fields: FieldSnapshot; farm: FarmProfile | null; review?: ReactNode
-  labConfirmed: boolean; onEdit: (draft: CropDraft) => void; onConfirmLab: (confirmed: boolean) => void; onAssess: () => void
+  feedback?: ReactNode; imported: ImportedCropFields
+  labConfirmed: boolean; onEdit: (patch: Partial<CropDraft>) => void; onConfirmLab: (confirmed: boolean) => void; onAssess: () => void
 }) {
   const { t, locale } = useLocale('crop')
   const { t: common } = useLocale()
   const [showError, setShowError] = useState(false)
   const phInput = useRef<HTMLInputElement>(null)
   const customInput = useRef<HTMLInputElement>(null)
-  const states = [...new Set(catalog?.crops.map(({ region }) => region.replace(/ plains$/, '')))]
+  const states = new Set(catalog?.crops.map(({ region }) => region.replace(/ plains$/, '')))
+  if (draft.state && draft.state !== 'other') states.add(draft.state)
   const months = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' })
   const error = showError && !fields.site ? fields.error : undefined
 
   function edit<K extends keyof CropDraft>(key: K, value: CropDraft[K]) {
-    onEdit({ ...draft, [key]: value, ...(key === 'state' ? { zone: '' } : {}) })
+    onEdit({ [key]: value, ...(key === 'state' ? { zone: '' } : {}) })
     setShowError(false)
   }
 
@@ -58,18 +60,18 @@ export function CropForm({ catalog, busy, draft, fields, farm, review, labConfir
         <fieldset className="min-w-0">
           <legend className="mb-3 flex items-center gap-2 text-sm font-bold"><Icon name="pin" className="size-4 text-action-ink" />{t('site_season')}</legend>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <Select label={t('state')} value={draft.state} onChange={(event) => edit('state', event.target.value)} helperText={!draft.state && farm?.state ? t('farm_field', { value: cropPlace(farm.state) }) : undefined}
-              options={[unknown, ...states.map((state) => ({ value: state, label: cropPlace(state) })),
+            <Select label={t('state')} value={draft.state} onChange={(event) => edit('state', event.target.value)} helperText={imported.state ? t('farm_field', { value: cropPlace(imported.state) }) : undefined}
+              options={[unknown, ...Array.from(states, (state) => ({ value: state, label: cropPlace(state) })),
                 { value: 'other', label: t('other_state') }]} />
             <Select label={t('season')} value={draft.season}
-              helperText={!draft.season && farm?.growing_season ? t('farm_field', { value: common('profile_value_' + farm.growing_season) }) : undefined}
+              helperText={imported.season ? t('farm_field', { value: common('profile_value_' + imported.season) }) : undefined}
               onChange={(event) => edit('season', event.target.value as CropDraft['season'])}
               options={[unknown, ...Object.entries(seasons).map(([value, label]) => ({ value, label: common('profile_value_' + value, { defaultValue: label }) }))]} />
             <Select label={t('planting_month')} value={draft.month} onChange={(event) => edit('month', event.target.value)}
               options={[unknown, ...Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: months.format(new Date(Date.UTC(2026, i, 1))) }))]} />
             {draft.state === 'other' && <Input ref={customInput} label={t('state_name')} value={draft.customState} maxLength={120}
               onChange={(event) => edit('customState', event.target.value)} error={error === 'state' ? t('invalid_state') : undefined} />}
-            {(draft.state === 'Tamil Nadu' || (!draft.state && farm?.state?.trim().toLowerCase() === 'tamil nadu')) && <Select label={t('site_zone')} value={draft.zone}
+            {draft.state === 'Tamil Nadu' && <Select label={t('site_zone')} value={draft.zone}
               onChange={(event) => edit('zone', event.target.value as CropDraft['zone'])}
               options={[unknown, { value: 'plains', label: t('plains') }, { value: 'hills', label: t('hills') }]}
               helperText={t('site_zone_help')} />}
@@ -85,7 +87,7 @@ export function CropForm({ catalog, busy, draft, fields, farm, review, labConfir
               options={[unknown, ...soilOptions.map((value) => ({
                 value,
                 label: value in soilTypes ? common('profile_value_' + value) : t('texture_' + value),
-              }))]} helperText={!draft.soil && farm?.soil_type ? t('farm_field', { value: common('profile_value_' + farm.soil_type) }) : t('soil_type_help')} />
+              }))]} helperText={imported.soil ? t('farm_field', { value: common('profile_value_' + imported.soil) }) : t('soil_type_help')} />
             <Select label={t('drainage')} value={draft.drainage} onChange={(event) => edit('drainage', event.target.value as CropDraft['drainage'])}
               options={[unknown, { value: 'yes', label: t('well_drained') }, { value: 'no', label: t('poor_drainage') }]}
               helperText={t('drainage_help')} />
@@ -102,6 +104,7 @@ export function CropForm({ catalog, busy, draft, fields, farm, review, labConfir
             <Button type="submit" loading={busy} loadingText={t('assessing')}>{t('assess')}<Icon name="forward" className="size-4" /></Button>
           </div>
         </div>
+        {feedback}
       </form>
     </Card>
   </section>

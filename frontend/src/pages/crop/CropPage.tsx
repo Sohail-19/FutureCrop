@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import type { ReadOptions } from '../../api/client'
 import { assessCropSite, getCropCatalog, getCropModelStatus } from '../../api/crop'
 import type { CropCatalog, CropSite } from '../../api/crop'
@@ -20,8 +21,10 @@ import { CropSoil } from './CropSoil'
 import { CropWeather } from './CropWeather'
 import { CropForm } from './CropForm'
 import { CropResults, SourceLinks } from './CropResults'
+import { useCropAssessment } from './cropAssessmentContext'
 import { cropPlace, cropText } from './cropCopy'
-import { blankCropDraft, readCropFields } from './cropFields'
+import { blankCropDraft, importCropFields, readCropFields } from './cropFields'
+import type { CropDraft, ImportedCropFields } from './cropFields'
 import './crop.css'
 
 function References({ request }: { request: ReturnType<typeof useApiRequest<CropCatalog>> }) {
@@ -72,30 +75,80 @@ function ModelAvailability() {
 }
 
 function CropWorkspace({ user }: { user: AuthUser | null }) {
+  const { t } = useLocale('crop')
+  const { hash } = useLocation()
+  const assessmentHeading = useRef<HTMLHeadingElement>(null)
+  const session = useCropAssessment()
+  const linkedAssessment = hash === '#crop-assessment-heading' ? session?.assessment : undefined
   const catalog = useApiRequest(getCropCatalog)
   const catalogData = catalog.state.status === 'success' ? catalog.state.data : undefined
   const [farm, setFarm] = useState<FarmProfile | null>(null)
-  const [draft, setDraft] = useState(blankCropDraft)
+  const [{ draft, imported }, setForm] = useState<{ draft: CropDraft; imported: ImportedCropFields }>(() => ({
+    draft: linkedAssessment?.draft ?? blankCropDraft, imported: {},
+  }))
   const [labConfirmed, setLabConfirmed] = useState(false)
-  const fields = useMemo(() => readCropFields(draft, farm, labConfirmed), [draft, farm, labConfirmed])
+  const fields = useMemo(() => readCropFields(draft, imported, farm, labConfirmed), [draft, imported, farm, labConfirmed])
   const [submitted, setSubmitted] = useState<CropSite>()
   const active = submitted === fields.site ? submitted : undefined
   const assessment = useApiRequest(useCallback((options: ReadOptions) =>
     active ? assessCropSite({ site: active }, options) : Promise.resolve(null), [active]))
   const assessmentBusy = !!active && assessment.state.status === 'loading'
+  const remember = session?.remember
+  const clear = session?.clear
+  const useFarm = useCallback((profile: FarmProfile | null) => {
+    clear?.()
+    setLabConfirmed(false)
+    setFarm(profile)
+    setForm(({ draft }) => ({ draft, imported: profile ? importCropFields(draft, profile) : {} }))
+  }, [clear])
+  const result = assessment.state.status === 'success' ? assessment.state.data : null
+  const outcome = active ? assessment.state.status : undefined
+  const restored = !submitted ? linkedAssessment : undefined
+  const focusAssessment = useCallback(() => {
+    assessmentHeading.current?.focus({ preventScroll: true })
+    assessmentHeading.current?.scrollIntoView?.({ block: 'start' })
+  }, [])
+
+  useEffect(() => {
+    if (active && result) remember?.({ draft, site: active, result })
+    if (outcome === 'success' || outcome === 'error') focusAssessment()
+  }, [active, draft, focusAssessment, outcome, remember, result])
+
+  useEffect(() => { if (hash === '#crop-assessment-heading') focusAssessment() }, [focusAssessment, hash])
 
   function assess() {
     if (!fields.site || assessmentBusy) return
+    clear?.()
     if (active) assessment.refresh()
     else setSubmitted(fields.site)
   }
 
+  function editFields(patch: Partial<CropDraft>) {
+    clear?.()
+    setForm(({ draft, imported }) => {
+      const remaining = { ...imported }
+      // An explicit edit, including "Unknown", replaces the saved default for that field.
+      if ('state' in patch) delete remaining.state
+      if ('season' in patch) delete remaining.season
+      if ('soil' in patch) delete remaining.soil
+      return { draft: { ...draft, ...patch }, imported: remaining }
+    })
+  }
+
   return <div className="grid gap-6">
     <CropForm catalog={catalogData} farm={farm} busy={assessmentBusy}
-      draft={draft} fields={fields} labConfirmed={labConfirmed} onEdit={setDraft} onConfirmLab={setLabConfirmed} onAssess={assess}
-      review={user && <CropFarm user={user} farm={farm} onUse={(profile) => { setLabConfirmed(false); setFarm(profile) }} />} />
+      draft={{ ...draft, ...imported }} imported={imported} fields={fields} labConfirmed={labConfirmed}
+      onEdit={editFields}
+      onConfirmLab={(value) => { clear?.(); setLabConfirmed(value) }} onAssess={assess}
+      feedback={assessmentBusy ? <p role="status" className="text-sm text-muted">{t('assessing')}</p> : outcome &&
+        <a className="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-action-ink underline" href="#crop-assessment-heading"
+          onClick={(event) => { event.preventDefault(); focusAssessment() }}>
+          {t(outcome === 'error' ? 'assessment_view_error' : 'assessment_view_result')}
+        </a>}
+      review={user && <CropFarm user={user} applied={farm !== null} onUse={useFarm} />} />
     <CropWeather farm={farm} />
-    <CropResults request={assessment} submitted={!!active} outdated={!!submitted && !active} catalog={catalogData} />
+    <CropResults request={assessment} site={active} restored={restored} headingRef={assessmentHeading}
+      outdated={!!submitted && !active} catalog={catalogData} />
     <CropSoil fields={fields} />
     <section aria-labelledby="crop-catalog-title"><References request={catalog} /></section>
     <ModelAvailability />
