@@ -9,9 +9,12 @@ import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/Spinner'
 import { useApiRequest } from '../../hooks/useApiRequest'
 import { useLocale } from '../../i18n/useLocale'
+import { uniquePlaceParts } from '../weather/weatherFormatting'
+import { cropPlace } from './cropCopy'
+import type { ImportedCropFields } from './cropFields'
 
-export function CropFarm({ user, applied, onUse }: {
-  user: AuthUser; applied: boolean; onUse: (profile: FarmProfile | null) => void
+export function CropFarm({ user, applied, imported, onUse }: {
+  user: AuthUser; applied: boolean; imported: ImportedCropFields; onUse: (profile: FarmProfile | null) => void
 }) {
   const { t, locale } = useLocale('crop')
   const { t: common } = useLocale()
@@ -21,12 +24,13 @@ export function CropFarm({ user, applied, onUse }: {
   const data = review && state.status === 'success' ? state.data : null
   useEffect(() => { if (data) onUse(data) }, [data, onUse])
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 })
-  const location = [data?.locality, data?.district, data?.state].filter(Boolean).join(', ')
-  return <div className="mb-4 grid gap-3 rounded-control border border-line bg-surface p-3 text-sm">
+  const location = uniquePlaceParts(data?.locality, data?.district, data?.state ? cropPlace(data.state) : undefined).join(', ')
+  const importedLabels = Object.keys(imported).map((key) => t(key === 'soil' ? 'soil_type' : key))
+  return <div className="mb-4 grid gap-2 rounded-control border border-line bg-surface p-3 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="font-bold">{t('source_farm_profile')}</p>
-      {!review && <Button variant="outline" onClick={() => setReview(true)}>{t('farm_review_action')}</Button>}
-      {review && <Button variant="outline" onClick={() => { setReview(false); if (applied) onUse(null) }}>
+      {!review && <Button size="sm" variant="outline" onClick={() => setReview(true)}>{t('farm_review_action')}</Button>}
+      {review && <Button size="sm" variant="ghost" onClick={() => { setReview(false); if (applied) onUse(null) }}>
         {applied ? t('farm_remove_action') : common('cancel')}
       </Button>}
     </div>
@@ -34,7 +38,13 @@ export function CropFarm({ user, applied, onUse }: {
     {review && (state.status === 'loading' ? <Spinner label={t('farm_loading')} /> :
       state.status === 'error' ? <ApiErrorState heading={t('farm_error')} error={state.error} onRetry={retry} retryLabel={t('advanced_retry')} /> :
         data ? <div className="grid gap-2">
-          <dl className="grid gap-2 sm:grid-cols-2">
+          {applied && <div role="status" className="rounded-control bg-elevated px-3 py-2">
+            <p className="font-semibold">{t('farm_applied')}</p>
+            <p className="text-muted">{importedLabels.length > 0
+              ? t('farm_imported_fields', { fields: new Intl.ListFormat(locale).format(importedLabels) })
+              : t('farm_no_current_defaults')}</p>
+          </div>}
+          <dl className="grid gap-2 border-t border-line pt-2 sm:grid-cols-2 xl:grid-cols-3">
             <div><dt className="text-muted">{t('farm_location')}</dt><dd className="wrap-anywhere">{location ||
               (data.coordinates ? t('farm_coordinates_saved') : t('unknown'))}</dd></div>
             <div><dt className="text-muted">{t('soil_type')}</dt><dd>{data.soil_type ? common('profile_value_' + data.soil_type) : t('unknown')}</dd></div>
@@ -50,7 +60,6 @@ export function CropFarm({ user, applied, onUse }: {
             })}
           </dl>
           <p className="text-muted">{t('farm_apply_help')}</p>
-          {applied && <p role="status" className="font-semibold">{t('farm_applied')}</p>}
         </div> : <p role="status">{t('farm_missing')}</p>)}
   </div>
 }

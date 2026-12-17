@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import type { ReadOptions } from '../../api/client'
 import { assessCropSite, getCropCatalog, getCropModelStatus } from '../../api/crop'
 import type { CropCatalog, CropSite } from '../../api/crop'
@@ -34,17 +34,20 @@ function References({ request }: { request: ReturnType<typeof useApiRequest<Crop
     {state.status === 'loading' ? <Spinner label={t('loading_catalog')} /> :
       state.status === 'error' ? <ApiErrorState heading={t('catalog_error')} error={state.error} onRetry={retry} retryLabel={t('retry_catalog')} /> :
         <>
-          <p className="mb-3 text-sm text-muted">{t('catalog_help')}</p>
+          <div className="mb-3 flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm text-muted">
+            <p>{t('catalog_help')}</p>
+            <p className="wrap-anywhere">{t('rule_version', { version: state.data.reference_version })}</p>
+          </div>
           <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {state.data.crops.map((entry) => <li key={entry.crop} className="min-w-0">
               <details className="rounded-control border border-line bg-surface px-3">
-                <summary className="min-h-11 cursor-pointer rounded-control py-3 text-sm font-bold text-action-ink">
+                <summary className="min-h-11 cursor-pointer rounded-control py-3 text-sm font-bold text-action-ink wrap-anywhere">
                   {t('crop_' + entry.crop)} <span className="ms-1 font-normal text-muted">{cropPlace(entry.region)}</span>
                 </summary>
                 <dl className="grid gap-2 pb-3 text-sm">
                   {(['season', 'soils', 'temperature', 'water', 'limitation'] as const).map((field) =>
                     <div key={field}><dt className="font-bold">{t('reference_label_' + field)}</dt>
-                      <dd className="text-muted">{cropText(entry, field, entry[field])}</dd></div>)}
+                      <dd className="text-muted wrap-anywhere">{cropText(entry, field, entry[field])}</dd></div>)}
                 </dl>
                 <div className="pb-3"><SourceLinks sources={entry.sources} /></div>
               </details>
@@ -79,7 +82,10 @@ function CropWorkspace({ user }: { user: AuthUser | null }) {
   const { hash } = useLocation()
   const assessmentHeading = useRef<HTMLHeadingElement>(null)
   const session = useCropAssessment()
-  const linkedAssessment = hash === '#crop-assessment-heading' ? session?.assessment : undefined
+  const atAssessment = hash === '#crop-assessment-heading'
+  const [reviewingSession, setReviewingSession] = useState(atAssessment)
+  if (atAssessment && !reviewingSession) setReviewingSession(true)
+  const linkedAssessment = (reviewingSession || atAssessment) ? session?.assessment : undefined
   const catalog = useApiRequest(getCropCatalog)
   const catalogData = catalog.state.status === 'success' ? catalog.state.data : undefined
   const [farm, setFarm] = useState<FarmProfile | null>(null)
@@ -145,8 +151,8 @@ function CropWorkspace({ user }: { user: AuthUser | null }) {
           onClick={(event) => { event.preventDefault(); focusAssessment() }}>
           {t(outcome === 'error' ? 'assessment_view_error' : 'assessment_view_result')}
         </a>}
-      review={user && <CropFarm user={user} applied={farm !== null} onUse={useFarm} />} />
-    <CropWeather farm={farm} />
+      review={user && <CropFarm user={user} applied={farm !== null} imported={imported} onUse={useFarm} />} />
+    <CropWeather farm={farm} site={fields.site} />
     <CropResults request={assessment} site={active} restored={restored} headingRef={assessmentHeading}
       outdated={!!submitted && !active} catalog={catalogData} />
     <CropSoil fields={fields} />
@@ -163,13 +169,14 @@ export function CropPage({ module }: { module: ModuleNavigationItem }) {
     <div data-domain="crop" className="min-w-0">
       <BackToDashboard />
       <ModulePageIntro module={module} description={t('overview_description')} summary={t('overview_scope')} />
-      <nav aria-label={t('jump_to_section')} className="mb-4 flex flex-wrap gap-x-3 gap-y-1 text-sm font-semibold text-action-ink">
+      <nav aria-label={t('jump_to_section')} className="mb-4 flex flex-wrap gap-x-4 border-y border-line px-1 text-sm font-semibold text-action-ink">
         {([
           ['crop-fields', 'field_conditions'], ['crop-weather-title', 'weather_title'],
           ['crop-assessment-heading', 'suitability_assessment'], ['crop-compare-heading', 'compare_crops'],
           ['crop-soil-title', 'soil_health_title'], ['crop-fertilizer-title', 'fert_title'],
           ['crop-catalog-title', 'catalog_title'],
-        ] as const).map(([id, label]) => <a key={id} className="inline-flex min-h-11 items-center underline underline-offset-4" href={'#' + id}>{t(label)}</a>)}
+        ] as const).map(([id, label]) => <Link key={id} className="inline-flex min-h-11 items-center rounded-control underline underline-offset-4"
+          to={{ hash: '#' + id }}>{t(label)}</Link>)}
       </nav>
       <CropWorkspace key={user ? 'account:' + user.uid : 'guest'} user={user} />
     </div>

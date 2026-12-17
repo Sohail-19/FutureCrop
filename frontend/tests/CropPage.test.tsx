@@ -12,6 +12,8 @@ import { ThemeToggle } from '../src/components/ui/ThemeToggle'
 import { i18n } from '../src/i18n'
 import { moduleNavigation } from '../src/navigation/modules'
 import { CropPage } from '../src/pages/crop/CropPage'
+import { WeatherLocationProvider } from '../src/pages/weather/WeatherLocationProvider'
+import { weatherLocationSessionKey } from '../src/pages/weather/weatherLocationSession'
 import { ThemeProvider } from '../src/theme/ThemeProvider'
 import { deferred, errorEnvelope, jsonResponse, mockFetch, registryModules, sentinel } from './fixtures/api'
 import { forecastFixture } from './fixtures/weather'
@@ -21,7 +23,9 @@ import { cropCatalogFixture, cropModelFixture, haryanaAssessmentFixture, punjabA
 const crop = moduleNavigation.find((module) => module.id === 'crop')!
 
 function page(auth: AuthState = { status: 'unconfigured' }) {
-  return (<ThemeProvider><LanguageToggle /><ThemeToggle /><MemoryRouter><AuthContext.Provider value={auth}><CropPage module={crop} /></AuthContext.Provider></MemoryRouter></ThemeProvider>)
+  return (<ThemeProvider><LanguageToggle /><ThemeToggle /><MemoryRouter><AuthContext.Provider value={auth}>
+    <WeatherLocationProvider><CropPage module={crop} /></WeatherLocationProvider>
+  </AuthContext.Provider></MemoryRouter></ThemeProvider>)
 }
 
 function renderPage(auth?: AuthState) { return render(page(auth)) }
@@ -41,6 +45,7 @@ function services(assess: (request: Request) => Promise<Response> = async () => 
 
 beforeEach(async () => {
   localStorage.clear()
+  sessionStorage.clear()
   await i18n.changeLanguage('en')
 })
 
@@ -124,11 +129,14 @@ test('the Haryana submission shows loading, then focuses the valid partial resul
   const result = within(screen.getByRole('region', { name: 'Suitability assessment' }))
   expect(heading).toHaveFocus()
   expect(scroll).toHaveBeenCalledWith({ block: 'start' })
-  expect(heading).toHaveClass('scroll-mt-40')
   expect(result.getByText('No comparable ranking')).toBeVisible()
-  expect(result.getByText('Assessed field · Haryana · Rabi · December')).toBeVisible()
+  expect(result.getByText('Assessed field')).toBeVisible()
+  expect(result.getByText('Haryana', { selector: 'dd' })).toBeVisible()
+  expect(result.getByText('Rabi', { selector: 'dd' })).toBeVisible()
+  expect(result.getByText('December', { selector: 'dd' })).toBeVisible()
   expect(result.getByText(/reviewed Haryana mustard calendar lists October/, { selector: 'li' })).toBeVisible()
   expect(result.getByText(/mustard reference uses sandy loam/, { selector: 'li' })).toBeVisible()
+  expect(result.getByRole<HTMLAnchorElement>('link', { name: 'Field conditions' }).hash).toBe('#crop-fields')
   expect(result.queryByRole('meter')).not.toBeInTheDocument()
   expect(ph).toHaveValue('6')
 })
@@ -147,6 +155,10 @@ test('the supported Punjab inputs show the reviewed wheat result and retain the 
   const ranked = await screen.findByRole('region', { name: 'Ranked crop matches' })
   expect(ranked).toHaveTextContent('Wheat')
   expect(within(ranked).getByRole('meter')).toHaveAttribute('value', '100')
+  expect(ranked).toHaveTextContent('4 of 4 weighted factors checked')
+  expect(ranked).toHaveTextContent(/does not predict yield/)
+  expect(ranked).toHaveTextContent(/Only one crop could be ranked/)
+  expect(ranked).not.toHaveTextContent('Rank 1')
   expect(screen.getByRole('heading', { name: 'Suitability assessment' })).toHaveFocus()
   expect(screen.getByRole('combobox', { name: 'State' })).toHaveValue('Punjab')
   const request = fetch.mock.calls.map(([call]) => call).find(({ url }) => url.endsWith('/crop/suitability'))!
@@ -297,6 +309,7 @@ test('loads weather on selection and shows attribution and expiry without sendin
   await user.click(screen.getByRole('button', { name: 'Use coordinates' }))
   const weather = screen.getByRole('region', { name: 'Weather context' })
   expect(await within(weather).findByRole('link', { name: 'Open-Meteo' })).toHaveAttribute('href', 'https://open-meteo.com/')
+  expect(within(weather).getByText(/cannot be matched from the available details/)).toBeVisible()
   expect(within(weather).getByText(/cannot establish seasonal rainfall/)).toBeVisible()
   expect(within(weather).getByText('64%')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Assess suitability' }))
@@ -310,6 +323,32 @@ test('loads weather on selection and shows attribution and expiry without sendin
   await user.click(screen.getByRole('button', { name: 'हिंदी' }))
   expect(within(weather).getByText('पूर्वानुमान की अवधि समाप्त')).toBeVisible()
   expect(fetch).toHaveBeenCalledTimes(requests)
+})
+
+test('a restored tab weather selection is available in Crop only after an explicit choice', async () => {
+  const coordinates = { latitude: 25.59, longitude: 85.13 }
+  const entry = { owner: null, choice: { kind: 'manual', coordinates } }
+  sessionStorage.setItem(weatherLocationSessionKey, JSON.stringify(entry))
+  let forecasts = 0
+  services(undefined, async (request, path) => {
+    expect(path.endsWith('/weather/forecast')).toBe(true)
+    expect(request.headers.get('Authorization')).toBeNull()
+    forecasts += 1
+    const forecast = forecastFixture(coordinates)
+    forecast.cache.expires_at = new Date(Date.now() + 300_000).toISOString()
+    return jsonResponse(forecast)
+  })
+  const user = userEvent.setup()
+  renderPage()
+  const weather = within(screen.getByRole('region', { name: 'Weather context' }))
+  await user.click(weather.getByRole('button', { name: 'Use current weather' }))
+  expect(forecasts).toBe(0)
+  await user.click(weather.getByRole('button', { name: 'Use selected AgriWeather location' }))
+  expect(await weather.findByText('31 °C')).toBeVisible()
+  expect(forecasts).toBe(1)
+  await user.click(weather.getByRole('button', { name: 'Clear weather context' }))
+  expect(JSON.parse(sessionStorage.getItem(weatherLocationSessionKey)!)).toEqual(entry)
+  expect(screen.getByRole('combobox', { name: 'State' })).toHaveValue('')
 })
 
 const session = {
@@ -378,6 +417,9 @@ test('reviews saved farm values, preserves manual overrides, and clears the priv
   await user.click(screen.getByRole('button', { name: 'Use current weather' }))
   await user.click(screen.getByRole('button', { name: 'Use saved farm location' }))
   expect(await screen.findByRole('link', { name: 'Open-Meteo' })).toBeVisible()
+  const weather = within(screen.getByRole('region', { name: 'Weather context' }))
+  expect(weather.getByText('Forecast is for a different state')).toBeVisible()
+  expect(weather.getByText('The forecast is for Tamil Nadu and the field conditions are for Punjab.')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Assess suitability' }))
   await screen.findByRole('region', { name: 'Ranked crop matches' })
   expect(bodies[0]).toMatchObject({ site: {
@@ -478,6 +520,9 @@ test('compares selected results and identifies an unsupported area with a maximu
   await user.click(wheat)
   await user.click(within(region).getByRole('checkbox', { name: 'Maize' }))
   expect(await within(region).findByRole('status')).toHaveTextContent(/outside the area covered/)
+  expect(within(region).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Wheat', 'Maize'])
+  expect(within(region).getByText('Score unavailable')).toBeVisible()
+  expect(within(region).getAllByRole('meter')).toHaveLength(1)
   await user.click(within(region).getByRole('checkbox', { name: 'Potato' }))
   expect(within(region).getByRole('checkbox', { name: 'Rice' })).toBeDisabled()
   await user.click(wheat)

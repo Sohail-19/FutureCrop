@@ -280,7 +280,7 @@
   "dashboard_forecast_location": "Forecast location",
   "dashboard_reviewed_matches": "Latest crop assessment this session",
   "dashboard_crop_reference": "Rule-based reference {{version}}. Scores describe how well the supplied conditions match the reference.",
-  "dashboard_crop_help": "Review your saved field conditions and complete a suitability assessment in Crop Intelligence. Validated results will appear here for this session.",
+  "dashboard_crop_help": "Check your field conditions against reviewed crop references. Results appear here for this session after you run an assessment.",
   "dashboard_loading_market": "Loading mandi reports",
   "dashboard_market_unavailable": "Mandi reports unavailable",
   "dashboard_no_market_reports": "No reports were returned for this view. Open Market Intelligence to try a different filter.",

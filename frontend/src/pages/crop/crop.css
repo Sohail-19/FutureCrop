@@ -17,14 +17,21 @@
 
 .crop-score-meter::-webkit-meter-optimum-value {
   border-radius: 999px;
-  background: var(--color-primary);
+  background: var(--domain-ink, var(--color-primary));
 }
 
 .crop-score-meter::-moz-meter-bar {
   border-radius: 999px;
-  background: var(--color-primary);
+  background: var(--domain-ink, var(--color-primary));
 }
 
 .crop-rank-card {
-  border-inline-start: 3px solid var(--color-primary);
+  border-inline-start: 3px solid var(--domain-ink, var(--color-primary));
+}
+
+@media (min-width: 48rem) {
+  .crop-comparison-item {
+    grid-row: span 5;
+    grid-template-rows: subgrid;
+  }
 }

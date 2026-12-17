@@ -1,8 +1,10 @@
 import { useCallback, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router'
 import type { ReadOptions } from '../../api/client'
 import { cropIds, member } from '../../api/crop'
 import type { CropId } from '../../api/crop'
+import { soilTypes } from '../../api/profiles'
 import { getFertilizerAdvice, getSoilHealth, growthStages, nutrientBases, nutrientMethods, nutrients, nutrientUnits, phMethods } from '../../api/cropSoil'
 import type { GrowthStage, Nutrient, NutrientReading, SoilFinding, SoilHealthInput } from '../../api/cropSoil'
 import { ApiErrorState } from '../../components/shared/ApiErrorState'
@@ -31,7 +33,7 @@ const statusVariant = {
 const units = { kg_ha: 'kg/ha', mg_kg: 'mg/kg', ppm: 'ppm', ph: 'pH' } as const
 
 function MessageList({ copy, name, items }: { copy: Translated; name: string; items: string[] }) {
-  return items.length > 0 && <ul className="grid list-disc gap-1 ps-4 text-sm">{items.map((item, index) =>
+  return items.length > 0 && <ul className="grid list-disc gap-1 ps-4 text-sm wrap-anywhere">{items.map((item, index) =>
     <li key={item}>{cropText(copy, name + '.' + index, item)}</li>)}</ul>
 }
 
@@ -45,13 +47,13 @@ function FindingList({ findings, compact = false }: { findings: SoilFinding[]; c
         typeof item.value === 'boolean' ? t(item.value ? 'well_drained' : 'poor_drainage') :
         typeof item.value === 'string' ? t('texture_' + item.value, { defaultValue: common('profile_value_' + item.value) }) : null
       const unit = item.unit === 'unknown' ? t('soil_unit_unknown') : item.unit && units[item.unit]
-      return <li key={item.property} className="min-w-0 rounded-control border border-line p-3 text-sm">
+      return <li key={item.property} className="min-w-0 rounded-control border border-line bg-surface p-3 text-sm wrap-anywhere">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <p className="font-bold">{t('soil_' + item.property)}</p>
           <Badge variant={statusVariant[item.status]}>{t('soil_status_' + item.status)}</Badge>
         </div>
         {value !== null && <p className="my-1 flex flex-wrap gap-x-2">
-          <span className="font-semibold">{value} {unit}</span>
+          <span className="font-semibold tabular-nums">{value} {unit}</span>
           {item.source && <span className="text-muted">{t('source_' + item.source)}</span>}
         </p>}
         {item.basis && <p className="text-muted">{t('soil_basis_' + item.basis)}</p>}
@@ -63,6 +65,30 @@ function FindingList({ findings, compact = false }: { findings: SoilFinding[]; c
       </li>
     })}
   </ul>
+}
+
+function FieldSoilSummary({ site }: { site: NonNullable<FieldSnapshot['site']> }) {
+  const { t, locale } = useLocale('crop')
+  const { t: common } = useLocale()
+  const type = site.soil_type
+  const ph = site.soil_ph
+  const drainage = site.well_drained
+  const number = new Intl.NumberFormat(locale, { maximumSignificantDigits: 16 })
+  return <div className="rounded-control border border-line bg-elevated p-3">
+    <p className="mb-2 text-sm font-semibold">{t('soil_field_values')}</p>
+    <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+      <div><dt className="text-muted">{t('laboratory_ph')}</dt>
+        <dd className="font-semibold tabular-nums">{ph ? number.format(ph.value) : t('unknown')}</dd>
+        {ph && <dd className="text-xs text-muted">{t('source_' + ph.source)}</dd>}</div>
+      <div><dt className="text-muted">{t('soil_type')}</dt>
+        <dd className="font-semibold wrap-anywhere">{type
+          ? Object.hasOwn(soilTypes, type.value) ? common('profile_value_' + type.value) : t('texture_' + type.value)
+          : t('unknown')}</dd></div>
+      <div><dt className="text-muted">{t('drainage')}</dt>
+        <dd className="font-semibold wrap-anywhere">{drainage ? t(drainage.value ? 'well_drained' : 'poor_drainage') : t('unknown')}</dd></div>
+    </dl>
+    <p className="mt-2 text-xs text-muted">{t('soil_lab_boundary')}</p>
+  </div>
 }
 
 export function CropSoil({ fields }: { fields: FieldSnapshot }) {
@@ -134,9 +160,10 @@ export function CropSoil({ fields }: { fields: FieldSnapshot }) {
       <Card header={<h2 className="text-xl font-bold" id="crop-soil-title" tabIndex={-1}>{t('soil_health_title')}</h2>}>
         <div className="grid gap-4">
           <p className="text-sm text-muted">{t('soil_health_help')}</p>
+          {fields.site && <FieldSoilSummary site={fields.site} />}
           {!fields.site && <p className="text-sm font-semibold" role="status">{t('field_input_invalid')}</p>}
           <form aria-labelledby="crop-soil-title" onSubmit={analyze} className="grid gap-4">
-            <Select label={t('soil_ph_method_label')} value={phMethod} helperText={t('soil_ph_method_help')}
+            <Select label={t('soil_ph_method_label')} value={phMethod} helperText={t('soil_ph_method_help')} className="max-w-md"
               onChange={(event) => {
                 if (member(phMethods, event.target.value)) setPhMethod(event.target.value)
                 clearResults()
@@ -177,7 +204,10 @@ export function CropSoil({ fields }: { fields: FieldSnapshot }) {
             soilData && <div className="grid gap-3">
               <p role="status" className="sr-only">{t('soil_result_ready')}</p>
               <FindingList findings={soilData.findings} />
-              <MessageList copy={soilData} name="next_steps" items={soilData.next_steps} />
+              {soilData.next_steps.length > 0 && <div className="rounded-control border border-line bg-elevated p-3">
+                <h3 className="mb-1 text-sm font-semibold">{t('field_checks')}</h3>
+                <MessageList copy={soilData} name="next_steps" items={soilData.next_steps} />
+              </div>}
               <details className="rounded-control border border-line px-3">
                 <summary className="min-h-11 cursor-pointer py-3 font-semibold text-action-ink">{t('sources')}</summary>
                 <SourceLinks sources={soilData.sources} />
@@ -190,7 +220,7 @@ export function CropSoil({ fields }: { fields: FieldSnapshot }) {
       <Card header={<h2 className="text-xl font-bold" id="crop-fertilizer-title" tabIndex={-1}>{t('fert_title')}</h2>}>
         <div className="grid gap-4">
           <p className="text-sm text-muted">{t('fert_help')}{' '}
-            <a href="#crop-weather-title" className="font-semibold text-action-ink underline underline-offset-4">{t('fert_weather_link')}</a>
+            <Link to={{ hash: '#crop-weather-title' }} className="inline-flex min-h-11 items-center rounded-control font-semibold text-action-ink underline underline-offset-4">{t('fert_weather_link')}</Link>
           </p>
           {!fields.site && <p className="text-sm font-semibold" role="status">{t('field_input_invalid')}</p>}
           <form aria-labelledby="crop-fertilizer-title" className="grid gap-3 sm:grid-cols-2" onSubmit={advise}>
@@ -215,8 +245,11 @@ export function CropSoil({ fields }: { fields: FieldSnapshot }) {
                 <Badge variant={fertilizerData.status === 'general_guidance' ? 'info' : 'warning'}>{t('fert_status_' + fertilizerData.status)}</Badge>
                 <p className="text-sm text-muted">{t('fert_scope', { region: cropPlace(fertilizerData.scope) })}</p>
               </div>
-              <MessageList copy={fertilizerData} name="guidance" items={fertilizerData.guidance} />
-              {fertilizerData.missing.length > 0 && <div><p className="font-bold">{t('missing_evidence')}</p>
+              {fertilizerData.guidance.length > 0 && <div className="rounded-control border border-line bg-elevated p-3">
+                <h3 className="mb-1 text-sm font-semibold">{t('field_checks')}</h3>
+                <MessageList copy={fertilizerData} name="guidance" items={fertilizerData.guidance} />
+              </div>}
+              {fertilizerData.missing.length > 0 && <div><h3 className="mb-1 text-sm font-bold">{t('missing_evidence')}</h3>
                 <MessageList copy={fertilizerData} name="missing" items={fertilizerData.missing} /></div>}
               {fertilizerData.soil_evidence.length > 0 && <details className="rounded-control border border-line px-3 pb-1">
                 <summary className="min-h-11 cursor-pointer py-3 font-semibold text-action-ink">{t('soil_evidence')}</summary>

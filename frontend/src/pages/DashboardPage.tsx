@@ -55,7 +55,7 @@ function DashboardWorkspace({ user, authStatus, registry: { state, retry } }: {
   const place = uniquePlaceParts(...farmParts, distinctState ? stateLabel ?? farm?.state : null).slice(1).join(', ')
   const content = {
     weather: <DashboardWeather farm={farmRequest} />,
-    crop: <DashboardCrop />,
+    crop: <DashboardCrop farm={farm} />,
     market: <DashboardMarket state={region?.[1]} stateLabel={stateLabel} waiting={waiting} crops={farm?.current_crops ?? []} />,
     schemes: <DashboardSchemes user={user} waiting={waiting} state={region?.[0]} stateLabel={stateLabel} />,
     assistant: <DashboardAssistant signedIn={!!user} />,

@@ -56,10 +56,11 @@ export function CropForm({ catalog, busy, draft, imported, fields, farm, review,
         <p className="mt-1 text-sm text-muted">{t('field_conditions_help')}</p></div>
     </div>}>
       {review}
-      <form aria-labelledby="crop-fields" noValidate onSubmit={submit} className="grid gap-5">
-        <fieldset className="min-w-0">
-          <legend className="mb-3 flex items-center gap-2 text-sm font-bold"><Icon name="pin" className="size-4 text-action-ink" />{t('site_season')}</legend>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <form aria-labelledby="crop-fields" noValidate onSubmit={submit} className="grid gap-4">
+        <p id="crop-optional-fields" className="text-sm text-muted">{t('missing_guidance')}</p>
+        <fieldset className="min-w-0 rounded-control border border-line px-3 pb-3 sm:px-4" aria-describedby="crop-optional-fields">
+          <legend className="px-1 text-sm font-bold"><span className="flex items-center gap-2"><Icon name="pin" className="size-4 shrink-0 text-action-ink" />{t('site_season')}</span></legend>
+          <div className="mt-1 grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <Select label={t('state')} value={draft.state} onChange={(event) => edit('state', event.target.value)} helperText={imported.state ? t('farm_field', { value: cropPlace(imported.state) }) : undefined}
               options={[unknown, ...Array.from(states, (state) => ({ value: state, label: cropPlace(state) })),
                 { value: 'other', label: t('other_state') }]} />
@@ -77,9 +78,9 @@ export function CropForm({ catalog, busy, draft, imported, fields, farm, review,
               helperText={t('site_zone_help')} />}
           </div>
         </fieldset>
-        <fieldset className="min-w-0 border-t border-line pt-3">
-          <legend className="pe-2 text-sm font-bold"><span className="flex items-center gap-2"><Icon name="soil" className="size-4 text-action-ink" />{t('soil_evidence')}</span></legend>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <fieldset className="min-w-0 rounded-control border border-line px-3 pb-3 sm:px-4">
+          <legend className="px-1 text-sm font-bold"><span className="flex items-center gap-2"><Icon name="soil" className="size-4 shrink-0 text-action-ink" />{t('soil_evidence')}</span></legend>
+          <div className="mt-1 grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <Input ref={phInput} label={t('laboratory_ph')} inputMode="decimal" autoComplete="off" maxLength={24} value={draft.ph}
               onChange={(event) => edit('ph', event.target.value)} helperText={!draft.ph && farm && farm.soil_measurements.ph !== null ? t('farm_field', { value: farm.soil_measurements.ph }) : t('ph_help')}
               error={error === 'ph' ? t('invalid_ph') : undefined} />
@@ -92,17 +93,14 @@ export function CropForm({ catalog, busy, draft, imported, fields, farm, review,
               options={[unknown, { value: 'yes', label: t('well_drained') }, { value: 'no', label: t('poor_drainage') }]}
               helperText={t('drainage_help')} />
           </div>
-          {!draft.ph && farm && farm.soil_measurements.ph !== null && <label className="mt-2 flex min-h-11 w-fit items-center gap-2 text-sm">
-            <input type="checkbox" checked={labConfirmed} onChange={(event) => onConfirmLab(event.target.checked)} />
+          {!draft.ph && farm && farm.soil_measurements.ph !== null && <label className="mt-2 flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-control border border-line bg-elevated px-3 py-2 text-sm wrap-anywhere">
+            <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={labConfirmed} onChange={(event) => onConfirmLab(event.target.checked)} />
             {t('farm_confirm_lab')}
           </label>}
         </fieldset>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-          <p className="text-sm text-muted">{t('missing_guidance')}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => { onEdit(blankCropDraft); onConfirmLab(false); setShowError(false) }}>{t('reset')}</Button>
-            <Button type="submit" loading={busy} loadingText={t('assessing')}>{t('assess')}<Icon name="forward" className="size-4" /></Button>
-          </div>
+        <div className="grid gap-2 border-t border-line pt-3 min-[28rem]:flex min-[28rem]:flex-wrap">
+          <Button type="submit" loading={busy} loadingText={t('assessing')}>{t('assess')}<Icon name="forward" className="size-4" /></Button>
+          <Button className="justify-self-start" variant="ghost" onClick={() => { onEdit(blankCropDraft); onConfirmLab(false); setShowError(false) }}>{t('reset')}</Button>
         </div>
         {feedback}
       </form>

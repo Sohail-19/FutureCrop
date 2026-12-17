@@ -1,22 +1,20 @@
-import { useCallback } from 'react'
-import { getWeatherAdvisories } from '../../api/advisories'
-import type { ReadOptions } from '../../api/client'
 import type { Coordinates } from '../../api/weather'
 import { ApiErrorState } from '../../components/shared/ApiErrorState'
 import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/Spinner'
-import { useApiRequest } from '../../hooks/useApiRequest'
 import { useLocale } from '../../i18n/useLocale'
 import { AdvisoryCard } from '../weather/WeatherAdvisories'
 import { useForecastExpired } from '../weather/useForecastExpired'
+import { useSelectedWeatherRead } from '../weather/useSelectedWeatherRead'
+import type { createSelectedWeatherReads } from '../weather/useSelectedWeatherRead'
 import { forecastTimes } from '../weather/weatherFormatting'
 
-export default function CropWeatherTiming({ location, retrievedAt }: { location: Coordinates; retrievedAt: string }) {
+export default function CropWeatherTiming({ location, retrievedAt, read }: {
+  location: Coordinates; retrievedAt: string; read: ReturnType<typeof createSelectedWeatherReads>['advisories']
+}) {
   const { t, locale } = useLocale('crop')
   const { t: weather } = useLocale('weather')
-  const { latitude, longitude } = location
-  const { state, retry, refresh } = useApiRequest(useCallback((options: ReadOptions) =>
-    getWeatherAdvisories({ latitude, longitude }, options), [latitude, longitude]))
+  const { state, retry, refresh } = useSelectedWeatherRead(location, read.read, read.clear)
   const data = state.status === 'success' ? state.data : undefined
   const expired = useForecastExpired(data?.cache.expires_at)
   if (state.status === 'loading') return <Spinner label={t('weather_loading_timing')} />

@@ -5,6 +5,11 @@ export function assessmentBlockers(item: CropAssessment) {
     (status === 'missing_input' || status === 'incompatible_input'))
 }
 
+export function fieldEvidenceToReview(item: CropAssessment) {
+  if (item.status === 'outside_reference_scope') return []
+  return [...assessmentBlockers(item), ...item.factors.filter(({ name, status }) => name !== 'location' && status === 'outside_reference')]
+}
+
 export function rankingExplanation(data: SuitabilityResponse) {
   if (data.ranking_status === 'different_evidence_coverage') return 'different_coverage_help'
   if (data.assessments.every(({ status }) => status === 'outside_reference_scope')) return 'ranking_no_regional_scope'
