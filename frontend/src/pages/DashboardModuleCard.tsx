@@ -22,8 +22,8 @@ export function DashboardModuleCard({ module, metadata, loading, children }: {
 
   return (
     <li className={`min-w-0 ${featured ? 'md:col-span-2' : ''}`} data-domain={id}>
-      <Card surface={featured ? 'elevated' : 'standard'} className="module-card relative h-full overflow-hidden">
-        <article aria-labelledby={`${id}-title`} className="relative grid min-w-0 content-start gap-4">
+      <Card surface={featured ? 'elevated' : 'standard'} className="module-card relative overflow-hidden">
+        <article aria-labelledby={`${id}-title`} className="relative grid min-w-0 content-start gap-3">
           <Link to={path} aria-labelledby={`${id}-title`} aria-describedby={summary}
             className="module-link group grid min-h-11 min-w-0 gap-2 rounded-control">
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -38,7 +38,7 @@ export function DashboardModuleCard({ module, metadata, loading, children }: {
               <div id={`${id}-count`} className="text-xs font-semibold text-muted">
                 {metadata ? t('approved_feature_count', { count: metadata.planned_features }) : loading ? <Skeleton className="h-3 w-20" /> : t('module_details_unavailable')}
               </div>
-              <span className="module-action inline-flex items-center gap-2 text-sm font-semibold group-hover:underline">
+              <span className="module-action inline-flex min-w-0 items-center gap-1.5 text-sm font-semibold wrap-anywhere group-hover:underline">
                 {t('view_module')} <Icon name="forward" className="size-4" />
               </span>
             </div>

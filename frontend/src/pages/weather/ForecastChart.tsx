@@ -19,6 +19,9 @@ const dash = '6 4'
 export function ForecastChart({ points, label, comparisonLabel, unit, kind }: ChartSeries) {
   const { t } = useLocale('weather')
   const available = points.some(({ value, comparison }) => value !== null || comparison != null)
+  const readings = points.flatMap(({ value }) => value === null ? [] : [value])
+  const minimum = readings.length ? formatMetric(Math.min(...readings), unit) : undefined
+  const maximum = readings.length ? formatMetric(Math.max(...readings), unit) : undefined
   const data = points.map((point, index) => ({ ...point, index }))
   const unitDomain = unit === '%' ? [0, 100] as const : unit === '°C' ? ['auto', 'auto'] as const : [0, 'auto'] as const
 
@@ -34,6 +37,12 @@ export function ForecastChart({ points, label, comparisonLabel, unit, kind }: Ch
           {comparisonLabel} ({unit})
         </span>}
       </figcaption>
+      {minimum && maximum && <p className="mb-2 flex flex-wrap gap-x-2 text-sm text-muted">
+        <span className="font-semibold text-ink tabular-nums">{minimum === maximum ? minimum : t('forecast_value_range', { minimum, maximum })}</span>
+        {readings.length < points.length && <span>{t('forecast_readings_available', {
+          complete: weatherNumber(readings.length), total: weatherNumber(points.length),
+        })}</span>}
+      </p>}
       {available ? (
         <div className="weather-chart min-w-0">
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
@@ -66,8 +75,8 @@ export function ForecastChart({ points, label, comparisonLabel, unit, kind }: Ch
           </ResponsiveContainer>
         </div>
       ) : <p className="rounded-control border border-line bg-elevated p-4 text-sm text-muted">{t('no_data_available_for_this_period')}</p>}
-      <details className="mt-2 border-t border-line">
-        <summary className="w-fit cursor-pointer rounded-control py-2 text-sm font-semibold text-action-ink">{t('chart_table', { label: label.toLowerCase() })}</summary>
+      <details className="mt-2 min-w-0 border-t border-line">
+        <summary className="min-h-11 w-fit cursor-pointer rounded-control py-3 text-sm font-semibold text-action-ink wrap-anywhere">{t('chart_table', { label: label.toLowerCase() })}</summary>
         <table className="w-full table-fixed border-collapse text-start text-xs wrap-anywhere sm:text-sm">
           <caption className="sr-only">{t('chart_caption', { label })}</caption>
           <thead className="text-muted">

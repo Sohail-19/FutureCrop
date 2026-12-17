@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { answerLanguages, createConversation, deleteConversation, getAssistantAvailability, getConversation,
   renameConversation, sendAssistantQuestion } from '../../api/assistant'
-import type { AnswerLanguage, ChatMode, ChatReply, ChatToolInputs, ConversationSummary, SavedTurn } from '../../api/assistant'
+import type { AnswerLanguage, ChatToolInputs, ConversationSummary, SavedTurn } from '../../api/assistant'
 import { ApiError } from '../../api/errors'
 import { useAiAcknowledgment } from '../../auth/aiAcknowledgment'
 import { AiAcknowledgment } from '../../components/shared/AiAcknowledgment'
@@ -31,41 +31,43 @@ import { AssistantAnswer } from './AssistantAnswer'
 import { AssistantContext, AssistantHistory } from './AssistantHistory'
 import { useAssistantHistory } from './useAssistantHistory'
 import { assistantFailure } from './assistantFailure'
+import { useAssistantDraft } from './assistantDraft'
+import type { Turn } from './assistantDraft'
+import { assistantStarters, readDashboardStarter } from './assistantStarters'
+import type { DashboardStarter } from './assistantStarters'
 import './assistantLocale'
 import './assistant.css'
 
-const starters = [
-  ['starter_rice', 'crop'], ['starter_soil', 'soil'], ['starter_water', 'weather'], ['starter_prices', 'market'],
-] as const
 const sessionLimit = 30
 
-type Turn = { id: string; question: string; answer: ChatReply; review_citations?: string[];
-  request?: { language: AnswerLanguage; mode: ChatMode } }
 const savedTurn = (turn: SavedTurn): Turn => turn
 
-function AssistantConversation({ user }: { user: AuthUser }) {
+function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKey?: DashboardStarter }) {
   const { t, language: interfaceLanguage } = useLocale('assistant')
+  const { t: common } = useLocale()
   const { state, refresh } = useApiRequest(getAssistantAvailability)
   const { acknowledged: consent, acknowledge } = useAiAcknowledgment(user.uid)
+  const { draft: restored, remember } = useAssistantDraft()
+  const [starterConflict, setStarterConflict] = useState(() => restored ? starterKey : undefined)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const dock = useRef<HTMLFormElement>(null)
   const latest = useRef<HTMLDivElement>(null)
   const revealLatest = useRef(false)
   const refocusComposer = useRef(false)
-  const [answerLanguage, setAnswerLanguage] = useState<AnswerLanguage>('auto')
-  const [draft, setDraft] = useState('')
-  const [selected, setSelected] = useState<ConversationSummary | null>(null)
-  const [temporary, setTemporary] = useState(() => crypto.randomUUID())
-  const [farm, setFarm] = useState(false)
-  const [tools, setTools] = useState<ChatToolInputs>({})
-  const [before, setBefore] = useState<number | null>(null)
+  const [answerLanguage, setAnswerLanguage] = useState<AnswerLanguage>(() => restored?.answerLanguage ?? 'auto')
+  const [draft, setDraft] = useState(() => restored?.text ?? (starterKey ? common(starterKey) : ''))
+  const [selected, setSelected] = useState<ConversationSummary | null>(() => restored?.conversation ?? null)
+  const [temporary, setTemporary] = useState(() => restored?.temporary ?? crypto.randomUUID())
+  const [farm, setFarm] = useState(() => restored?.farm ?? false)
+  const [tools, setTools] = useState<ChatToolInputs>(() => restored?.tools ?? {})
+  const [before, setBefore] = useState<number | null>(() => restored?.before ?? null)
   const [historyBusy, setHistoryBusy] = useState(false)
   const [historyNotice, setHistoryNotice] = useState<string>()
   const getIdToken = useCallback(() => user.getIdToken(), [user])
   const history = useAssistantHistory(getIdToken)
   const historyRequest = useRef<AbortController | null>(null)
-  const uncertain = useRef<{ signature: string; id: string } | null>(null)
-  const [turns, setTurns] = useState<Turn[]>([])
+  const uncertain = useRef(restored?.uncertain ?? null)
+  const [turns, setTurns] = useState<Turn[]>(() => restored?.turns ?? [])
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState<string>()
   const active = useRef<AbortController | null>(null)
@@ -78,6 +80,12 @@ function AssistantConversation({ user }: { user: AuthUser }) {
   const availability = state.status === 'success' ? state.data : undefined
   const maxLength = availability?.max_input_chars ?? 512
   const canSend = availability?.status === 'configured' && consent && !pending && !historyBusy && (selected?.turn_count ?? turns.length) < (selected ? 24 : sessionLimit)
+
+  useLayoutEffect(() => {
+    // Retain only an unsent draft and the conversation it belongs to while visiting other workspaces.
+    remember(draft.trim() ? { text: draft, answerLanguage, conversation: selected, temporary,
+      turns, before, farm, tools, uncertain: uncertain.current } : undefined)
+  }, [answerLanguage, before, draft, farm, pending, remember, selected, temporary, tools, turns])
 
   useEffect(() => {
     const viewport = window.visualViewport
@@ -190,6 +198,7 @@ function AssistantConversation({ user }: { user: AuthUser }) {
     setTurns(messages)
     setBefore(cursor)
     setDraft('')
+    setStarterConflict(undefined)
     setFarm(false)
     setTools({})
     setNotice(undefined)
@@ -252,6 +261,7 @@ function AssistantConversation({ user }: { user: AuthUser }) {
     }
     const signature = JSON.stringify([question, language, mode])
     const id = retry?.id ?? (uncertain.current?.signature === signature ? uncertain.current.id : crypto.randomUUID())
+    if (!retry && selected) uncertain.current = { id, signature }
     try {
       const answer = await sendAssistantQuestion(question, language, id, getIdToken, {
         signal: controller.signal, timeoutMs: (availability.timeout_seconds + (selected || farm ? 45 : 15)) * 1000,
@@ -335,12 +345,12 @@ function AssistantConversation({ user }: { user: AuthUser }) {
             onChange={setTools} disabled={pending || historyBusy} />
         </AssistantContext>
         <section className="assistant-sidebar-section">
-          <h2 className="text-base font-bold">{t('starter_title')}</h2>
+          <h2 className="text-base font-bold">{common('starter_title')}</h2>
           <ul className="mt-2 grid gap-1.5">
-            {starters.map(([key]) => <li key={key}>
+            {assistantStarters.map((key) => <li key={key}>
               <button className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control border border-line px-2.5 py-1.5 text-start text-sm font-medium text-ink hover:bg-secondary-soft disabled:opacity-60"
-                type="button" disabled={pending || historyBusy} onClick={() => starter(t(key))}>
-                <span>{t(key)}</span><Icon name="forward" className="size-4 text-action-ink" />
+                type="button" disabled={pending || historyBusy} onClick={() => starter(common(key))}>
+                <span>{common(key)}</span><Icon name="forward" className="size-4 text-action-ink" />
               </button>
             </li>)}
           </ul>
@@ -371,6 +381,19 @@ function AssistantConversation({ user }: { user: AuthUser }) {
           </Alert></div>
         )}
         {historyBusy && <div className="mt-2"><Spinner label={t('history_loading')} /></div>}
+        {starterConflict && <div className="mt-2"><Alert heading={t('dashboard_draft_heading')} announcement="polite">
+          <p>{t('dashboard_draft_help')}</p>
+          <p className="mt-1 font-semibold">{common(starterConflict)}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => { setStarterConflict(undefined); composer.current?.focus() }}>
+              {t('dashboard_keep_draft')}
+            </Button>
+            <Button variant="outline" size="sm" disabled={pending || historyBusy}
+              onClick={() => { resetChat(null); starter(common(starterConflict)) }}>
+              {t('dashboard_replace_draft')}
+            </Button>
+          </div>
+        </Alert></div>}
         {before && selected && <Button size="sm" variant="ghost" className="self-start" disabled={historyBusy || pending}
           onClick={() => openSaved(selected.id, before)}>{t('older_turns')}</Button>}
         {!turns.length && <div className="assistant-welcome grid justify-items-center gap-2 text-center">
@@ -449,19 +472,28 @@ function AssistantConversation({ user }: { user: AuthUser }) {
 export function AssistantPage({ module }: { module: ModuleNavigationItem }) {
   const { t } = useLocale('assistant')
   const auth = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const starterKey = readDashboardStarter(location.state)
+  const user = auth.status === 'ready' ? auth.user : null
   const title = navigationText(module.path, module.name)
   useEffect(() => { document.title = title + ' | FutureCrop' }, [title])
+  useEffect(() => {
+    if (user && starterKey) void navigate({ pathname: location.pathname, search: location.search, hash: location.hash },
+      { replace: true, state: null })
+  }, [location.hash, location.pathname, location.search, navigate, starterKey, user])
   return (
     <div data-domain="assistant" className="min-w-0">
       <BackToDashboard />
       <ModulePageIntro module={module} summary={t('module_scope')} />
-      {auth.status === 'ready' && auth.user ? <AssistantConversation key={auth.user.uid} user={auth.user} />
+      {user ? <AssistantConversation key={user.uid} user={user} starterKey={starterKey} />
         : auth.status === 'loading' ? <Spinner label={t('checking')} />
         : <Card surface="elevated">
             {auth.status === 'ready' ? <>
               <h2>{t('sign_in_heading')}</h2>
               <p className="mb-2 text-sm text-muted">{t('sign_in_message')}</p>
-              <Link state={{ returnTo: '/assistant' }} to="/login" className="inline-flex min-h-11 items-center font-semibold text-action-ink underline">{t('sign_in')}</Link>
+              <Link state={{ returnTo: '/assistant', assistantStarter: starterKey }} replace={!!starterKey}
+                to="/login" className="inline-flex min-h-11 items-center font-semibold text-action-ink underline">{t('sign_in')}</Link>
             </> : <Alert variant="warning">{t('auth_unavailable')}</Alert>}
           </Card>}
     </div>

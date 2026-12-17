@@ -46,7 +46,7 @@ test('the Dashboard uses Weather-first order and balanced theme-invariant bento 
     expect(difference).toBeLessThan(0.6)
     const blur = width < 768 ? 8 : width < 1024 ? 12 : 16
     await expect(page.locator('.registry-glass')).toHaveCSS('backdrop-filter', `blur(${blur}px)`)
-    expect((await heroArt.boundingBox())?.height).toBeGreaterThanOrEqual(111.5)
+    expect((await heroArt.boundingBox())?.height).toBeGreaterThanOrEqual(width < 768 ? 87.5 : 111.5)
     const heading = await page.locator('.dashboard-hero-title').evaluate((node) => {
       const rect = node.getBoundingClientRect()
       return Math.round(rect.height / parseFloat(getComputedStyle(node).lineHeight))
@@ -64,8 +64,7 @@ test('the Dashboard uses Weather-first order and balanced theme-invariant bento 
       expect(weather.width).toBeGreaterThan(1.9 * crop.width)
       expect(crop.y).toBe(market.y)
       expect(schemes.y).toBe(assistant.y)
-      expect(crop.height).toBe(market.height)
-      expect(schemes.height).toBe(assistant.height)
+      expect(schemes.y).toBeGreaterThan(Math.max(crop.y + crop.height, market.y + market.height))
     } else {
       expect(crop.y).toBeGreaterThan(weather.y)
       expect(market.y).toBeGreaterThan(crop.y)

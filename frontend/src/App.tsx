@@ -9,6 +9,7 @@ import { AppLayout } from './components/layout/AppLayout'
 import { Spinner } from './components/ui/Spinner'
 import { moduleNavigation } from './navigation/modules'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { AssistantDraftProvider } from './pages/assistant/AssistantDraftProvider'
 import { CropAssessmentProvider } from './pages/crop/CropAssessmentProvider'
 import { WeatherLocationProvider } from './pages/weather/WeatherLocationProvider'
 
@@ -46,7 +47,7 @@ export default function App() {
         <WeatherLocationProvider>
           <AccountLanguage />
           <Routes>
-            <Route element={<CropAssessmentProvider><AppLayout /></CropAssessmentProvider>}>
+            <Route element={<CropAssessmentProvider><AssistantDraftProvider><AppLayout /></AssistantDraftProvider></CropAssessmentProvider>}>
               <Route index element={<Suspense fallback={<Spinner label={t('dashboard_loading')} />}><Dashboard /></Suspense>} />
               {moduleNavigation.map((module) => (
                 <Route key={module.id} path={module.path}

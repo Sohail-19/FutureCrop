@@ -7,6 +7,7 @@ import { AuthContext } from '../src/auth/useAuth'
 import { i18n } from '../src/i18n'
 import { moduleNavigation } from '../src/navigation/modules'
 import { AssistantPage } from '../src/pages/assistant/AssistantPage'
+import { AssistantDraftProvider } from '../src/pages/assistant/AssistantDraftProvider'
 import { assistantAvailability, assistantQuestion, assistantReply } from './fixtures/assistant'
 import { deferred, errorEnvelope, jsonResponse, mockFetch, registryModules } from './fixtures/api'
 
@@ -16,7 +17,7 @@ const ready = (userValue: typeof user | null): AuthState => ({
   status: 'ready', session: {} as Extract<AuthState, { status: 'ready' }>['session'], user: userValue,
 })
 const page = (auth: AuthState = ready(user)) => <MemoryRouter>
-  <AuthContext.Provider value={auth}><AssistantPage module={assistant} /></AuthContext.Provider>
+  <AuthContext.Provider value={auth}><AssistantDraftProvider><AssistantPage module={assistant} /></AssistantDraftProvider></AuthContext.Provider>
 </MemoryRouter>
 
 function fixtures(reply: (request: Request) => Promise<Response>, availability = assistantAvailability,

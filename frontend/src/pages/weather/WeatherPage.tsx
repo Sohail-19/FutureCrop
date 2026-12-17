@@ -1,8 +1,8 @@
 import { useLocale } from '../../i18n/useLocale'
 import { useCallback, useState } from 'react'
+import { Link } from 'react-router'
 import type { ReadOptions } from '../../api/client'
 import { getFarm } from '../../api/profiles'
-import { getWeatherForecast } from '../../api/weather'
 import type { WeatherForecast } from '../../api/weather'
 import { useAuth } from '../../auth/useAuth'
 import type { AuthUser } from '../../auth/useAuth'
@@ -23,11 +23,13 @@ import { SavedFarmLocation } from './SavedFarmLocation'
 import type { WeatherFarmRequest } from './SavedFarmLocation'
 import { describeWeather, forecastTimes, formatMetric, formatProbability, formatWindFrom, locationDisplay, weatherNumber } from './weatherFormatting'
 
-import { WeatherAnalysis, WeatherSectionHeading } from './WeatherAnalysis'
+import { HourlyForecast, WeatherAnalysis, WeatherSectionHeading } from './WeatherAnalysis'
+import type { ForecastWindow } from './WeatherAnalysis'
 import { WeatherAdvisories } from './WeatherAdvisories'
 import { WeatherIntelligence } from './WeatherIntelligence'
 import { useForecastExpired } from './useForecastExpired'
-import { useResolvedWeatherLocation } from './weatherLocationSession'
+import { useSelectedWeatherRead } from './useSelectedWeatherRead'
+import { useResolvedWeatherLocation, useSelectedWeatherReads } from './weatherLocationSession'
 import './weather.css'
 
 type Times = ReturnType<typeof forecastTimes>
@@ -50,9 +52,9 @@ function CurrentWeather({ current, location, times }: { current: WeatherForecast
             <path d="M0 211c86-67 177-77 246-34 51 31 96 34 164-1M0 226c85-61 171-67 234-29 53 31 119 35 176-8M41 245c76-49 145-51 211-21 36 17 106 18 158-6M138 245c58-20 105-9 134 0" />
           </g>
         </svg>
-        <div className="relative flex min-h-48 flex-col justify-between gap-5">
+        <div className="relative flex flex-col gap-3">
           <div>
-            <h2 id="current-weather-title" className="font-heading text-lg font-bold">{t('current_conditions')}</h2>
+            <h2 id="current-weather-title" tabIndex={-1} className="font-heading text-lg font-bold">{t('current_conditions')}</h2>
             <p className="mt-1 text-sm">{t('modeled_conditions')} <time dateTime={current.time}>{times.instant(current.time)}</time></p>
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -83,19 +85,20 @@ function CurrentWeather({ current, location, times }: { current: WeatherForecast
   )
 }
 
-function DailyForecast({ days, times }: { days: WeatherForecast['daily']; times: Times }) {
+function DailyForecast({ days, times, today }: { days: WeatherForecast['daily']; times: Times; today?: string }) {
   const { t } = useLocale('weather')
   return (
     <section aria-labelledby="daily-weather-title">
       <Card header={<WeatherSectionHeading id="daily-weather-title" icon="calendar">{t('seven_day_forecast')}</WeatherSectionHeading>}>
-        <ul className="weather-day-grid grid gap-2.5" aria-label={t('daily_forecast_entries')}>
-          {days.map((day, index) => {
+        <ul className="weather-day-grid grid items-start gap-2.5" aria-label={t('daily_forecast_entries')}>
+          {days.map((day) => {
             const condition = describeWeather(day.weather_code)
+            const isToday = day.date === today
             return (
               <li key={day.date} className="min-w-0 rounded-control border border-line bg-elevated p-3 text-xs wrap-anywhere"
-                data-today={index === 0 || undefined}>
+                data-today={isToday || undefined}>
                 <p className="font-semibold"><time dateTime={day.date}>{times.day(day.date)}</time></p>
-                {index === 0 && <span className="text-xs font-semibold text-action-ink">{t('today')}</span>}
+                {isToday && <span className="text-xs font-semibold text-action-ink">{t('today')}</span>}
                 <div className="mt-2 flex items-start gap-1.5">
                   <Icon name={condition.icon} className="size-5 text-action-ink" />
                   <p className="font-semibold">{condition.label}</p>
@@ -106,12 +109,19 @@ function DailyForecast({ days, times }: { days: WeatherForecast['daily']; times:
                   <div className="min-w-0"><dt className="text-muted"><abbr title={t('precipitation')}>{t('precip')}</abbr></dt>
                     <dd className="mt-0.5 font-semibold">{formatMetric(day.precipitation_total_mm, 'mm')}</dd></div>
                   <Reading label={t('peak_chance')} value={formatProbability(day.precipitation_probability_max_percent)} />
-                  <Reading label={t('max_wind')} value={formatMetric(day.wind_speed_max_kmh, 'km/h')} />
-                  <Reading label={t('max_gusts')} value={formatMetric(day.wind_gusts_max_kmh, 'km/h')} />
-                  <div className="col-span-2"><Reading label={t('wind_from')} value={formatWindFrom(day.wind_direction_dominant_degrees)} /></div>
-                  <Reading label={t('sunrise')} value={day.sunrise === null ? t('unavailable') : times.hour(day.sunrise)} />
-                  <Reading label={t('sunset')} value={day.sunset === null ? t('unavailable') : times.hour(day.sunset)} />
                 </dl>
+                <details className="mt-2 border-t border-line">
+                  <summary className="min-h-11 cursor-pointer rounded-control py-3 font-semibold text-action-ink">
+                    {t('wind_and_daylight')} <span className="sr-only">{times.day(day.date)}</span>
+                  </summary>
+                  <dl className="grid grid-cols-2 gap-x-2 gap-y-1.5">
+                    <Reading label={t('max_wind')} value={formatMetric(day.wind_speed_max_kmh, 'km/h')} />
+                    <Reading label={t('max_gusts')} value={formatMetric(day.wind_gusts_max_kmh, 'km/h')} />
+                    <div className="col-span-2"><Reading label={t('wind_from')} value={formatWindFrom(day.wind_direction_dominant_degrees)} /></div>
+                    <Reading label={t('sunrise')} value={day.sunrise === null ? t('unavailable') : times.hour(day.sunrise)} />
+                    <Reading label={t('sunset')} value={day.sunset === null ? t('unavailable') : times.hour(day.sunset)} />
+                  </dl>
+                </details>
               </li>
             )
           })}
@@ -139,7 +149,7 @@ function ForecastSource({ data, times }: { data: WeatherForecast; times: Times }
           <Reading label={t('model_updated')} value={data.model_updated_at ? times.instant(data.model_updated_at) : t('provider_unavailable')} />
         </dl>
         <details className="mt-3 border-t border-line pt-1 text-sm">
-          <summary className="w-fit cursor-pointer rounded-control py-2 font-semibold text-action-ink">{t('forecast_coordinates')}</summary>
+          <summary className="min-h-11 w-fit cursor-pointer rounded-control py-3 font-semibold text-action-ink">{t('forecast_coordinates')}</summary>
           <dl className="grid gap-2 sm:grid-cols-2">
             <Reading label={t('requested_coordinates')} value={requested.latitude + '°, ' + requested.longitude + '°'} />
             <Reading label={t('forecast_grid_coordinates')} value={grid ? grid.latitude + '°, ' + grid.longitude + '°' : t('unavailable')} />
@@ -153,24 +163,41 @@ function ForecastSource({ data, times }: { data: WeatherForecast; times: Times }
 function SelectedForecast({ location, farmCrops }: { location: SelectedLocation; farmCrops?: string[] }) {
   const { t, locale } = useLocale('weather')
   const { latitude, longitude } = location
-  const load = useCallback((options: ReadOptions) => getWeatherForecast({ latitude, longitude }, options), [latitude, longitude])
-  const { state, retry, refresh } = useApiRequest(load)
+  const { forecast: forecastRead } = useSelectedWeatherReads()
+  const { state, retry, refresh } = useSelectedWeatherRead(location, forecastRead.read, forecastRead.clear)
+  const [window, setWindow] = useState<ForecastWindow>(24)
   const forecast = state.status === 'success' ? state.data : undefined
   const forecastRetrievedAt = forecast?.retrieved_at
   const times = forecast ? forecastTimes(forecast.timezone, locale) : undefined
   const expired = useForecastExpired(forecast?.cache.expires_at)
+  const sections = [
+    ...(forecast ? [['current-weather-title', 'current_conditions'], ['hourly-weather-title', 'hourly_forecast'], ['daily-weather-title', 'seven_day_forecast']] : []),
+    ['weather-risks', 'extreme_weather_risk_indicators'],
+    ['weather-farm-work', 'farming_activity_planner'],
+    ['weather-advisories', 'smart_farming_advisories'],
+    ...(forecast ? [['weather-measurements', 'forecast_measurements'], ['weather-source-title', 'source_and_freshness']] : []),
+  ]
+  const hours = forecast?.hourly.slice(0, window)
   return <>
+    <nav aria-label={t('weather_section_links')} className="flex flex-wrap gap-x-4 border-y border-line px-1">
+      {sections.map(([id, label]) => <Link key={id} to={{ hash: '#' + id }}
+        className="inline-flex min-h-11 items-center rounded-control text-sm font-semibold text-action-ink underline">{t(label)}</Link>)}
+    </nav>
     {state.status === 'loading' && <Card><Spinner label={t('forecast_loading_location', { place: locationDisplay(location) })} /></Card>}
     {state.status === 'error' && <Card><ApiErrorState heading={t('weather_forecast_unavailable')} error={state.error} onRetry={retry} retryLabel={t('retry_forecast')} /></Card>}
     {expired && <Alert variant="warning" heading={t('forecast_expired')} announcement="polite">
       <p>{t('forecast_expired_help')}</p>
       <Button className="mt-2" size="sm" variant="outline" onClick={refresh}>{t('refresh_forecast')}</Button>
     </Alert>}
-    {forecast && times && <CurrentWeather current={forecast.current} location={location} times={times} />}
+    {forecast && times && hours && <>
+      <CurrentWeather current={forecast.current} location={location} times={times} />
+      <HourlyForecast hours={hours} times={times} window={window} onWindow={setWindow} />
+      <DailyForecast days={forecast.daily} times={times} today={expired ? undefined : times.localDate(new Date())} />
+    </>}
     <WeatherIntelligence latitude={latitude} longitude={longitude} forecastRetrievedAt={forecastRetrievedAt} farmCrops={farmCrops} />
     <WeatherAdvisories latitude={latitude} longitude={longitude} forecastRetrievedAt={forecastRetrievedAt} />
-    {forecast && times && <>
-      <WeatherAnalysis data={forecast} times={times} dailyForecast={<DailyForecast days={forecast.daily} times={times} />} />
+    {forecast && times && hours && <>
+      <WeatherAnalysis data={forecast} times={times} hours={hours} />
       <ForecastSource data={forecast} times={times} />
     </>}
   </>

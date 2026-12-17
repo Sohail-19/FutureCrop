@@ -286,6 +286,25 @@ test('choosing coordinates only requests a forecast without looking up a name', 
   expect(screen.queryByText(nameUnavailable)).not.toBeInTheDocument()
 })
 
+test('naming an already-selected GPS location keeps forecast and advisory requests unchanged', async () => {
+  const user = userEvent.setup()
+  mockDeviceCoordinates()
+  const fetch = mockWeather((_request, url) => url.origin === provider ? Promise.resolve(jsonResponse(reverseLocationFixture)) : undefined)
+  renderWeather()
+  await user.click(screen.getByRole('button', { name: 'Use my location' }))
+  await user.click(screen.getByRole('button', { name: 'Use coordinates only' }))
+  const current = await screen.findByRole('region', { name: 'Current conditions' })
+  expect(current).toHaveTextContent('Current location')
+  expect(await screen.findByRole('list', { name: 'Activity advisories' })).toBeVisible()
+
+  await user.click(screen.getByRole('button', { name: 'Change location' }))
+  await requestDeviceName(user)
+  expect(await within(current).findByText('Fixture village')).toBeVisible()
+  for (const endpoint of ['/forecast', '/advisories', '/intelligence']) {
+    expect(fetch.mock.calls.filter(([request]) => new URL(request.url).pathname.endsWith(endpoint))).toHaveLength(1)
+  }
+})
+
 test('cancelling while the browser locates the device prevents a late position from being sent', async () => {
   const user = userEvent.setup()
   const locate = vi.fn<(success: PositionCallback) => void>()
@@ -402,6 +421,7 @@ test('weather interpretation follows forecast timezones and distinguishes null f
   expect(formatProbability(null)).toBe('Unavailable')
   expect(forecastTimes('Asia/Kolkata').hour('2026-07-16T23:45:00Z')).toMatch(/5:15\s*am/i)
   expect(forecastTimes('Asia/Kolkata').instant('2026-07-16T23:45:00Z')).toMatch(/17 Jul/)
+  expect(forecastTimes('Asia/Kolkata').localDate(new Date('2026-07-16T23:45:00Z'))).toBe('2026-07-17')
   expect(forecastTimes('America/New_York').day('2026-07-16')).toMatch(/16 Jul/)
 })
 
@@ -415,7 +435,9 @@ test('dashboard shows modeled conditions and all local daily readings with sourc
   expect(current.getByText('Partly cloudy · Night')).toBeVisible()
   expect(current.getByText(/16 Jul.*5:15/)).toBeVisible()
   const daily = within(within(screen.getByRole('list', { name: 'Daily forecast entries' })).getAllByRole('listitem')[0])
-  expect(daily.getByText('Today')).toBeVisible()
+  expect(daily.queryByText('Today')).not.toBeInTheDocument()
+  expect(daily.getByText('W · 270°')).not.toBeVisible()
+  await user.click(daily.getByText('Wind and daylight'))
   expect(daily.getByText('W · 270°')).toBeVisible()
   expect(daily.getByText(/5:15\s*am/i)).toBeVisible()
   expect(daily.getByText(/6:45\s*pm/i)).toBeVisible()
@@ -433,6 +455,9 @@ test('analysis controls preserve mixed and missing data without refetching', asy
   renderWeather()
   await enterCoordinates(user, '25', '80')
   const rain = within(await screen.findByRole('region', { name: 'Rainfall analysis' }))
+  const hourly = within(screen.getByRole('region', { name: 'Hourly forecast' }))
+  expect(hourly.getByText('27 °C to 32.5 °C')).toBeVisible()
+  expect(hourly.getByText('23 of 24 readings available')).toBeVisible()
   expect(rain.getByText('A complete total needs all seven daily amounts.')).toBeVisible()
   await user.selectOptions(rain.getByRole('combobox'), 'hourly')
   await user.click(rain.getByText('View hourly precipitation data table'))
@@ -779,6 +804,16 @@ test('advanced panels show ranked windows, crop stages and forecast-only hazards
   await enterCoordinates(user, '25', '80')
   const panel = within(await screen.findByRole('region', { name: 'Weather planning and risks' }))
   expect(await panel.findByRole('heading', { name: 'Strong wind or gusts' })).toBeVisible()
+  const jumpLinks = within(await screen.findByRole('navigation', { name: 'Weather sections' }))
+  expect(jumpLinks.getAllByRole<HTMLAnchorElement>('link').map((link) => link.hash)).toEqual([
+    '#current-weather-title', '#hourly-weather-title', '#daily-weather-title', '#weather-risks',
+    '#weather-farm-work', '#weather-advisories', '#weather-measurements', '#weather-source-title',
+  ])
+  const sectionOrder = ['Current conditions', 'Hourly forecast', 'Seven-day forecast', 'Extreme weather risk indicators',
+    'Smart Farming Advisories', 'Forecast measurements', 'Source and freshness'].map((name) => screen.getByRole('heading', { name }))
+  sectionOrder.slice(1).forEach((current, index) => {
+    expect(sectionOrder[index].compareDocumentPosition(current)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
   expect(panel.getByText('FutureCrop forecast screening. Check IMD for official warnings.')).toBeVisible()
   await user.click(panel.getByText('Farming activity planner'))
   const windows = await panel.findByRole('list', { name: 'Ranked activity windows' })

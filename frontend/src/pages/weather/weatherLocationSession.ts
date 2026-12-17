@@ -5,6 +5,7 @@ import type { Coordinates, LocationSearch } from '../../api/weather'
 import type { SelectedLocation } from './LocationSelector'
 import type { WeatherFarmRequest } from './SavedFarmLocation'
 import { savedFarmLocation } from './weatherFormatting'
+import type { createSelectedWeatherReads } from './useSelectedWeatherRead'
 
 export const weatherLocationSessionKey = 'futurecrop.weather-location.v1'
 
@@ -77,6 +78,7 @@ export const WeatherLocationContext = createContext<{
   ready: boolean
   choice?: LocationChoice
   location?: SelectedLocation
+  reads?: ReturnType<typeof createSelectedWeatherReads>
   select: (location: SelectedLocation) => void
   selectFarm: () => void
   clear: () => void
@@ -87,6 +89,12 @@ export function useWeatherLocationSession() {
   const session = useContext(WeatherLocationContext)
   if (!session) throw new Error('Weather location requires WeatherLocationProvider.')
   return session
+}
+
+export function useSelectedWeatherReads() {
+  const { reads } = useWeatherLocationSession()
+  if (!reads) throw new Error('Weather readings require an active location selection.')
+  return reads
 }
 
 // Undefined means the farm lookup has no definitive result yet. A missing or invalid farm clears the reference.

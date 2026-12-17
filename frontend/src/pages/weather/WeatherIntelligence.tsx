@@ -40,12 +40,15 @@ function ExplainWeather({ item, status, times }: { item: WeatherExplanation; sta
   const { period } = item
   return <article className="min-w-0 rounded-panel border border-line bg-elevated p-3 sm:p-4">
     <div className="flex flex-wrap items-center gap-2">
-      <h4 className="font-bold">{translated(item, 'title', item.title)}</h4><Badge variant={variant}>{t('status_' + status, { defaultValue: label })}</Badge>
+      <h4 className="min-w-0 font-bold wrap-anywhere">{translated(item, 'title', item.title)}</h4><Badge variant={variant}>{t('status_' + status, { defaultValue: label })}</Badge>
     </div>
     {period && <p className="mt-1 text-sm text-muted">
       <time dateTime={period.start}>{times.instant(period.start)}</time> {t('to')} <time dateTime={period.end}>{times.instant(period.end)}</time>
     </p>}
     <p className="mt-2">{translated(item, 'recommendation', item.recommendation)}</p>
+    {item.limitations.length > 0 && <ul className="mt-2 list-disc space-y-1 ps-4 text-xs text-muted">
+      {item.limitations.map((limit, index) => <li key={limit}>{translated(item, 'limitations.' + index, limit)}</li>)}
+    </ul>}
     <details className="mt-2 border-t border-line pt-1 text-sm">
       <summary className="min-h-11 w-fit cursor-pointer rounded-control py-3 font-semibold text-action-ink">{t('evidence_and_sources')}</summary>
       <div className="grid gap-2">
@@ -60,7 +63,6 @@ function ExplainWeather({ item, status, times }: { item: WeatherExplanation; sta
           })}
         </dl>}
         {item.missing_inputs.length > 0 && <p className="text-muted">{t('missing_inputs')} {item.missing_inputs.map((input, index) => translated(item, 'missing_inputs.' + index, input)).join(', ')}</p>}
-        <ul className="list-disc space-y-1 ps-4 text-muted">{item.limitations.map((limit, index) => <li key={limit}>{translated(item, 'limitations.' + index, limit)}</li>)}</ul>
         <ul className="flex flex-wrap gap-x-3 gap-y-2">{item.sources.map((source) =>
           <li key={source.url}><a className="text-action-ink underline underline-offset-2" href={source.url}>{translated(source, 'title', source.title)}</a></li>)}</ul>
         <p className="text-xs text-muted">{item.rule_id} {t('rule_version')} {item.rule_version}</p>
@@ -69,9 +71,9 @@ function ExplainWeather({ item, status, times }: { item: WeatherExplanation; sta
   </article>
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+function Group({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return <Card><details>
-    <summary className="min-h-11 cursor-pointer rounded-control py-2 font-heading text-lg font-bold">{title}</summary>
+    <summary id={id} className="min-h-11 cursor-pointer rounded-control py-2 font-heading text-lg font-bold wrap-anywhere">{title}</summary>
     <div className="mt-3 grid gap-3">{children}</div>
   </details></Card>
 }
@@ -121,7 +123,7 @@ export function WeatherIntelligence({ latitude, longitude, forecastRetrievedAt, 
       </p>
     </div>}
 
-    <Card header={<h3 className="text-lg font-bold">{t('extreme_weather_risk_indicators')}</h3>}>
+    <Card header={<h3 id="weather-risks" tabIndex={-1} className="text-lg font-bold">{t('extreme_weather_risk_indicators')}</h3>}>
       <p className="text-sm text-muted">{t('futurecrop_forecast_screening_check_imd_for_official_warnings')}</p>
       {current && <div className="mt-3 grid gap-3">
         {current.hazards.length === 0 && <p role="status">{current.forecast_hours
@@ -134,7 +136,7 @@ export function WeatherIntelligence({ latitude, longitude, forecastRetrievedAt, 
       </div>}
     </Card>
 
-    <Group title={t('farming_activity_planner')}>
+    <Group title={t('farming_activity_planner')} id="weather-farm-work">
       <Select label={t('farming_activity')} options={activityOptions.map(({ value, label }) => ({ value, label: t('activity_' + value, { defaultValue: label }) }))} value={query.activity} onChange={(event) => {
         const activity = advisoryCategories.find((item) => item === event.target.value)
         if (activity) setQuery({ ...query, activity })

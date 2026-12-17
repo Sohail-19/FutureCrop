@@ -254,52 +254,60 @@ function LocationEditor({ onSelect, mode }: { onSelect: (location: SelectedLocat
   )
 }
 
-export function LocationSelector({ location, onSelect, onClear, heading }: {
+export function LocationSelector({ location, onSelect, onClear, heading, embedded }: {
   location: SelectedLocation | null
   onSelect: (location: SelectedLocation) => void
   onClear?: () => void
   heading?: string
+  embedded?: { editorId: string; open: boolean }
 }) {
   const { t } = useLocale('weather')
   const [editing, setEditing] = useState<'search' | 'retry' | null>(null)
   const selectedRef = useRef<HTMLParagraphElement>(null)
   const titleId = useId()
-  const controlsId = useId()
-  useEffect(() => { if (location && !editing) selectedRef.current?.focus({ preventScroll: true }) }, [editing, location])
+  const localControlsId = useId()
+  const controlsId = embedded?.editorId ?? localControlsId
+  useEffect(() => { if (!embedded && location && !editing) selectedRef.current?.focus({ preventScroll: true }) }, [editing, embedded, location])
 
   function select(next: SelectedLocation) {
     onSelect(next)
     setEditing(null)
   }
 
+  const mode = editing ?? (embedded ? 'search' : 'initial')
+  const contents = <>
+    {location && (!embedded || location.attribution || location.deviceName) && <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0">
+        {!embedded && <p ref={selectedRef} tabIndex={-1} className="w-fit rounded-control font-heading text-lg font-bold wrap-anywhere">{locationDisplay(location)}</p>}
+        {!embedded && location.context && <p className="text-sm text-muted wrap-anywhere">{location.context}</p>}
+        {location.attribution && <LocationAttribution source={location.attribution} />}
+        {location.deviceName === 'resolved' && <p className="mt-1 text-xs text-muted">{t('place_name_by_bigdatacloud')}</p>}
+        {location.deviceName && location.deviceName !== 'resolved' && <div role="status" className="mt-1 text-sm text-muted">
+          <p>{t('place_name_unavailable_using_your_device_coordinates')}</p>
+          <p>{t(lookupFailureMessage(location.deviceName), { status: location.deviceName.kind === 'http' ? location.deviceName.status : undefined })}</p>
+        </div>}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {!editing && (!embedded || embedded.open) && location.deviceName && location.deviceName !== 'resolved' && (
+          <Button variant="secondary" onClick={() => setEditing('retry')} aria-controls={controlsId}>{t('retry_name_lookup')}</Button>
+        )}
+        {!embedded && <Button variant="outline" onClick={() => setEditing(editing ? null : 'search')} aria-expanded={editing !== null} aria-controls={controlsId}>
+          {t(editing ? 'keep_location' : 'change_location')}
+        </Button>}
+        {onClear && <Button variant="ghost" onClick={() => { setEditing('search'); onClear() }}>{t('clear_weather_location')}</Button>}
+      </div>
+    </div>}
+    <div id={controlsId} hidden={embedded ? !embedded.open : location !== null && !editing}
+      className={location && (!embedded || location.attribution || location.deviceName) ? 'mt-3' : undefined}>
+      {(embedded ? embedded.open : !location || editing) && <LocationEditor
+        key={`${location ? 'selected' : 'unselected'}-${mode}`} onSelect={select} mode={mode} />}
+    </div>
+  </>
+  if (embedded) return <section aria-label={heading ?? t('choose_location')}>{contents}</section>
   return (
     <section aria-labelledby={titleId}>
       <Card header={<h2 id={titleId} className="text-xl font-bold">{heading ?? t('choose_location')}</h2>}>
-        {location && <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p ref={selectedRef} tabIndex={-1} className="w-fit rounded-control font-heading text-lg font-bold wrap-anywhere">{locationDisplay(location)}</p>
-            {location.context && <p className="text-sm text-muted wrap-anywhere">{location.context}</p>}
-            {location.attribution && <LocationAttribution source={location.attribution} />}
-            {location.deviceName === 'resolved' && <p className="mt-1 text-xs text-muted">{t('place_name_by_bigdatacloud')}</p>}
-            {location.deviceName && location.deviceName !== 'resolved' && <div role="status" className="mt-1 text-sm text-muted">
-              <p>{t('place_name_unavailable_using_your_device_coordinates')}</p>
-              <p>{t(lookupFailureMessage(location.deviceName), { status: location.deviceName.kind === 'http' ? location.deviceName.status : undefined })}</p>
-            </div>}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {!editing && location.deviceName && location.deviceName !== 'resolved' && (
-              <Button variant="secondary" onClick={() => setEditing('retry')} aria-controls={controlsId}>{t('retry_name_lookup')}</Button>
-            )}
-            <Button variant="outline" onClick={() => setEditing(editing ? null : 'search')} aria-expanded={editing !== null} aria-controls={controlsId}>
-              {t(editing ? 'keep_location' : 'change_location')}
-            </Button>
-            {onClear && <Button variant="ghost" onClick={() => { setEditing('search'); onClear() }}>{t('clear_weather_location')}</Button>}
-          </div>
-        </div>}
-        <div id={controlsId} hidden={location !== null && !editing} className={location ? 'mt-4' : undefined}>
-          {(!location || editing) && <LocationEditor key={`${location ? 'selected' : 'unselected'}-${editing ?? 'initial'}`}
-            onSelect={select} mode={editing ?? 'initial'} />}
-        </div>
+        {contents}
       </Card>
     </section>
   )

@@ -1,9 +1,7 @@
 import { translated } from '../../i18n/translated'
 import { useLocale } from '../../i18n/useLocale'
-import { useCallback, useEffect, useState } from 'react'
-import { getWeatherAdvisories } from '../../api/advisories'
+import { useEffect, useState } from 'react'
 import type { Advisory, AdvisoryMetric, WeatherAdvisories as AdvisoryData } from '../../api/advisories'
-import type { ReadOptions } from '../../api/client'
 import type { Coordinates } from '../../api/weather'
 import { Icon } from '../../components/Icon'
 import { ApiErrorState } from '../../components/shared/ApiErrorState'
@@ -12,15 +10,9 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Spinner } from '../../components/ui/Spinner'
-import { useApiRequest } from '../../hooks/useApiRequest'
-import { advisoryActivities, formatMetric, forecastTimes, weatherNumber } from './weatherFormatting'
-
-const statusDisplay = {
-  potentially_favorable: ['Potentially favorable', 'success'],
-  caution: ['Caution', 'warning'],
-  unfavorable: ['Unfavorable', 'error'],
-  insufficient_data: ['Insufficient data', 'neutral'],
-} as const
+import { useSelectedWeatherRead } from './useSelectedWeatherRead'
+import { useSelectedWeatherReads } from './weatherLocationSession'
+import { advisoryActivities, advisoryStatusDisplay, formatMetric, forecastTimes, weatherNumber } from './weatherFormatting'
 
 const metricLabels: Record<AdvisoryMetric, string> = {
   rain_total: 'Forecast precipitation total', rain_peak: 'Peak hourly precipitation', rain_probability_peak: 'Highest hourly precipitation chance',
@@ -37,21 +29,24 @@ export function AdvisoryCard({ advisory, times, window }: {
 }) {
   const { t } = useLocale('weather')
   const [name, icon] = advisoryActivities[advisory.category]
-  const [statusLabel, variant] = statusDisplay[advisory.status]
+  const [statusLabel, variant] = advisoryStatusDisplay[advisory.status]
   const { period, evidence, missing_weather: missing, limitations, sources } = advisory
   return (
     <li className="min-w-0">
       <Card className="h-full" header={<div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-base font-bold"><Icon name={icon} className="size-5 text-action-ink" />
-          {window ? t('window_duration', { rank: weatherNumber(window.rank), hours: weatherNumber(window.duration_hours) }) : t('activity_' + advisory.category, { defaultValue: name })}
+        <h3 className="flex min-w-0 items-center gap-2 text-base font-bold wrap-anywhere"><Icon name={icon} className="size-5 text-action-ink" />
+          <span>{window ? t('window_duration', { rank: weatherNumber(window.rank), hours: weatherNumber(window.duration_hours) }) : t('activity_' + advisory.category, { defaultValue: name })}</span>
         </h3>
         <Badge variant={variant}>{t('status_' + advisory.status, { defaultValue: statusLabel })}</Badge>
       </div>}>
-        <p className="font-medium">{translated(advisory, 'recommendation', advisory.recommendation)}</p>
-        {period && <p className="mt-2 text-sm text-muted">
+        {period && <p className="mb-2 text-sm font-semibold text-muted wrap-anywhere">
           <time dateTime={period.start}>{times.instant(period.start)}</time>
           {' '}{t('to')}{' '}<time dateTime={period.end}>{times.instant(period.end)}</time>
         </p>}
+        <p className="font-medium">{translated(advisory, 'recommendation', advisory.recommendation)}</p>
+        {limitations.length > 0 && <ul className="mt-2 grid list-disc gap-1 ps-4 text-xs text-muted">
+          {limitations.map((limit, index) => <li key={limit}>{translated(advisory, 'limitations.' + index, limit)}</li>)}
+        </ul>}
         <details className="mt-3 border-t border-line pt-1 text-sm">
           <summary className="min-h-11 w-fit cursor-pointer rounded-control py-3 font-semibold text-action-ink">{t('why_this_advice')}</summary>
           <div className="grid gap-3">
@@ -72,9 +67,6 @@ export function AdvisoryCard({ advisory, times, window }: {
               </ul>
             </div>}
             {missing.length > 0 && <p className="text-muted">{t('missing_forecast_evidence')} {missing.map((key) => t('metric_' + key, { defaultValue: metricLabels[key] })).join(', ')}</p>}
-            <ul className="grid list-disc gap-1 ps-4 text-muted">
-              {limitations.map((limit, index) => <li key={limit}>{translated(advisory, 'limitations.' + index, limit)}</li>)}
-            </ul>
             <div>
               <p className="mb-1 font-semibold">{t('guidance_sources')}</p>
               <ul className="grid gap-1">
@@ -125,26 +117,19 @@ function AdvisoryResults({ data, forecastRetrievedAt, refresh }: {
   )
 }
 
-function AdvisoryRequest({ latitude, longitude, forecastRetrievedAt, refresh }: Coordinates & {
-  forecastRetrievedAt?: string; refresh: () => void
-}) {
-  const { t } = useLocale('weather')
-  const load = useCallback((options: ReadOptions) => getWeatherAdvisories({ latitude, longitude }, options), [latitude, longitude])
-  const { state, retry } = useApiRequest(load)
-  if (state.status === 'loading') return <Card><Spinner label={t('loading_farming_advisories')} /></Card>
-  if (state.status === 'error') return <Card><ApiErrorState heading={t('farming_advisories_unavailable')} error={state.error} onRetry={retry} retryLabel={t('retry_advisories')} /></Card>
-  return <AdvisoryResults key={state.data.evaluated_at} data={state.data} forecastRetrievedAt={forecastRetrievedAt} refresh={refresh} />
-}
-
 export function WeatherAdvisories({ latitude, longitude, forecastRetrievedAt }: Coordinates & { forecastRetrievedAt?: string }) {
   const { t } = useLocale('weather')
-  const [refreshes, setRefreshes] = useState(0)
+  const { advisories } = useSelectedWeatherReads()
+  const { state, retry, refresh } = useSelectedWeatherRead({ latitude, longitude }, advisories.read, advisories.clear)
   return <section aria-labelledby="weather-advisories" className="grid gap-3">
     <div>
-      <h2 id="weather-advisories" className="text-xl font-bold">{t('smart_farming_advisories')}</h2>
+      <h2 id="weather-advisories" tabIndex={-1} className="text-xl font-bold">{t('smart_farming_advisories')}</h2>
       <p className="mt-1 text-sm text-muted">{t('weather_screening_for_the_next_24_full_forecast')}</p>
     </div>
-    <AdvisoryRequest key={refreshes} latitude={latitude} longitude={longitude} forecastRetrievedAt={forecastRetrievedAt}
-      refresh={() => setRefreshes((previous) => previous + 1)} />
+    {state.status === 'loading' && <Card><Spinner label={t('loading_farming_advisories')} /></Card>}
+    {state.status === 'error' && <Card><ApiErrorState heading={t('farming_advisories_unavailable')}
+      error={state.error} onRetry={retry} retryLabel={t('retry_advisories')} /></Card>}
+    {state.status === 'success' && <AdvisoryResults key={state.data.evaluated_at} data={state.data}
+      forecastRetrievedAt={forecastRetrievedAt} refresh={refresh} />}
   </section>
 }

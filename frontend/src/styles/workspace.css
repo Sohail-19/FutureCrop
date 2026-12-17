@@ -78,7 +78,7 @@ html:has(.workspace-shell) {
 
   .dashboard-hero-title {
     max-inline-size: 16ch;
-    font-size: clamp(2.15rem, 4.45vw, 3.5rem);
+    font-size: clamp(1.85rem, 5.4vw, 3.5rem);
     text-wrap: balance;
   }
 
@@ -86,7 +86,7 @@ html:has(.workspace-shell) {
   .dashboard-hero-description { color: var(--fc-hero-description); }
 
   .dashboard-hero-art {
-    min-block-size: clamp(7rem, 31vw, 12rem);
+    min-block-size: clamp(5.5rem, 24vw, 11rem);
     background-color: var(--fc-hero-copy-end);
   }
 
@@ -100,6 +100,7 @@ html:has(.workspace-shell) {
   }
 
   @media (min-width: 48rem) {
+    .dashboard-hero-title { font-size: clamp(2.15rem, 4.45vw, 3.5rem); }
     .dashboard-hero-art { min-block-size: 14rem; }
 
     .dashboard-hero-art::after {

@@ -1,22 +1,27 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { FarmProfile } from '../src/api/profiles'
 import type { SavedScheme, Summary } from '../src/api/schemes'
 import { AuthContext } from '../src/auth/useAuth'
 import type { AuthState } from '../src/auth/useAuth'
+import { AuthPage } from '../src/auth/AuthPage'
 import { ThemeToggle } from '../src/components/ui/ThemeToggle'
 import { i18n } from '../src/i18n'
 import { moduleNavigation } from '../src/navigation/modules'
 import { CropAssessmentProvider } from '../src/pages/crop/CropAssessmentProvider'
 import { CropPage } from '../src/pages/crop/CropPage'
 import { DashboardPage } from '../src/pages/DashboardPage'
+import { AssistantDraftProvider } from '../src/pages/assistant/AssistantDraftProvider'
+import { AssistantPage } from '../src/pages/assistant/AssistantPage'
 import { WeatherLocationProvider } from '../src/pages/weather/WeatherLocationProvider'
 import { WeatherPage } from '../src/pages/weather/WeatherPage'
+import { weatherLocationSessionKey } from '../src/pages/weather/weatherLocationSession'
 import { ThemeProvider } from '../src/theme/ThemeProvider'
 import { advisoryFixture } from './fixtures/advisories'
+import { assistantAvailability, assistantReply } from './fixtures/assistant'
 import { deferred, errorEnvelope, jsonResponse, mockFetch, registryModules, sentinel } from './fixtures/api'
 import { cropCatalogFixture, cropModelFixture, haryanaAssessmentFixture, suitabilityFixture } from './fixtures/crop'
 import { dailyMarketFixture, marketPage, marketStatusFixture } from './fixtures/market'
@@ -45,19 +50,34 @@ const bookmark: SavedScheme = { scheme_id: scheme.id, saved_at: date + 'T00:00:0
   scheme: { ...scheme, name: { en: 'Private Bookmark', hi: 'निजी सहेजी गई योजना' } } }
 const cropModule = moduleNavigation.find(({ id }) => id === 'crop')!
 const weatherModule = moduleNavigation.find(({ id }) => id === 'weather')!
+const assistantModule = moduleNavigation.find(({ id }) => id === 'assistant')!
 
 function Destination() {
   const { pathname, hash } = useLocation()
   return <h1>{pathname + hash}</h1>
 }
 
-function view(auth: AuthState) {
+function HistoryControls() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  return <>
+    <button type="button" onClick={() => void navigate(-1)}>Back in fixture history</button>
+    <button type="button" onClick={() => void navigate(1)}>Forward in fixture history</button>
+    <output data-testid="fixture-route-state">{JSON.stringify(location.state)}</output>
+  </>
+}
+
+function view(auth: AuthState, assistant = false) {
   return <ThemeProvider><ThemeToggle /><MemoryRouter><AuthContext.Provider value={auth}>
-    <WeatherLocationProvider><CropAssessmentProvider><Routes><Route index element={<DashboardPage />} />
+    <WeatherLocationProvider><CropAssessmentProvider><AssistantDraftProvider>
+      {assistant && <HistoryControls />}
+      <Routes><Route index element={<DashboardPage />} />
       <Route path="/crop" element={<CropPage module={cropModule} />} />
       <Route path="/weather" element={<WeatherPage module={weatherModule} />} />
+      {assistant && <Route path="/assistant" element={<AssistantPage module={assistantModule} />} />}
+      {assistant && <Route path="/login" element={<AuthPage action="login" />} />}
       <Route path="*" element={<Destination />} />
-    </Routes></CropAssessmentProvider></WeatherLocationProvider>
+    </Routes></AssistantDraftProvider></CropAssessmentProvider></WeatherLocationProvider>
   </AuthContext.Provider></MemoryRouter></ThemeProvider>
 }
 
@@ -65,7 +85,7 @@ function api(override?: (request: Request, url: URL) => Response | Promise<Respo
   return mockFetch(async (request) => {
     const url = new URL(request.url)
     const path = url.pathname
-    const privateRead = path.endsWith('/farm') || path.endsWith('/schemes/saved')
+    const privateRead = path.endsWith('/farm') || path.endsWith('/schemes/saved') || path.includes('/assistant/conversations') || path.endsWith('/assistant/chat')
     expect(request.headers.has('Authorization')).toBe(privateRead)
     expect(request.credentials).toBe('omit')
     const result = override?.(request, url)
@@ -95,6 +115,9 @@ function api(override?: (request: Request, url: URL) => Response | Promise<Respo
     if (path.endsWith('/crop/catalog')) return jsonResponse(cropCatalogFixture)
     if (path.endsWith('/crop/model/status')) return jsonResponse(cropModelFixture)
     if (path.endsWith('/crop/suitability')) return jsonResponse(suitabilityFixture())
+    if (path.endsWith('/assistant/status')) return jsonResponse(registryModules.find(({ id }) => id === 'assistant'))
+    if (path.endsWith('/assistant/chat/status')) return jsonResponse(assistantAvailability)
+    if (path.endsWith('/assistant/conversations') && request.method === 'GET') return jsonResponse({ items: [], next_after: null })
     throw new Error('Unexpected Dashboard fixture route')
   })
 }
@@ -123,6 +146,8 @@ function expectRegistry(total: number, modules = registryModules) {
 beforeEach(async () => {
   localStorage.clear()
   sessionStorage.clear()
+  delete document.documentElement.dataset.themePreference
+  delete document.documentElement.dataset.theme
   await i18n.changeLanguage('en')
 })
 
@@ -202,10 +227,131 @@ test('guest sees public catalog and all five module links without private data o
   expect(screen.getByRole('heading', { name: '/assistant' })).toBeInTheDocument()
 })
 
+test('the Assistant preview offers three localized questions without requesting Assistant data', async () => {
+  const fetch = api()
+  render(view(owner('assistant-preview'), true))
+  const assistant = panel('AI Farming Assistant')
+  const starters = within(assistant.getByRole('region', { name: 'Try a question' }))
+  expect(starters.getAllByRole('link').map((link) => link.textContent)).toEqual([
+    'What does a Soil Health Card tell me?',
+    'How do I compare irrigation systems for a small farm?',
+    'What does modal mandi price mean?',
+  ])
+  expect(assistant.getByRole('link', { name: 'AI Farming Assistant' })).toHaveAttribute('href', '/assistant')
+  fireEvent.click(screen.getByRole('switch', { name: 'Dark mode' }))
+  await act(() => i18n.changeLanguage('hi'))
+  const localized = within(screen.getByRole('region', { name: 'कोई प्रश्न चुनें' }))
+  expect(localized.getAllByRole('link').map((link) => link.textContent)).toEqual([
+    'मृदा स्वास्थ्य कार्ड में क्या जानकारी मिलती है?',
+    'छोटे खेत की सिंचाई प्रणालियों की तुलना कैसे करें?',
+    'मंडी का प्रचलित भाव क्या होता है?',
+  ])
+  expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+  expect(fetch.mock.calls.some(([request]) => request.url.includes('/assistant/'))).toBe(false)
+  fireEvent.click(localized.getByRole('link', { name: 'मंडी का प्रचलित भाव क्या होता है?' }))
+  expect(await screen.findByRole('textbox', { name: 'आपका प्रश्न' })).toHaveValue('मंडी का प्रचलित भाव क्या होता है?')
+  expect(fetch.mock.calls.every(([request]) => request.method === 'GET')).toBe(true)
+})
+
+test('a keyboard-activated shortcut prefills an editable temporary draft once and requires acknowledgment and Send', async () => {
+  const user = userEvent.setup()
+  const fetch = api()
+  render(view(owner('keyboard-starter'), true))
+  const question = 'What does a Soil Health Card tell me?'
+  const link = panel('AI Farming Assistant').getByRole('link', { name: question })
+  link.focus()
+  await user.keyboard('{Enter}')
+
+  const composer = await screen.findByRole('textbox', { name: 'Your question' })
+  expect(composer).toHaveValue(question)
+  expect(screen.getByRole('button', { name: 'Send question' })).toBeDisabled()
+  expect(screen.getByRole('checkbox', { name: /18 or older/ })).not.toBeChecked()
+  await user.click(screen.getByRole('checkbox', { name: /18 or older/ }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Send question' })).toBeEnabled())
+  expect(screen.getByTestId('fixture-route-state')).toHaveTextContent('null')
+  expect(fetch.mock.calls.every(([request]) => request.method === 'GET')).toBe(true)
+
+  await user.clear(composer)
+  await user.click(screen.getByRole('button', { name: 'Back in fixture history' }))
+  expect(panel('AI Farming Assistant').getByRole('link', { name: question })).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Forward in fixture history' }))
+  expect(await screen.findByRole('textbox', { name: 'Your question' })).toHaveValue('')
+  expect(fetch.mock.calls.every(([request]) => request.method === 'GET')).toBe(true)
+})
+
+test('a Dashboard prompt protects a saved-chat draft and clears farm context only on confirmed replacement', async () => {
+  const id = 'b8f8ab4f-06e4-468c-a63f-09f2b7b9b44b'
+  const item = { id, title: 'Saved field notes', created_at: date + 'T00:00:00Z', updated_at: date + 'T00:00:00Z', turn_count: 0 }
+  const fetch = api((request, url) => {
+    if (url.pathname.endsWith('/assistant/conversations') && request.method === 'GET') return jsonResponse({ items: [item], next_after: null })
+    if (url.pathname.endsWith('/conversations/' + id)) return jsonResponse({ conversation: item, turns: [], next_before: null })
+    if (url.pathname.endsWith('/assistant/chat') && request.method === 'POST') return jsonResponse(assistantReply())
+  })
+  const user = userEvent.setup()
+  render(view(owner('draft-owner'), true))
+  await user.click(panel('AI Farming Assistant').getByRole('link', { name: 'AI Farming Assistant' }))
+  expect(await screen.findByRole('textbox', { name: 'Your question' })).toHaveValue('')
+  await user.click(await screen.findByRole('button', { name: 'Saved field notes' }))
+  expect(await screen.findByText('Saved to your private account')).toBeVisible()
+  await user.click(screen.getByRole('checkbox', { name: 'Use my farm context' }))
+  await user.type(screen.getByRole('textbox', { name: 'Your question' }), 'Unsent note for my saved conversation')
+  const question = 'What does modal mandi price mean?'
+
+  await user.click(screen.getByRole('link', { name: 'Back to Dashboard' }))
+  await user.click(panel('AI Farming Assistant').getByRole('link', { name: question }))
+  expect(await screen.findByText('You have an unsent draft')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Keep my draft' }))
+  expect(screen.getByRole('textbox', { name: 'Your question' })).toHaveValue('Unsent note for my saved conversation')
+  expect(screen.getByText('Saved to your private account')).toBeVisible()
+  expect(screen.getByRole('checkbox', { name: 'Use my farm context' })).toBeChecked()
+
+  await user.click(screen.getByRole('link', { name: 'Back to Dashboard' }))
+  await user.click(panel('AI Farming Assistant').getByRole('link', { name: question }))
+  await user.click(screen.getByRole('button', { name: 'Replace draft and start a new chat' }))
+  expect(screen.getByRole('textbox', { name: 'Your question' })).toHaveValue(question)
+  expect(screen.queryByText('Saved to your private account')).not.toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Use my farm context' })).not.toBeChecked()
+  expect(fetch.mock.calls.every(([request]) => request.method === 'GET')).toBe(true)
+
+  await user.click(screen.getByRole('checkbox', { name: /18 or older/ }))
+  await user.click(screen.getByRole('button', { name: 'Send question' }))
+  expect(await screen.findByText(assistantReply().claims[0].text)).toBeVisible()
+  const requests = fetch.mock.calls.map(([request]) => request).filter((request) => request.method !== 'GET')
+  expect(requests).toHaveLength(1)
+  const body = await requests[0].json()
+  expect(body).toMatchObject({ question, temporary_id: expect.any(String), use_farm_context: false })
+  expect(body).not.toHaveProperty('conversation_id')
+})
+
+test('a guest prompt survives sign-in, but a private draft cannot cross accounts', async () => {
+  const fetch = api()
+  const user = userEvent.setup()
+  const { rerender } = render(view(guest, true))
+  const question = 'How do I compare irrigation systems for a small farm?'
+  await user.click(panel('AI Farming Assistant').getByRole('link', { name: question }))
+  expect(screen.getByRole('heading', { name: 'Sign in to ask a question' })).toBeVisible()
+  expect(requestsFor(fetch, '/assistant/conversations')).toHaveLength(0)
+  await user.click(screen.getByRole('link', { name: 'Sign in' }))
+  expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  rerender(view(owner('first-starter-owner'), true))
+  const composer = await screen.findByRole('textbox', { name: 'Your question' })
+  expect(composer).toHaveValue(question)
+  expect(screen.getByTestId('fixture-route-state')).toHaveTextContent('null')
+
+  await user.type(composer, ' Private note')
+  await user.click(screen.getByRole('link', { name: 'Back to Dashboard' }))
+  rerender(view(guest, true))
+  rerender(view(owner('second-starter-owner'), true))
+  await user.click(panel('AI Farming Assistant').getByRole('link', { name: 'AI Farming Assistant' }))
+  expect(await screen.findByRole('textbox', { name: 'Your question' })).toHaveValue('')
+  expect(screen.queryByText('You have an unsent draft')).not.toBeInTheDocument()
+  expect(fetch.mock.calls.every(([request]) => request.method === 'GET')).toBe(true)
+})
+
 test('personalizes from a single private farm read and preserves price and scheme limitations', async () => {
   const fetch = api()
   render(view(owner('first')))
-  expect(await screen.findByText(/Demo Greenfield Farm/)).toHaveTextContent('Demo Village')
+  expect((await screen.findByText('Demo Greenfield Farm', { selector: 'strong' })).parentElement).toHaveTextContent('Demo Village')
   expect(screen.getByText('Kharif')).toBeInTheDocument()
   expect(screen.getByText('Rice and Pulses')).toBeInTheDocument()
   expect(await screen.findByText('Fixture State Scheme')).toBeInTheDocument()
@@ -334,17 +480,19 @@ test.each([null, incomplete])('handles a missing or incomplete farm profile with
 })
 
 test('forecast and irrigation load independently and only after a location choice', async () => {
+  const firstForecast = deferred<Response>()
   let attempts = 0
-  const fetch = api((_, url) => url.pathname.endsWith('/weather/forecast') && attempts++ === 0
-    ? jsonResponse(errorEnvelope('BAD_GATEWAY'), { status: 502 }) : undefined)
+  const fetch = api((_, url) => url.pathname.endsWith('/weather/forecast') && attempts++ === 0 ? firstForecast.promise : undefined)
   render(view(owner('weather')))
   const weather = panel('AgriWeather Intelligence')
   const select = await weather.findByRole('button', { name: 'Use saved farm location' })
   expect(requestsFor(fetch, '/weather/forecast')).toHaveLength(0)
   fireEvent.click(select)
-  expect(await weather.findByText('Weather forecast unavailable')).toBeInTheDocument()
+  expect(await weather.findByText(/Loading forecast for Demo Village/)).toBeVisible()
   expect(await weather.findByText('Check the fixture conditions before planning.')).toBeInTheDocument()
   expect(await screen.findByText('Fixture State Scheme')).toBeInTheDocument()
+  await act(async () => firstForecast.resolve(jsonResponse(errorEnvelope('BAD_GATEWAY'), { status: 502 })))
+  expect(await weather.findByText('Weather forecast unavailable')).toBeInTheDocument()
   fireEvent.click(weather.getByRole('button', { name: 'Retry forecast' }))
   expect(await weather.findByText('31 °C')).toBeInTheDocument()
   expect(await weather.findByText('Forecast data has expired')).toBeInTheDocument()
@@ -389,15 +537,80 @@ test('clearing a Dashboard selection cancels a pending GPS replacement', async (
   const weather = panel('AgriWeather Intelligence')
   await user.click(await weather.findByRole('button', { name: 'Use saved farm location' }))
   expect(await weather.findByText('31 °C')).toBeInTheDocument()
-  await user.click(weather.getByText('Search or enter a forecast location'))
-  await user.click(await weather.findByRole('button', { name: 'Change location' }))
-  await user.click(weather.getByRole('button', { name: 'Use my location' }))
+  const picker = weather.getByRole('button', { name: 'Change location' })
+  await user.click(picker)
+  expect(picker).toHaveAttribute('aria-expanded', 'true')
+  expect(weather.queryByRole('button', { name: 'Change location' })).not.toBeInTheDocument()
+  await user.click(await weather.findByRole('button', { name: 'Use my location' }))
   await user.click(weather.getByRole('button', { name: 'Use coordinates only' }))
   expect(locate).toHaveBeenCalledOnce()
   await user.click(weather.getByRole('button', { name: 'Clear forecast location' }))
   await act(async () => locate.mock.calls[0][0]({ coords: { latitude: 28.6, longitude: 77.2 } } as GeolocationPosition))
   expect(weather.getByText('Choose a location to see the forecast and irrigation guidance.')).toBeVisible()
+  expect(picker).toHaveFocus()
   expect(requestsFor(fetch, '/weather/forecast')).toHaveLength(1)
+})
+
+test('partial forecasts label real zero and missing values and keep irrigation limitations visible', async () => {
+  const coordinates = { latitude: 25.59, longitude: 85.13 }
+  const result = forecastFixture(coordinates, null)
+  result.current.weather_code = null
+  result.daily[0].precipitation_total_mm = 0
+  result.daily[1].precipitation_total_mm = null
+  api((_, url) => url.pathname.endsWith('/weather/forecast') ? jsonResponse(result) : undefined)
+  const user = userEvent.setup()
+  render(view(owner('partial-weather')))
+  const weather = panel('AgriWeather Intelligence')
+  await user.click(await weather.findByRole('button', { name: 'Use saved farm location' }))
+  const forecast = within(weather.getByRole('region', { name: 'Weather forecast' }))
+  expect(await forecast.findByText('Conditions unavailable')).toBeVisible()
+  expect(await forecast.findByText('Forecast data has expired')).toBeVisible()
+  expect(forecast.getByRole('link', { name: 'Open-Meteo' })).toHaveAttribute('href', 'https://open-meteo.com/')
+  expect(forecast.getByText(/Cached · 32s old at request/)).toBeVisible()
+  const days = within(forecast.getByRole('list', { name: 'Three-day forecast summary' })).getAllByRole('listitem')
+  expect(days).toHaveLength(3)
+  expect(days[0]).toHaveTextContent('Low22 °CHigh32 °CPrecipitation0 mm')
+  expect(days[1]).toHaveTextContent('PrecipitationUnavailable')
+  const irrigation = within(weather.getByRole('region', { name: 'Irrigation' }))
+  expect(await irrigation.findByText('Check field moisture before making a decision.')).toBeVisible()
+  expect(irrigation.getByText('The synthetic forecast reaches the rainfall screen.')).not.toBeVisible()
+  await user.click(irrigation.getByText('Why this advice?'))
+  expect(irrigation.getByRole('link', { name: 'Fixture guidance source' })).toBeVisible()
+})
+
+test('fresh weather and irrigation readings survive navigation, theme and language changes', async () => {
+  const coordinates = { latitude: 25.59, longitude: 85.13 }
+  const result = forecastFixture(coordinates)
+  result.cache.expires_at = new Date(Date.now() + 120_000).toISOString()
+  const fetch = api((_, url) => url.pathname.endsWith('/weather/forecast') ? jsonResponse(result) : undefined)
+  const user = userEvent.setup()
+  render(view(owner('fresh-weather')))
+  const weather = panel('AgriWeather Intelligence')
+  await user.click(await weather.findByRole('button', { name: 'Use saved farm location' }))
+  expect(await weather.findByText('31 °C')).toBeVisible()
+  expect(await weather.findByText('Check field moisture before making a decision.')).toBeVisible()
+  await user.click(weather.getByRole('link', { name: 'AgriWeather Intelligence' }))
+  expect(await screen.findByRole('region', { name: 'Current conditions' })).toBeVisible()
+  expect(await screen.findByRole('list', { name: 'Activity advisories' })).toBeVisible()
+  await user.click(screen.getByRole('switch', { name: 'Dark mode' }))
+  await user.click(screen.getByRole('link', { name: 'Back to Dashboard' }))
+  expect(await panel('AgriWeather Intelligence').findByText('31 °C')).toBeVisible()
+  await act(async () => { await i18n.changeLanguage('hi') })
+  expect(await screen.findByRole('list', { name: 'तीन दिनों के पूर्वानुमान का सार' })).toBeVisible()
+  expect(requestsFor(fetch, '/weather/forecast')).toHaveLength(1)
+  expect(requestsFor(fetch, '/weather/advisories')).toHaveLength(1)
+  expect(JSON.parse(sessionStorage.getItem(weatherLocationSessionKey)!)).toEqual({
+    owner: 'fresh-weather', choice: { kind: 'farm' },
+  })
+})
+
+test('Dashboard farm context deduplicates structured places and preserves the entered farm name', async () => {
+  api((_, url) => url.pathname.endsWith('/farm') ? jsonResponse({
+    ...farm, farm_name: 'Greenfield Farm', locality: 'Demo Village', district: 'demo  village', state: 'Bihar',
+  }) : undefined)
+  render(view(owner('geography')))
+  const name = await screen.findByText('Greenfield Farm', { selector: 'strong' })
+  expect(name.parentElement).toHaveTextContent(/^Greenfield Farm · Demo Village, Bihar$/)
 })
 
 test('an unconfigured feed, empty catalog and failed bookmarks leave other navigation usable', async () => {

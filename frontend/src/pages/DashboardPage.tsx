@@ -17,11 +17,13 @@ import { useApiRequest } from '../hooks/useApiRequest'
 import { findIndianState } from '../i18n/indianStates'
 import { moduleNavigation } from '../navigation/modules'
 import { DashboardModuleCard } from './DashboardModuleCard'
+import { DashboardAssistant } from './dashboard/DashboardAssistant'
 import { DashboardCrop } from './dashboard/DashboardCrop'
 import { DashboardFarm } from './dashboard/DashboardFarm'
 import { DashboardMarket } from './dashboard/DashboardMarket'
 import { DashboardSchemes } from './dashboard/DashboardSchemes'
 import { DashboardWeather } from './dashboard/DashboardWeather'
+import { uniquePlaceParts } from './weather/weatherFormatting'
 
 export function DashboardPage() {
   const auth = useAuth()
@@ -48,13 +50,15 @@ function DashboardWorkspace({ user, authStatus, registry: { state, retry } }: {
   const waiting = authStatus === 'loading' || (!!user && farmRequest.state.status === 'loading')
   const region = findIndianState(farm?.state)
   const stateLabel = region?.[language === 'hi' ? 2 : 1]
-  const place = [...new Set([farm?.locality, farm?.district, stateLabel ?? farm?.state].filter(Boolean))].join(', ')
+  const farmParts = uniquePlaceParts(farm?.farm_name, farm?.locality, farm?.district)
+  const distinctState = uniquePlaceParts(...farmParts, region?.[1] ?? farm?.state).length > farmParts.length
+  const place = uniquePlaceParts(...farmParts, distinctState ? stateLabel ?? farm?.state : null).slice(1).join(', ')
   const content = {
     weather: <DashboardWeather farm={farmRequest} />,
     crop: <DashboardCrop />,
     market: <DashboardMarket state={region?.[1]} stateLabel={stateLabel} waiting={waiting} crops={farm?.current_crops ?? []} />,
     schemes: <DashboardSchemes user={user} waiting={waiting} state={region?.[0]} stateLabel={stateLabel} />,
-    assistant: <p className="text-muted">{t(user ? 'dashboard_assistant_ready' : 'dashboard_assistant_guest')}</p>,
+    assistant: <DashboardAssistant signedIn={!!user} />,
   }
 
   function exploreModules() {
@@ -63,20 +67,21 @@ function DashboardWorkspace({ user, authStatus, registry: { state, retry } }: {
   }
 
   return (
-    <div className="grid gap-6 md:gap-7">
+    <div className="grid gap-5 md:gap-7">
       <section aria-labelledby="welcome-title" className="dashboard-hero grid overflow-hidden rounded-[1.5rem] border md:grid-cols-2">
-        <div className="dashboard-hero-copy relative flex min-w-0 flex-col items-start justify-center px-5 py-5 md:px-7 xl:px-9">
-          <Badge variant="neutral">{t('platform_label')}</Badge>
-          <h1 id="welcome-title" className="dashboard-hero-title mt-3 leading-[1.04] font-bold tracking-[-0.05em]">
+        <div className="dashboard-hero-copy relative flex min-w-0 flex-col items-start justify-center gap-2 p-4 sm:gap-3 sm:p-5 md:px-7 xl:px-9">
+          <span className="hidden sm:block"><Badge variant="neutral">{t('platform_label')}</Badge></span>
+          <h1 id="welcome-title" className="dashboard-hero-title leading-[1.06] font-bold tracking-[-0.05em]">
             {t('intelligence_for')} <span className="dashboard-hero-emphasis">{t('smarter_farming_52')}</span>
           </h1>
-          <p className="dashboard-hero-description mt-2 max-w-[43ch] text-sm leading-relaxed md:text-base">
+          <p className="dashboard-hero-description max-w-[43ch] text-sm leading-snug md:text-base md:leading-relaxed">
             {t('dashboard_intro')}
           </p>
-          {farm && <p className="dashboard-hero-description mt-2 text-sm font-semibold wrap-anywhere">
-            <Icon name="pin" className="me-1 inline size-4" />{farm.farm_name}{place && ' · ' + place}
+          {farm && <p className="dashboard-hero-description flex min-w-0 items-start gap-1.5 text-sm">
+            <Icon name="pin" className="mt-0.5 size-4 shrink-0" />
+            <span className="min-w-0 wrap-anywhere"><strong>{farm.farm_name}</strong>{place && ' · ' + place}</span>
           </p>}
-          <Button onClick={exploreModules} className="dashboard-hero-action mt-3">
+          <Button onClick={exploreModules} className="dashboard-hero-action">
             {t('explore_modules')} <Icon name="down" className="size-4" />
           </Button>
         </div>
@@ -87,8 +92,8 @@ function DashboardWorkspace({ user, authStatus, registry: { state, retry } }: {
 
       <section aria-labelledby="module-list-title">
         <h2 id="module-list-title" ref={modulesHeading} tabIndex={-1}
-          className="mb-4 w-fit scroll-mt-40 rounded-sm text-[1.7rem] font-bold tracking-tight lg:scroll-mt-24">{t('dashboard_modules')}</h2>
-        <ul aria-labelledby="module-list-title" className="module-bento grid gap-3 md:grid-cols-2 md:gap-4 lg:gap-5">
+          className="mb-3 w-fit rounded-sm text-[1.65rem] font-bold tracking-tight">{t('dashboard_modules')}</h2>
+        <ul aria-labelledby="module-list-title" className="module-bento grid items-start gap-3 md:grid-cols-2 md:gap-4 lg:gap-5">
           {moduleNavigation.map((module) => (
             <DashboardModuleCard key={module.id} module={module} metadata={modulesById.get(module.id)} loading={loading}>
               {content[module.id]}

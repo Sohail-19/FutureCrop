@@ -10,6 +10,13 @@ export const advisoryActivities = {
   pesticide_spraying: ['Pesticide spraying', 'wind'], fertilizer: ['Fertilizer application', 'soil'],
 } as const satisfies Record<Advisory['category'], readonly [string, IconName]>
 
+export const advisoryStatusDisplay = {
+  potentially_favorable: ['Potentially favorable', 'success'],
+  caution: ['Caution', 'warning'],
+  unfavorable: ['Unfavorable', 'error'],
+  insufficient_data: ['Insufficient data', 'neutral'],
+} as const
+
 const conditions: Partial<Record<number, readonly [string, IconName]>> = {
   0: ['Clear sky', 'sun'], 1: ['Mainly clear', 'weather'], 2: ['Partly cloudy', 'weather'], 3: ['Overcast', 'cloud'],
   45: ['Fog', 'fog'], 48: ['Depositing rime fog', 'fog'],
@@ -80,6 +87,11 @@ export function forecastTimes(timeZone: string, languageLocale = locale()) {
     // Daily strings are provider calendar dates. Interpreting them as instants would shift some days.
     day: (date: string) => day.format(providerDate(date)),
     shortDay: (date: string) => shortDay.format(providerDate(date)),
+    localDate: (instant: Date) => {
+      const formatter = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+      const parts = formatter.formatToParts(instant)
+      return ['year', 'month', 'day'].map((type) => parts.find((part) => part.type === type)?.value).join('-')
+    },
   }
 }
 
@@ -96,10 +108,20 @@ export function locationDisplay(location: { label: string; labelKey?: string }) 
   return location.labelKey ? weatherText(location.labelKey, location.label) : location.label
 }
 
+export function uniquePlaceParts(...parts: (string | null | undefined)[]) {
+  const seen = new Set<string>()
+  return parts.filter((part): part is string => {
+    const key = part?.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
+    if (!key || seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 export function savedFarmLocation(farm: FarmProfile | null): SelectedLocation | null {
   return farm?.coordinates ? {
     ...farm.coordinates,
     label: farm.locality ?? farm.farm_name,
-    context: [...new Set([farm.district, farm.state].filter(Boolean))].join(', '),
+    context: uniquePlaceParts(farm.locality ?? farm.farm_name, farm.district, farm.state).slice(1).join(', '),
   } : null
 }

@@ -16,6 +16,8 @@ import { authMessage, resetConfirmation, resetWasAccepted } from './authMessages
 import type { AuthAction } from './authMessages'
 import { authSetupMessage, readReturnPath } from './navigation'
 import { useAuth } from './useAuth'
+import { readDashboardStarter } from '../pages/assistant/assistantStarters'
+import type { DashboardStarter } from '../pages/assistant/assistantStarters'
 import './auth.css'
 
 const linkStyle = 'font-semibold text-action-ink underline underline-offset-4'
@@ -36,7 +38,7 @@ function PasswordInput({ name, label, newPassword, error, onEdit }: {
       </Button>} />
 }
 
-function AuthForm({ action, returnTo }: { action: AuthAction; returnTo: string }) {
+function AuthForm({ action, returnTo, assistantStarter }: { action: AuthAction; returnTo: string; assistantStarter?: DashboardStarter }) {
   const { t } = useLocale('common')
   const auth = useAuth()
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -92,7 +94,7 @@ function AuthForm({ action, returnTo }: { action: AuthAction; returnTo: string }
     }
   }
 
-  const loginState = { returnTo }
+  const loginState = { returnTo, assistantStarter }
   return <>
     {auth.status === 'loading' && <Spinner label={t('restoring_your_session')} />}
     {auth.status === 'unconfigured' && <Alert variant="warning">{t(authSetupMessage)}</Alert>}
@@ -104,7 +106,8 @@ function AuthForm({ action, returnTo }: { action: AuthAction; returnTo: string }
           autoComplete="email" autoCapitalize="none" error={errors.email ? t(errors.email) : undefined} onChange={() => edit('email')} />
         {!resetting && <PasswordInput name="password" label={t('password')} newPassword={registering} error={errors.password ? t(errors.password) : undefined} onEdit={() => edit('password')} />}
         {registering && <PasswordInput name="confirm" label={t('confirm_password')} newPassword error={errors.confirm ? t(errors.confirm) : undefined} onEdit={() => edit('confirm')} />}
-        {action === 'login' && <Link className={linkStyle + ' justify-self-end text-sm'} to="/forgot-password" state={loginState}>{t('forgot_your_password')}</Link>}
+        {action === 'login' && <Link className={linkStyle + ' justify-self-end text-sm'} to="/forgot-password"
+          state={loginState} replace={!!assistantStarter}>{t('forgot_your_password')}</Link>}
         <Button type="submit" loading={pending} loadingText={t('auth_loading_' + action)} className="w-full">
           {t('auth_submit_' + action)}<Icon name="forward" className="size-4" />
         </Button>
@@ -112,8 +115,9 @@ function AuthForm({ action, returnTo }: { action: AuthAction; returnTo: string }
     </form>
     <div className="border-t border-line pt-4 text-sm text-muted">
       {action === 'login' ? <>
-        <p>{t('new_to_futurecrop')} <Link className={linkStyle} to="/register" state={loginState}>{t('create_an_account')}</Link></p>
-      </> : <Link className={linkStyle} to="/login" state={loginState}>{t('back_to_sign_in')}</Link>}
+        <p>{t('new_to_futurecrop')} <Link className={linkStyle} to="/register"
+          state={loginState} replace={!!assistantStarter}>{t('create_an_account')}</Link></p>
+      </> : <Link className={linkStyle} to="/login" state={loginState} replace={!!assistantStarter}>{t('back_to_sign_in')}</Link>}
     </div>
   </>
 }
@@ -126,6 +130,7 @@ export function AuthPage({ action }: { action: AuthAction }) {
   const heading = t('auth_title_' + action)
   const description = t('auth_description_' + action)
   const returnTo = readReturnPath(location.state)
+  const assistantStarter = returnTo === '/assistant' ? readDashboardStarter(location.state) : undefined
 
   useEffect(() => {
     document.title = heading + ' | FutureCrop'
@@ -137,7 +142,7 @@ export function AuthPage({ action }: { action: AuthAction }) {
   }, [action])
 
   if (auth.status === 'ready' && auth.user && action !== 'reset') {
-    return <Navigate to={returnTo} replace />
+    return <Navigate to={returnTo} replace state={assistantStarter ? { assistantStarter } : undefined} />
   }
 
   return (
@@ -164,7 +169,7 @@ export function AuthPage({ action }: { action: AuthAction }) {
               <h1 ref={title} tabIndex={-1} className="w-fit rounded-control text-[clamp(1.75rem,3vw,2.55rem)] leading-tight font-bold tracking-tight wrap-anywhere">{heading}</h1>
               <p className="mt-2 text-sm leading-relaxed text-muted">{description}</p>
             </div>
-            <AuthForm key={action} action={action} returnTo={returnTo} />
+            <AuthForm key={action} action={action} returnTo={returnTo} assistantStarter={assistantStarter} />
             <Link className="inline-flex min-h-11 w-fit items-center gap-2 rounded-control text-sm font-semibold text-action-ink hover:underline" to="/">
               <Icon name="back" className="size-4" />{t('back_to_dashboard')}
             </Link>

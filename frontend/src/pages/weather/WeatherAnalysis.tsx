@@ -25,13 +25,15 @@ function dailyPoints(days: DailyConditions[], times: Times, metric: DayMetric) {
   return days.map((day) => ({ tick: times.shortDay(day.date), label: times.day(day.date), value: day[metric] }))
 }
 
-export function WeatherSectionHeading({ id, icon, children }: { id: string; icon: IconName; children: string }) {
-  return <h2 id={id} className="flex items-center gap-2.5 text-lg font-bold sm:text-xl">
+export function WeatherSectionHeading({ id, icon, children, as: Heading = 'h2' }: {
+  id: string; icon: IconName; children: string; as?: 'h2' | 'h3'
+}) {
+  return <Heading id={id} tabIndex={-1} className="flex items-center gap-2.5 text-lg font-bold wrap-anywhere sm:text-xl">
     <span data-domain="weather" className="domain-mark grid size-8 shrink-0 place-items-center rounded-control">
       <Icon name={icon} className="size-4.5" />
     </span>
-    {children}
-  </h2>
+    <span className="min-w-0">{children}</span>
+  </Heading>
 }
 
 const hourlyViews = {
@@ -43,9 +45,9 @@ const hourlyViews = {
 } as const satisfies Record<string, Omit<ChartSeries, 'points'>>
 
 type HourlyView = keyof typeof hourlyViews
-type ForecastWindow = 24 | 48
+export type ForecastWindow = 24 | 48
 
-function HourlyForecast({ hours, times, window, onWindow }: {
+export function HourlyForecast({ hours, times, window, onWindow }: {
   hours: HourlyConditions[]; times: Times; window: ForecastWindow; onWindow: (window: ForecastWindow) => void
 }) {
   const { t } = useLocale('weather')
@@ -60,7 +62,7 @@ function HourlyForecast({ hours, times, window, onWindow }: {
               options={Object.entries(hourlyViews).map(([value, { label }]) => ({ value, label: t(label) }))} />
           </div>
           <div className="flex flex-wrap gap-1" role="group" aria-label={t('hourly_forecast_range')}>
-            {([24, 48] as const).map((range) => <Button key={range} size="sm"
+            {([24, 48] as const).map((range) => <Button key={range} size="sm" className="min-h-11"
               variant={range === window ? 'primary' : 'outline'} aria-pressed={range === window} onClick={() => onWindow(range)}>
               {weatherNumber(range)} {t('hours')}
             </Button>)}
@@ -82,12 +84,12 @@ function Rainfall({ daily, hours, times }: { daily: DailyConditions[]; hours: Ho
     : hourlyPoints(hours, times, probability ? 'precipitation_probability_percent' : 'precipitation_mm')
   return (
     <section aria-labelledby="rainfall-title">
-      <Card header={<WeatherSectionHeading id="rainfall-title" icon="rain">{t('rainfall_analysis')}</WeatherSectionHeading>}>
+      <Card header={<WeatherSectionHeading as="h3" id="rainfall-title" icon="rain">{t('rainfall_analysis')}</WeatherSectionHeading>}>
         <div className="weather-analysis-intro">
           <div>
             <p className="text-xs font-semibold text-muted">{t('seven_day_forecast_precipitation')}</p>
             <p className="font-heading text-2xl font-bold tabular-nums">{formatMetric(total, 'mm')}</p>
-            <p className="text-xs text-muted">{total === null ? t('rain_total_missing') : total === 0 ? t('zero_rain_total') : t('rain_total_includes_today')}</p>
+            <p className="text-xs text-muted">{total === null ? t('rain_total_missing') : total === 0 ? t('zero_rain_total') : t('rain_total_period')}</p>
           </div>
           <Select label={t('rainfall_view')} value={view} onChange={(event) => setView(event.target.value)}
             options={[{ value: 'daily', label: t('daily_totals') }, { value: 'hourly', label: t('hourly_amounts') }, { value: 'chance', label: t('hourly_chance') }]} />
@@ -104,7 +106,7 @@ function Wind({ current, hours, times }: { current: WeatherForecast['current']; 
   const degrees = current.wind_direction_degrees
   return (
     <section aria-labelledby="wind-title">
-      <Card header={<WeatherSectionHeading id="wind-title" icon="wind">{t('wind_analysis')}</WeatherSectionHeading>}>
+      <Card header={<WeatherSectionHeading as="h3" id="wind-title" icon="wind">{t('wind_analysis')}</WeatherSectionHeading>}>
         <div className="flex min-h-20 flex-wrap items-center gap-x-5 gap-y-2">
           <div className="weather-compass" aria-hidden="true">
             <span>{t('n')}</span><span>{t('e')}</span><span>{t('s')}</span><span>{t('w')}</span>
@@ -135,7 +137,7 @@ function Soil({ hours, times }: { hours: HourlyConditions[]; times: Times }) {
   const { label, unit } = soilViews[view]
   return (
     <section aria-labelledby="soil-title">
-      <Card header={<WeatherSectionHeading id="soil-title" icon="crop">{t('soil_conditions')}</WeatherSectionHeading>}>
+      <Card header={<WeatherSectionHeading as="h3" id="soil-title" icon="crop">{t('soil_conditions')}</WeatherSectionHeading>}>
         <div className="weather-analysis-intro">
           <div>
             <p className="text-xs font-semibold text-muted">{t('current_hour_estimate')}</p>
@@ -158,7 +160,7 @@ function Evapotranspiration({ daily, hours, times }: { daily: DailyConditions[];
   const dailyView = view === 'daily'
   return (
     <section aria-labelledby="et-title">
-      <Card header={<WeatherSectionHeading id="et-title" icon="sun">{t('reference_evapotranspiration')}</WeatherSectionHeading>}>
+      <Card header={<WeatherSectionHeading as="h3" id="et-title" icon="sun">{t('reference_evapotranspiration')}</WeatherSectionHeading>}>
         <div className="weather-analysis-intro">
           <p className="text-sm text-muted">{t('et0_estimates_how_much_water_the_atmosphere_draws')}</p>
           <Select label={t('et0_period')} value={view} onChange={(event) => setView(event.target.value)}
@@ -171,17 +173,15 @@ function Evapotranspiration({ daily, hours, times }: { daily: DailyConditions[];
   )
 }
 
-export function WeatherAnalysis({ data, times, dailyForecast }: { data: WeatherForecast; times: Times; dailyForecast: React.ReactNode }) {
-  const [window, setWindow] = useState<ForecastWindow>(24)
-  const hours = data.hourly.slice(0, window)
-  return <>
-    <HourlyForecast hours={hours} times={times} window={window} onWindow={setWindow} />
-    {dailyForecast}
+export function WeatherAnalysis({ data, times, hours }: { data: WeatherForecast; times: Times; hours: HourlyConditions[] }) {
+  const { t } = useLocale('weather')
+  return <section aria-labelledby="weather-measurements" className="grid min-w-0 gap-3">
+    <h2 id="weather-measurements" tabIndex={-1} className="text-xl font-bold wrap-anywhere">{t('forecast_measurements')}</h2>
     <div className="weather-analysis-grid grid gap-4">
       <Rainfall daily={data.daily} hours={hours} times={times} />
       <Wind current={data.current} hours={hours} times={times} />
       <Soil hours={hours} times={times} />
       <Evapotranspiration daily={data.daily} hours={hours} times={times} />
     </div>
-  </>
+  </section>
 }

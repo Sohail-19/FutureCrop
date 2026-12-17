@@ -309,6 +309,11 @@
   "dashboard_no_farm": "Set up your farm profile to see relevant conditions, market reports and schemes here.",
   "dashboard_edit_farm": "Edit farm profile",
   "dashboard_open_farm": "Open farm profile",
+  "starter_title": "Try a question",
+  "starter_rice": "What should I check before starting a rice nursery in Tamil Nadu?",
+  "starter_soil": "What does a Soil Health Card tell me?",
+  "starter_water": "How do I compare irrigation systems for a small farm?",
+  "starter_prices": "What does modal mandi price mean?",
   "dashboard_assistant_ready": "Ask a farming question, continue a saved chat, or choose whether to use your farm context in the Assistant.",
   "dashboard_assistant_guest": "Sign in through the Assistant to ask a farming question and get answers with sources."
 }
