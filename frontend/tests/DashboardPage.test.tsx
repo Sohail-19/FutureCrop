@@ -479,7 +479,7 @@ test('empty Uttar Pradesh coverage shows only a bounded, explicitly central and 
     ]
     return jsonResponse({ catalog_version: 'fixture-v1', items, total: items.length, limit: Number(url.searchParams.get('limit')), offset: 0 })
   })
-  render(view(owner('home')))
+  render(view(owner('home'), true))
   const schemes = panel('Government Schemes Advisor')
   expect(await schemes.findByText('Central Scheme One')).toHaveAttribute('href', 'https://example.gov.in/program')
   expect(schemes.getByRole('heading', { name: 'State schemes for Uttar Pradesh' })).toBeInTheDocument()
@@ -488,12 +488,17 @@ test('empty Uttar Pradesh coverage shows only a bounded, explicitly central and 
   expect(schemes.getByText('Central Scheme Two')).toBeInTheDocument()
   expect(schemes.queryByText(/Awaiting Review|Notified Elsewhere|Central Scheme Three/)).not.toBeInTheDocument()
   expect(schemes.getAllByText('Opening unverified').length).toBeGreaterThanOrEqual(2)
-  expect(schemes.getAllByText(/15 Dec 2026/)).toHaveLength(2)
+  const stamped = ['Central Scheme One', 'Central Scheme Two'].map((name) =>
+    within(schemes.getByRole('link', { name }).closest('li')!).getByText('Verified on 15 Dec 2026'))
+  expect(stamped).toHaveLength(2)
   const queries = requestsFor(fetch, '/schemes/catalog').map(({ url }) => new URL(url).searchParams)
   expect(queries.map((params) => [params.get('scope'), params.get('state'), params.get('limit')])).toEqual([
     ['state', 'UP', '2'], ['central', null, '10'],
   ])
   expect(requestsFor(fetch, '/schemes/recommendations')).toHaveLength(0)
+  fireEvent.click(schemes.getByRole('link', { name: 'Browse state schemes' }))
+  expect(screen.getByRole('heading', { name: '/schemes#scheme-directory' })).toBeVisible()
+  expect(screen.getByTestId('fixture-route-state')).toHaveTextContent('"schemesState":"UP"')
 })
 
 test.each([null, incomplete])('handles a missing or incomplete farm profile without assuming location or soil', async (profile) => {

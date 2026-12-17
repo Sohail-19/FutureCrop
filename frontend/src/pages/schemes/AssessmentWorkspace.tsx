@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { AuthUser } from '../../auth/useAuth'
 import { getFarm, getFarmer } from '../../api/profiles'
@@ -11,9 +11,8 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Select } from '../../components/ui/Select'
 import { useLocale } from '../../i18n/useLocale'
-import { ClaimList, ConditionEvidence, SchemeStatus, Sources } from './SchemeEvidence'
+import { AlternativeRoutes, ClaimList, ConditionEvidence, SchemeStatus, SchemeVerification, Sources } from './SchemeEvidence'
 import { Disclosure } from './SchemeDisclosure'
-import { formatDay } from './formatSchemeDate'
 import { mergeSavedAnswers, parseAnswers, savedAnswers } from './profileFacts'
 import { EligibilityField } from './EligibilityField'
 import type { Draft, DraftField, PlotReference } from './profileFacts'
@@ -24,21 +23,48 @@ type Result =
   | { key: string; status: 'success'; data: Assessment | Recommendations }
   | { key: string; status: 'error'; error: unknown }
 const profileFields: RuleField[] = ['residence_state', 'farm_state', 'crop', 'landholding_hectares']
+const fieldGroups: { title: string; fields: RuleField[] }[] = [
+  { title: 'assessment_location_group', fields: ['residence_state', 'farm_state', 'land_tenure', 'landholding_hectares'] },
+  { title: 'assessment_applicant_group', fields: ['farmer_category', 'age_years', 'income_taxpayer'] },
+  { title: 'assessment_activity_group', fields: ['crop', 'irrigation_available', 'scheme_participation'] },
+]
 
 function AssessmentAnswer({ answer, showExplanation }: { answer: Assessment; showExplanation: boolean }) {
-  const { t, language, locale } = useLocale('schemes')
+  const { t, locale } = useLocale('schemes')
   const pending = answer.conditions.filter((condition) => condition.state === 'official_verification')
   const official = pending.filter((condition) => condition.role !== 'exclusion')
-  const exclusions = pending.filter((condition) => condition.role === 'exclusion')
+  const pendingExclusions = pending.filter((condition) => condition.role === 'exclusion')
+  const required = answer.conditions.filter(({ role }) => role === 'required')
+  const exclusions = answer.conditions.filter(({ role }) => role === 'exclusion')
+  const counts = [
+    ...(required.length ? [
+      ['screen_required_met', required.filter(({ state }) => state === 'satisfied').length],
+      ['screen_required_failed', required.filter(({ state }) => state === 'not_satisfied').length],
+    ] as const : []),
+    ...(exclusions.length ? [
+      ['screen_exclusions_matched', exclusions.filter(({ state }) => state === 'satisfied').length],
+      ['screen_exclusions_ruled_out', exclusions.filter(({ state }) => state === 'not_satisfied').length],
+    ] as const : []),
+    ['screen_count_missing', answer.missing_fields.length],
+    ['screen_count_official_verification', pending.length],
+  ] as const
+  const count = new Intl.NumberFormat(locale)
   const intake = answer.freshness.application_status === 'closed' ? 'assessment_closed'
     : answer.freshness.application_status === 'no_direct_application' ? 'assessment_service'
     : answer.freshness.application_status !== 'open' ? 'assessment_intake' : undefined
   return <div className="grid gap-3">
     {showExplanation && <p>{t('result_explain_' + answer.state)}</p>}
     <SchemeStatus status={answer.scheme_status} freshness={answer.freshness} />
-    <p className="text-xs text-muted">{t('verified_on', { date: formatDay(answer.last_verified, locale) })}</p>
+    <SchemeVerification date={answer.last_verified} freshness={answer.freshness} />
     {intake && <p className="text-sm text-muted">{t(intake)}</p>}
     <p className="text-sm font-semibold">{t('authority')}</p>
+    {answer.conditions.length > 0 && <dl className="grid grid-cols-2 gap-2 text-sm lg:grid-cols-4">
+      {counts.map(([label, total]) => <div key={label} className="min-w-0 rounded-control border border-line bg-surface p-2 wrap-anywhere">
+        <dt className="text-xs text-muted">{t(label)}</dt>
+        <dd className="font-bold tabular-nums">{count.format(total)}</dd>
+      </div>)}
+    </dl>}
+    <AlternativeRoutes conditions={answer.conditions} />
     {answer.missing_fields.length > 0 && <div>
       <p className="text-sm font-semibold">{t('missing_fields')}</p>
       <ul className="list-disc ps-5 text-sm text-muted">{answer.missing_fields.map((field) => <li key={field}>{t('field_' + field)}</li>)}</ul>
@@ -46,16 +72,16 @@ function AssessmentAnswer({ answer, showExplanation }: { answer: Assessment; sho
     {pending.length > 0 && <div className="grid gap-2 rounded-control border border-line bg-surface p-3 text-sm">
       {official[0] && <div>
         <p className="font-semibold">{t('pending_official')} · {t('official_rule_count', { count: official.length })}</p>
-        <p className="text-muted">{(official.find(({ blocks_potential }) => blocks_potential) ?? official[0]).text[language]}</p>
+        <ClaimList rows={official} />
       </div>}
-      {exclusions[0] && <div>
-        <p className="font-semibold">{t('pending_exclusions')} · {t('official_rule_count', { count: exclusions.length })}</p>
-        <p className="text-muted">{(exclusions.find(({ blocks_potential }) => blocks_potential) ?? exclusions[0]).text[language]}</p>
+      {pendingExclusions[0] && <div>
+        <p className="font-semibold">{t('pending_exclusions')} · {t('official_rule_count', { count: pendingExclusions.length })}</p>
+        <ClaimList rows={pendingExclusions} />
       </div>}
     </div>}
+    <ClaimList rows={answer.limitations} />
     <Disclosure title={t('view_evidence')}>
       <ConditionEvidence conditions={answer.conditions} sources={answer.sources} />
-      <ClaimList rows={answer.limitations} />
       <Disclosure title={t('sources')}><Sources sources={answer.sources} /></Disclosure>
     </Disclosure>
   </div>
@@ -101,18 +127,37 @@ export function AssessmentWorkspace({ user, mode, selected, available, catalogFi
   const [importStatus, setImportStatus] = useState<'loading' | 'done' | 'empty' | 'error'>()
   const [errors, setErrors] = useState<Partial<Record<RuleField, string>>>({})
   const [result, setResult] = useState<Result>()
+  const [needsRecheck, setNeedsRecheck] = useState(false)
+  const resultRegion = useRef<HTMLDivElement>(null)
   const request = useRef<AbortController | null>(null)
   const profile = useRef<AbortController | null>(null)
   const key = mode === 'one' ? selected?.scheme.id ?? 'no-selection' : 'directory'
+  const [context, setContext] = useState(key)
+  if (context !== key) {
+    setContext(key)
+    setResult(undefined)
+    setErrors({})
+    setNeedsRecheck(false)
+    setImportStatus(undefined)
+  }
   const fields = mode === 'one' ? selected?.assessment_fields ?? [] : catalogFields
   const currentResult = result?.key === key ? result : undefined
   const canImport = fields.some((field) => profileFields.includes(field))
 
-  useEffect(() => () => profile.current?.abort(), [])
-  useEffect(() => () => request.current?.abort(), [key])
+  useLayoutEffect(() => () => {
+    profile.current?.abort()
+    request.current?.abort()
+  }, [key])
+  useLayoutEffect(() => {
+    if (currentResult?.status === 'success' || currentResult?.status === 'error') {
+      resultRegion.current?.focus({ preventScroll: true })
+      resultRegion.current?.scrollIntoView?.({ block: 'start' })
+    }
+  }, [currentResult])
 
   function invalidate() {
     request.current?.abort()
+    if (currentResult) setNeedsRecheck(true)
     setResult(undefined)
     setErrors({})
   }
@@ -164,6 +209,7 @@ export function AssessmentWorkspace({ user, mode, selected, available, catalogFi
     event.preventDefault()
     if (!available || (mode === 'one' && !selected)) return
     const parsed = parseAnswers(draft, fields)
+    setNeedsRecheck(false)
     setErrors(parsed.errors)
     if (Object.keys(parsed.errors).length > 0) {
       setResult(undefined)
@@ -189,10 +235,8 @@ export function AssessmentWorkspace({ user, mode, selected, available, catalogFi
     setDraft({})
     setPlot(null)
     setImportStatus(undefined)
+    setNeedsRecheck(false)
   }
-
-
-
   return <Card className="scheme-workspace">
     <form aria-label={t('workspace')} className="grid gap-4" onSubmit={submit} autoComplete="off">
       <p className="text-sm text-muted">{t('screen_intro')}</p>
@@ -224,8 +268,16 @@ export function AssessmentWorkspace({ user, mode, selected, available, catalogFi
         </div>}
       </div>
       {Object.keys(errors).length > 0 && <Alert variant="warning" announcement="polite">{t('invalid_answers')}</Alert>}
-      <div className="scheme-fields grid gap-3 sm:grid-cols-2">{fields.map((field) => <EligibilityField key={field} field={field} draft={draft}
-        errorKey={errors[field]} onEdit={edit} />)}</div>
+      {fields.length > 0 && <p className="text-sm text-muted">{t('assessment_optional_answers')}</p>}
+      {fieldGroups.map((group) => {
+        const visible = group.fields.filter((field) => fields.includes(field))
+        return visible.length > 0 && <fieldset key={group.title} className="min-w-0 rounded-control border border-line px-3 pb-3">
+          <legend className="px-1 text-sm font-semibold wrap-anywhere">{t(group.title)}</legend>
+          <div className="scheme-fields mt-1 grid items-start gap-3 sm:grid-cols-2">
+            {visible.map((field) => <EligibilityField key={field} field={field} draft={draft} errorKey={errors[field]} onEdit={edit} />)}
+          </div>
+        </fieldset>
+      })}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={!available || (mode === 'one' && !selected)}
           loading={currentResult?.status === 'loading'} loadingText={t('checking')}>
@@ -233,10 +285,13 @@ export function AssessmentWorkspace({ user, mode, selected, available, catalogFi
         </Button>
         <Button variant="ghost" onClick={reset}>{t('reset')}</Button>
       </div>
-      {currentResult?.status === 'error' && <Alert variant="warning" announcement="polite">
-        {t('assessment_failed')}{currentResult.error instanceof ApiError && <ApiErrorReference error={currentResult.error} />}
-      </Alert>}
-      {currentResult?.status === 'success' && <AssessmentResults data={currentResult.data} onSelect={onSelect} />}
+      {needsRecheck && <p className="text-sm text-muted" role="status">{t('assessment_inputs_changed')}</p>}
+      {currentResult && currentResult.status !== 'loading' && <div ref={resultRegion} tabIndex={-1}
+        aria-label={t('result')} role="region" className="min-w-0 rounded-control">
+        {currentResult.status === 'error' ? <Alert variant="warning" announcement="polite">
+          {t('assessment_failed')}{currentResult.error instanceof ApiError && <ApiErrorReference error={currentResult.error} />}
+        </Alert> : <AssessmentResults data={currentResult.data} onSelect={onSelect} />}
+      </div>}
     </form>
   </Card>
 }

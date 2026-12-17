@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { ConditionalDocument, Detail, Scheme, SchemeDocument } from '../../api/schemes'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -7,13 +8,18 @@ import { ClaimSources, Disclosure } from './SchemeDisclosure'
 export function ApplicationDestinations({ scheme }: { scheme: Scheme }) {
   const { t } = useLocale('schemes')
   const destination = new Map(scheme.sources.map((source) => [source.id, source]))
-  return <div className="flex flex-wrap gap-2">
-    {scheme.application_links.map((link) => {
-      const source = destination.get(link.source_id)
-      return source && <a key={link.source_id} className="scheme-link inline-flex min-h-11 items-center px-2"
-        href={source.url} target="_blank" rel="noreferrer">{t('link_' + link.kind)}</a>
-    })}
-    <a className="scheme-link inline-flex min-h-11 items-center px-2" href={scheme.information_url} target="_blank" rel="noreferrer">{t('official_info')}</a>
+  return <div className="grid gap-1">
+    <div className="flex flex-wrap gap-2">
+      {scheme.application_links.map((link) => {
+        const source = destination.get(link.source_id)
+        return source && <a key={link.source_id} className="scheme-link inline-flex min-h-11 items-center rounded-control px-1"
+          href={source.url} target="_blank" rel="noreferrer">{t('link_' + link.kind)}</a>
+      })}
+      <a className="scheme-link inline-flex min-h-11 items-center rounded-control px-1" href={scheme.information_url}
+        target="_blank" rel="noreferrer">{t('official_info')}</a>
+    </div>
+    {!scheme.application_links.some((link) => link.kind === 'registration' || link.kind === 'direct_application') &&
+      <p className="text-muted">{t('missing_link')}</p>}
   </div>
 }
 
@@ -21,8 +27,8 @@ export type Checklist = Readonly<Record<string, boolean>>
 
 type DocumentRow = { id: string; item: SchemeDocument | ConditionalDocument }
 
-export function SchemeGuidance({ detail, marks, onMark, onClear }: {
-  detail: Detail; marks: Checklist; onMark: (key: string, value: boolean) => void; onClear: () => void
+export function SchemeGuidance({ detail, marks, onMark, onClear, availability }: {
+  detail: Detail; marks: Checklist; onMark: (key: string, value: boolean) => void; onClear: () => void; availability: ReactNode
 }) {
   const { t, language } = useLocale('schemes')
   const { scheme, freshness } = detail
@@ -73,6 +79,7 @@ export function SchemeGuidance({ detail, marks, onMark, onClear }: {
         <ClaimSources claim={scheme.document_confirmation} sources={scheme.sources} />
       </div>
     </Disclosure>
+    {availability}
     <Disclosure title={t('application_guide')}>
       <h4 className="font-semibold">{t('application_channels')}</h4>
       <div className="flex flex-wrap gap-2">
@@ -90,7 +97,7 @@ export function SchemeGuidance({ detail, marks, onMark, onClear }: {
         </li>)}
       </ol>
       {!scheme.application_links.some((link) => link.kind === 'registration' || link.kind === 'direct_application') &&
-        <p className="text-muted">{t('missing_link')} {t('guidance_gap')}</p>}
+        <p className="text-muted">{t('guidance_gap')}</p>}
     </Disclosure>
   </>
 }

@@ -2,10 +2,6 @@
   min-width: 0;
 }
 
-.scheme-overview {
-  background-image: radial-gradient(ellipse at 88% 0%, color-mix(in srgb, var(--fc-primary) 12%, transparent), transparent 56%);
-}
-
 .scheme-metrics > div {
   border: 1px solid var(--fc-line);
   border-radius: var(--radius-control);
@@ -33,7 +29,7 @@
 }
 
 .scheme-summary[data-selected] {
-  border-color: var(--fc-action-ink);
+  border-color: var(--domain-ink, var(--fc-action-ink));
 }
 
 .scheme-disclosure > summary {

@@ -7,8 +7,7 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Spinner } from '../../components/ui/Spinner'
 import { useLocale } from '../../i18n/useLocale'
-import { SchemeStatus } from './SchemeEvidence'
-import { formatDay } from './formatSchemeDate'
+import { SchemeStatus, SchemeVerification } from './SchemeEvidence'
 import { savedUnavailable } from './useSavedSchemes'
 import type { useSavedSchemes } from './useSavedSchemes'
 
@@ -33,9 +32,9 @@ export function SaveSchemeButton({ saved, id, name }: { saved: SavedModel; id: s
           {t('save_scheme')}
         </Button>
         {view.status === 'error' && <Button size="sm" variant="ghost" onClick={saved.reload}>{t('saved_retry')}</Button>}
-        {view.status === 'ready' && <a className="scheme-link inline-flex min-h-11 items-center" href="#saved-schemes">
+        {view.status === 'ready' && <Link className="scheme-link inline-flex min-h-11 items-center rounded-control" to={{ hash: '#saved-schemes' }}>
           {t('saved_title')}
-        </a>}
+        </Link>}
       </div>
       {!loading && <p id={messageId} className="text-xs text-muted">
         {t(view.status === 'error' ? 'saved_controls_unavailable' : 'saved_more_hint')}
@@ -49,14 +48,14 @@ export function SaveSchemeButton({ saved, id, name }: { saved: SavedModel; id: s
     <Button size="sm" variant="outline" onClick={action.perform} disabled={action.disabled}
       loading={action.pending} loadingText={removing ? t('removing_saved') : t('saving_scheme')}
       aria-label={t(removing ? 'remove_named' : 'save_named', { name })} aria-describedby={failure ? messageId : undefined}>
-      {t(removing ? 'remove_saved' : 'save_scheme')}
+      {t(removing ? 'saved_remove_label' : 'save_scheme')}
     </Button>
     {failure && <p id={messageId} className="text-xs text-warning-ink">{t('saved_action_error')}</p>}
   </div>
 }
 
 export function SavedSchemes({ saved, onSelect }: { saved: SavedModel; onSelect: (id: string) => void }) {
-  const { t, language, locale } = useLocale('schemes')
+  const { t, language } = useLocale('schemes')
   const { view } = saved
   if (view.status === 'guest') return <Card><div className="grid gap-2">
     <p className="text-sm text-muted">{t('saved_guest')}</p>
@@ -83,11 +82,16 @@ export function SavedSchemes({ saved, onSelect }: { saved: SavedModel; onSelect:
         <Button size="sm" variant="outline" className="justify-self-start"
           onClick={() => { void saved.act(feedback.operation) }}>{t('retry')}</Button>
       </div>}
-      {data.items.length === 0 ? <p className="text-sm text-muted">{t('saved_empty')}</p> : <ul className="grid gap-2">
+      {data.items.length === 0 ? <div className="grid gap-1">
+        <p className="text-sm text-muted">{t('saved_empty')}</p>
+        <Link className="scheme-link inline-flex min-h-11 w-fit items-center rounded-control text-sm" to={{ hash: '#scheme-directory' }}>
+          {t('return_to_directory')}
+        </Link>
+      </div> : <ul className="grid gap-2">
         {data.items.map((item) => <li key={item.scheme_id} className="saved-scheme-row grid min-w-0 items-center gap-2 rounded-control border border-line p-3">
           <div className="min-w-0">
             <h3 className="font-semibold wrap-anywhere">{item.scheme?.name[language] ?? item.scheme_id}</h3>
-            {item.scheme ? <p className="text-sm text-muted">{t('verified_on', { date: formatDay(item.scheme.last_verified, locale) })}</p>
+            {item.scheme ? <SchemeVerification date={item.scheme.last_verified} freshness={item.scheme.freshness} />
               : <p className="text-sm text-muted">{t(item.catalog_state === 'removed' ? 'saved_removed_record' : 'saved_catalog_unavailable')}</p>}
           </div>
           {item.scheme && <SchemeStatus status={item.scheme.status} freshness={item.scheme.freshness} />}
