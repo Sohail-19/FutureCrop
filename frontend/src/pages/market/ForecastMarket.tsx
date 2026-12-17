@@ -2,6 +2,7 @@ import type { AvailableMarketForecast, Evaluation, ForecastStatus, Horizon, Mark
 import { forecastHorizons } from '../../api/marketAdvanced'
 import type { MarketSeries, SeriesSummary } from '../../api/market'
 import { ApiErrorState } from '../../components/shared/ApiErrorState'
+import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { Select } from '../../components/ui/Select'
 import { Spinner } from '../../components/ui/Spinner'
@@ -73,7 +74,15 @@ export function ForecastMarket({ catalog, prediction, seriesOptions, chosen, his
   const result = prediction.state.status === 'success' ? prediction.state.data : null
   const modelDate = entry?.latest_evaluated_observation
   const historyDate = chosen?.series_id === history?.series.series_id ? history?.quality.last_date : undefined
+  const blockers = catalog.state.status === 'success'
+    ? entry?.release_blockers.length ? entry.release_blockers : catalog.state.data.reasons : []
   return <MarketSection id="market-forecast" title={t('forecast_title')}>
+    {catalog.state.status === 'success' && !entry?.currently_forecastable && <Alert variant="info" heading={t('forecast_unavailable')}>
+      <p>{t('forecast_release_summary')}</p>
+      <MarketMessages messages={blockers.slice(0, 1)} />
+      {!entry && !blockers.length &&
+        <p>{t(chosen ? 'forecast_no_exact_model' : 'forecast_pick_help')}</p>}
+    </Alert>}
     <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <Select label={t('forecast_series')} value={chosen?.series_id ?? ''} disabled={!seriesOptions.length}
         options={[{ value: '', label: t('pick_series') }, ...seriesOptions.map((series) =>
@@ -90,29 +99,26 @@ export function ForecastMarket({ catalog, prediction, seriesOptions, chosen, his
     {catalog.state.status === 'error' && <ApiErrorState heading={t('forecast_status_error')} error={catalog.state.error}
       onRetry={catalog.retry} retryLabel={t('retry')} />}
     {catalog.state.status === 'success' && <>
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <MarketExplanation title={t('forecast_status_details')}>
         <p className="text-sm text-muted">{t('forecast_counts', {
           evaluated: marketNumber(catalog.state.data.evaluated_models, locale),
           available: marketNumber(catalog.state.data.currently_forecastable_models, locale),
         })}</p>
-        <Button size="sm" variant="ghost" onClick={catalog.refresh}>{t('refresh_forecast_status')}</Button>
-      </div>
-      {!entry?.currently_forecastable && <>
-        <h3 className="font-semibold">{t('forecast_unavailable')}</h3>
-        <MarketMessages messages={entry?.release_blockers.length ? entry.release_blockers : catalog.state.data.reasons} />
-        {!entry && !catalog.state.data.reasons.length &&
-          <p className="text-sm text-muted">{t(chosen ? 'forecast_no_exact_model' : 'forecast_pick_help')}</p>}
-        {(historyDate || modelDate) && <MarketFacts items={[
+        {!entry?.currently_forecastable && <MarketMessages messages={blockers.slice(1)} />}
+        {!entry?.currently_forecastable && (historyDate || modelDate) && <MarketFacts items={[
           ...(historyDate ? [[t('history_last_report'), marketDate(historyDate, locale)] as const] : []),
           ...(modelDate ? [[t('last_evaluation_report'), marketDate(modelDate, locale)] as const] : []),
         ]} />}
-        {entry?.evaluation && <EvaluationDetails evaluation={entry.evaluation} />}
-      </>}
+        {!entry?.currently_forecastable && entry?.evaluation && <EvaluationDetails evaluation={entry.evaluation} />}
+        <Button className="justify-self-start" size="sm" variant="outline" onClick={catalog.refresh}>{t('refresh_forecast_status')}</Button>
+      </MarketExplanation>
     </>}
     {entry?.currently_forecastable && prediction.state.status === 'loading' && <Spinner label={t('prediction_loading')} />}
     {entry?.currently_forecastable && prediction.state.status === 'error' && <ApiErrorState heading={t('prediction_error')}
       error={prediction.state.error} onRetry={prediction.retry} retryLabel={t('retry')} />}
-    {result?.status === 'unavailable' && <MarketMessages messages={result.reasons} />}
+    {result?.status === 'unavailable' && <Alert variant="info" heading={t('forecast_unavailable')}>
+      <MarketMessages messages={result.reasons} />
+    </Alert>}
     {result?.status === 'available' && <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><p className="text-sm text-muted">{t('predicted_price')}</p><p className="text-xl font-bold"><PriceValue value={result.predicted_modal_price} /></p></div>

@@ -27,6 +27,7 @@ function SeasonalResults({ result }: { result: MarketSeasonality }) {
   const list = new Intl.ListFormat(locale)
   const percent = (fraction: number) => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(fraction)
   return <>
+    <p className="text-sm font-semibold">{t('season_observations_only')}</p>
     <MarketMessages messages={result.limitations} />
     {result.monthly.length > 0 && <>
       <MarketUnit series={result.series} />
@@ -47,9 +48,9 @@ function SeasonalResults({ result }: { result: MarketSeasonality }) {
       </div>}
       <Select label={t('season_year')} value={selectedYear} options={years.map((year) => ({ value: String(year), label: String(year) }))}
         onChange={(event) => setSelection(Number(event.target.value))} />
-      <Suspense fallback={<Spinner label={t('chart_loading')} />}>
+      {points.length > 0 && <Suspense fallback={<Spinner label={t('chart_loading')} />}>
         <SeasonalChart label={t('season_chart', { year: selectedYear })} points={points} />
-      </Suspense>
+      </Suspense>}
       <MarketExplanation title={t('season_table')}>
         <div className="max-w-full overflow-auto" tabIndex={0} role="region" aria-label={t('season_table')}>
           <table className="market-table">

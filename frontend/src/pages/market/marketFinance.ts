@@ -12,17 +12,21 @@ export type Quote = {
   amount: string
   unit: MassUnit | null
   date: string
-  commodity: string
-  market: string
+  series: MarketSeries
 }
 
 export function observedQuote(source: 'official' | 'history', price: MarketPrice, series: MarketSeries): Quote {
   return {
     source, amount: price.modal_price, date: price.observation_date,
-    commodity: series.commodity, market: series.market,
+    series,
     unit: series.currency === 'INR' && series.price_unit_verified
       ? massUnits.find((unit) => unit === series.price_unit) ?? null : null,
   }
+}
+
+export function sameQuote(first: Quote, second: Quote) {
+  return first.source === second.source && first.series.series_id === second.series.series_id &&
+    first.unit === second.unit && first.date === second.date && first.amount === second.amount
 }
 
 export function parseFixed(raw: string, precision: number, limit = 1_000_000_000n): bigint | null {

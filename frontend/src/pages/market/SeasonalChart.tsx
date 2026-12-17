@@ -19,7 +19,7 @@ export default function SeasonalChart({ points, label }: { points: SeasonalMonth
           <XAxis dataKey="label" minTickGap={12} tick={{ fill: 'var(--fc-muted)', fontSize: 11 }} />
           <YAxis width={58} tick={{ fill: 'var(--fc-muted)', fontSize: 11 }} tickFormatter={(value: number) => marketNumber(value, locale)} />
           <Tooltip isAnimationActive={false} contentStyle={{ background: 'var(--fc-surface)', color: 'var(--fc-ink)' }}
-            formatter={(value) => [marketNumber(Number(value), locale), t('season_median')]} />
+            formatter={(value) => [value == null ? t('not_reported') : marketNumber(Number(value), locale), t('season_median')]} />
           <Bar dataKey="median" name={t('season_median')} fill="var(--fc-primary)" maxBarSize={44} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>

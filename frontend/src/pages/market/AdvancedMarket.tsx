@@ -35,18 +35,18 @@ export default function AdvancedMarket({ catalog, historySeries, historyAllowed,
   const forecast = reply?.status === 'available' ? reply : undefined
   const quotes: readonly Quote[] = forecast ? [...reportQuotes, {
     source: 'forecast', unit: forecast.price_unit, amount: forecast.predicted_modal_price, date: forecast.target_date,
-    commodity: forecast.series.commodity, market: forecast.series.market,
+    series: forecast.series,
   }] : reportQuotes
   return <>
-    <ForecastMarket catalog={catalog} prediction={prediction} seriesOptions={[...seriesOptions.values()]} chosen={chosen}
-      history={historySeries} horizon={horizon} onSeries={setSelected} onHorizon={setHorizon} />
     <SeasonalMarket key={historySeries?.series.series_id} series={historySeries?.series} historyAllowed={historyAllowed}
       research={research} onEvidence={setSeasonal} />
+    <ForecastMarket catalog={catalog} prediction={prediction} seriesOptions={[...seriesOptions.values()]} chosen={chosen}
+      history={historySeries} horizon={horizon} onSeries={setSelected} onHorizon={setHorizon} />
+    <DecisionMarket forecast={forecast} quotes={quotes} onBreakEven={setBreakEven} />
+    <ProfitCalculator quotes={quotes} />
     <MarketInsights evidence={{ daily, selected: selectedReport, history: historyAllowed ? history : null,
       seasonal: historyAllowed ? seasonal : null, historySeries: historySeries?.series, research, horizon,
       registry: catalog.state.status === 'success' ? catalog.state.data : undefined, forecastSeries: chosen,
       prediction: reply, breakEven }} />
-    <DecisionMarket forecast={forecast} quotes={quotes} onBreakEven={setBreakEven} />
-    <ProfitCalculator quotes={quotes} />
   </>
 }

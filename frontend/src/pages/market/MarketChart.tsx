@@ -29,10 +29,16 @@ export default function MarketChart({ history }: { history: MarketHistory }) {
   const columns = priceColumns.flatMap((column, index) =>
     history.records.some((row) => row[column] !== null) ? [{ column, index }] : [])
   const domain = [Date.parse(history.window.start_date), Date.parse(history.window.end_date)] as const
+  const first = history.records[0]
+  const last = history.records.at(-1)
   return <figure aria-labelledby="market-chart-title" className="min-w-0">
     <figcaption className="grid gap-2 pb-3">
       <h3 id="market-chart-title" className="font-bold">{t('chart_title')}</h3>
       <p className="text-sm text-muted">{t('chart_page')}</p>
+      {first && last && <p className="text-sm font-semibold">{t('chart_observations', {
+        first: marketDate(first.observation_date, locale), last: marketDate(last.observation_date, locale),
+        total: marketNumber(history.records.length, locale),
+      })}</p>}
       <div className="flex flex-wrap items-start gap-3">
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">
           {columns.map(({ column, index }) => <li className="flex items-center gap-2" key={column}>

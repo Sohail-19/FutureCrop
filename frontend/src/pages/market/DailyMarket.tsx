@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import type { ReadOptions } from '../../api/client'
 import { getLatestMarketPrices, getMarketFilters, getMarketSeries, marketFields, marketSorts } from '../../api/market'
 import type { DailyMarketPrice, LatestMarketPrices, MarketField, MarketFilters, MarketSort, SeriesSummary } from '../../api/market'
@@ -18,6 +19,16 @@ import type { SelectedReport } from './insightRules'
 const limit = 12
 const emptyFilters: MarketFilters = {}
 type SelectedPrice = { row: DailyMarketPrice; page: LatestMarketPrices }
+
+function PriceReadings({ row }: { row: DailyMarketPrice }) {
+  const { t } = useLocale('market')
+  return <dl className="market-price-grid">
+    {priceColumns.map((metric, index) => <div key={metric}>
+      <dt>{t(priceLabels[index])}</dt>
+      <dd><PriceValue value={row[metric]} /></dd>
+    </div>)}
+  </dl>
+}
 
 function ObservationDetails({ selected, canCheckHistory, onHistory }: {
   selected: SelectedPrice | null
@@ -39,35 +50,31 @@ function ObservationDetails({ selected, canCheckHistory, onHistory }: {
   return <Card className="market-detail" surface="elevated"
     header={<h2 id="market-observation" tabIndex={-1} className="font-bold">{t('details_title')}</h2>}>
     {!selected || !row ? <p className="text-sm text-muted">{t('no_details')}</p> : <div className="grid gap-4">
-      <div className="wrap-anywhere">
-        <p className="text-xl font-bold">{row.series.commodity}</p>
-        <p className="mt-1 text-sm text-muted">{row.series.market} · {row.series.district} · {row.series.state}</p>
+      <div className="grid gap-1 wrap-anywhere">
+        <p className="font-heading text-xl font-bold">{row.series.commodity}</p>
+        <p className="text-sm font-semibold">{row.series.market} · {row.series.district} · {row.series.state}</p>
+        <p className="text-sm text-muted">{t('reported')} · <time dateTime={row.observation_date}>{marketDate(row.observation_date, locale)}</time></p>
+        <p className="text-xs text-muted">{t('selected_report_scope')}</p>
       </div>
-      <dl className="market-price-grid">
-        {priceColumns.map((metric, index) => <div key={metric}>
-          <dt>{t(priceLabels[index])}</dt>
-          <dd><PriceValue value={row[metric]} /></dd>
-        </div>)}
-      </dl>
-      <dl className="grid gap-3 text-sm">
-        <div className="grid grid-cols-2 gap-2">
+      <div className="grid gap-2">
+        <MarketUnit series={row.series} />
+        <PriceReadings row={row} />
+        {!row.series.price_unit_verified && <p className="text-sm text-warning-ink">{t('unverified_report_help')}</p>}
+      </div>
+      <dl className="grid grid-cols-2 gap-3 border-t border-line pt-3 text-sm wrap-anywhere">
           <div><dt className="text-muted">{t('variety')}</dt><dd>{row.series.variety ?? t('not_reported')}</dd></div>
           <div><dt className="text-muted">{t('grade')}</dt><dd>{row.series.grade ?? t('not_reported')}</dd></div>
-        </div>
-        <div><dt className="text-muted">{t('measurement')}</dt><dd className="mt-1"><MarketUnit series={row.series} /></dd></div>
-        <div><dt className="text-muted">{t('reported')}</dt>
-          <dd><time dateTime={row.observation_date}>{marketDate(row.observation_date, locale)}</time></dd></div>
         <div><dt className="text-muted">{t('report_age')}</dt><dd>{marketNumber(row.days_since_observed, locale)}</dd></div>
         <div><dt className="text-muted">{t('retrieved')}</dt>
           <dd><time dateTime={selected.page.freshness.retrieved_at}>{marketTime(selected.page.freshness.retrieved_at, locale)}</time></dd></div>
       </dl>
       <p className="text-sm text-muted">{t('freshness_' + selected.page.freshness.cache)}</p>
-      <MarketSources sources={[selected.page.source]} compact />
+      <MarketSources sources={[selected.page.source]} />
       {canCheckHistory && (state.status === 'loading' ? <Spinner label={t('checking_history')} /> :
         state.status === 'error' ? <ApiErrorState heading={t('check_history_error')} error={state.error} onRetry={retry}
           retryLabel={t('retry')} /> :
-          match ? <a className="inline-flex min-h-11 items-center text-sm font-semibold text-action-ink underline"
-            href="#market-history" onClick={() => onHistory(match)}>{t('view_history')}</a> :
+          match ? <Link className="inline-flex min-h-11 items-center rounded-control text-sm font-semibold text-action-ink underline"
+            to={{ hash: '#market-history' }} onClick={() => onHistory(match)}>{t('view_history')}</Link> :
             <p className="text-sm text-muted">{t('no_exact_history')}</p>)}
       <p className="border-t border-line pt-3 text-sm text-muted">{t('observation_note')}</p>
     </div>}
@@ -82,26 +89,30 @@ function ObservationPrices({ data, selected, onSelect }: {
   const { t, locale } = useLocale('market')
   const open = (row: DailyMarketPrice) => {
     onSelect(row)
-    document.getElementById('market-observation')?.focus()
+    const heading = document.getElementById('market-observation')
+    heading?.focus({ preventScroll: true })
+    heading?.scrollIntoView?.({ block: 'start' })
   }
-  const select = (row: DailyMarketPrice) => <Button size="sm" variant="outline"
-    aria-pressed={selected?.row === row}
-    aria-label={t('inspect_named', { ...row.series, date: marketDate(row.observation_date, locale) })}
-    onClick={() => open(row)}>{t('inspect')}</Button>
+  const isSelected = (row: DailyMarketPrice) => selected?.row.series.series_id === row.series.series_id &&
+    selected.row.observation_date === row.observation_date && priceColumns.every((column) => selected.row[column] === row[column])
+  const select = (row: DailyMarketPrice) => <Button size="sm" variant={isSelected(row) ? 'secondary' : 'outline'}
+    aria-pressed={isSelected(row)}
+    aria-label={t('inspect_named', { ...row.series, date: marketDate(row.observation_date, locale),
+      variety: row.series.variety ?? t('not_reported'), grade: row.series.grade ?? t('not_reported') })}
+    onClick={() => open(row)}>{isSelected(row) ? t('report_selected') : t('inspect')}</Button>
 
   const cards = (rows: DailyMarketPrice[]) => rows.map((row, index) => <li key={row.series.series_id + '-' + index} className="market-row">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0 wrap-anywhere">
         <h3 className="font-bold">{row.series.commodity}</h3>
         <p className="text-sm text-muted">{row.series.market} · {row.series.district} · {row.series.state}</p>
-        <p className="mt-0.5 text-xs text-muted">{row.series.variety ?? t('not_reported')} · {row.series.grade ?? t('not_reported')}</p>
+        <p className="mt-0.5 text-xs text-muted">{t('variety')}: {row.series.variety ?? t('not_reported')} · {t('grade')}: {row.series.grade ?? t('not_reported')}</p>
       </div>
       <time className="text-sm text-muted" dateTime={row.observation_date}>{marketDate(row.observation_date, locale)}</time>
     </div>
-    <dl className="market-price-grid">{priceColumns.map((metric, index) => <div key={metric}>
-      <dt>{t(priceLabels[index])}</dt><dd><PriceValue value={row[metric]} /></dd>
-    </div>)}</dl>
-    <div className="flex flex-wrap items-end justify-between gap-2"><MarketUnit series={row.series} />{select(row)}</div>
+    <MarketUnit series={row.series} />
+    <PriceReadings row={row} />
+    <div className="flex justify-end">{select(row)}</div>
   </li>)
 
   return <>
@@ -119,7 +130,7 @@ function ObservationPrices({ data, selected, onSelect }: {
           <th scope="row">
             <strong>{row.series.commodity}</strong>
             <span>{row.series.market} · {row.series.district} · {row.series.state}</span>
-            <span>{row.series.variety ?? t('not_reported')} · {row.series.grade ?? t('not_reported')}</span>
+            <span>{t('variety')}: {row.series.variety ?? t('not_reported')} · {t('grade')}: {row.series.grade ?? t('not_reported')}</span>
           </th>
           <td><time dateTime={row.observation_date}>{marketDate(row.observation_date, locale)}</time></td>
           {priceColumns.map((metric) => <td key={metric} className={metric === 'modal_price' ? 'font-bold' : undefined}>
@@ -177,7 +188,7 @@ export function DailyMarket({ providerUnconfigured, canCheckHistory, onHistory, 
 
   return <>
     <section aria-labelledby="market-filters">
-      <Card header={<div><h2 id="market-filters" className="font-bold">{t('daily_filters')}</h2>
+      <Card header={<div><h2 id="market-filters" tabIndex={-1} className="text-lg font-bold">{t('daily_filters')}</h2>
         <p className="mt-1 text-sm text-muted">{t('daily_scope')}</p></div>}>
         {providerUnconfigured ? <p className="text-sm text-muted">{t('latest_unconfigured')}</p> : <>
           <form onSubmit={(event) => {
@@ -206,6 +217,15 @@ export function DailyMarket({ providerUnconfigured, canCheckHistory, onHistory, 
               }}>{t('clear_filters')}</Button>
             </div>
           </form>
+          <div className="mt-3 grid gap-2 border-t border-line pt-2" role="status">
+            <p className="text-sm font-semibold">{t('active_market_filters')}</p>
+            {marketFields.some((field) => !!filters[field]) ? <ul className="flex flex-wrap gap-1.5">
+              {marketFields.map((field) => filters[field] && <li key={field} className="min-w-0 rounded-control bg-elevated px-2 py-1 text-xs wrap-anywhere">
+                {t(field)}: <strong>{filters[field]}</strong>
+              </li>)}
+            </ul> : <p className="text-sm text-muted">{t('no_market_filters')}</p>}
+            {draftChanged && <p className="text-sm text-muted">{t('market_filters_pending')}</p>}
+          </div>
           {coverage.state.status === 'loading' && <div className="mt-3"><Spinner label={t('loading_filters')} /></div>}
           {coverage.state.status === 'error' && <div className="mt-3">
             <ApiErrorState heading={t('filter_failure')} error={coverage.state.error} onRetry={coverage.retry} retryLabel={t('retry')} />
@@ -228,8 +248,8 @@ export function DailyMarket({ providerUnconfigured, canCheckHistory, onHistory, 
             if (value) setSort(value)
           }} />
         </div>}>
-          <div className="grid gap-4">
-            <Alert variant="warning" heading={t('measure_title')}><p>{t('measure_note')}</p></Alert>
+          <div className="grid gap-3">
+            <p className="text-sm text-muted">{t('observation_note')}</p>
             {providerUnconfigured ? <p className="text-sm text-muted">{t('latest_unconfigured')}</p> :
               latest.state.status === 'loading' ? <Spinner label={t('latest_loading')} /> :
                 latest.state.status === 'error' ? <ApiErrorState heading={t('latest_error')} error={latest.state.error}
@@ -238,7 +258,7 @@ export function DailyMarket({ providerUnconfigured, canCheckHistory, onHistory, 
               {data.freshness.cache === 'stale_fallback' && <Alert variant="warning" announcement="polite"
                 heading={t('freshness_stale_fallback')}>{t('stale_explanation')}</Alert>}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
-                <Badge variant={data.freshness.cache === 'stale_fallback' ? 'warning' : 'info'}>{t('freshness_' + data.freshness.cache)}</Badge>
+                {data.freshness.cache !== 'stale_fallback' && <Badge variant="info">{t('freshness_' + data.freshness.cache)}</Badge>}
                 <span>{t('retrieved')} · <time dateTime={data.freshness.retrieved_at}>{marketTime(data.freshness.retrieved_at, locale)}</time></span>
                 {data.freshness.latest_observation_date && <span>{t('latest_reporting_date')} · <time
                   dateTime={data.freshness.latest_observation_date}>{marketDate(data.freshness.latest_observation_date, locale)}</time></span>}

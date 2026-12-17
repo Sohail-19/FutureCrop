@@ -8,9 +8,12 @@ import { AiAcknowledgment } from '../../components/shared/AiAcknowledgment'
 import { useAuth } from '../../auth/useAuth'
 import type { AuthUser } from '../../auth/useAuth'
 import { ModuleEvidenceCards } from '../../components/shared/ModuleEvidenceCards'
+import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { useLocale } from '../../i18n/useLocale'
 import type { InsightInputs } from './insightRules'
+import { marketDate, marketSeriesLabel } from './marketFormat'
+import { MarketUnit } from './MarketParts'
 
 const words = {
   en: {
@@ -73,14 +76,15 @@ function requestNotice(error: unknown): Notice {
   return 'request_failed'
 }
 
-function MarketAIAction({ user, selection }: { user: AuthUser; selection: InsightSelection }) {
-  const { locale } = useLocale('market')
+function MarketAIAction({ user, selection, retryAt, onCooldown }: {
+  user: AuthUser; selection: InsightSelection; retryAt: number; onCooldown: (until: number) => void
+}) {
+  const { locale, t } = useLocale('market')
   const language = locale === 'hi-IN' ? 'hi' : 'en'
   const text = words[language]
   const { acknowledged, acknowledge } = useAiAcknowledgment(user.uid)
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState<Notice>()
-  const [retryAt, setRetryAt] = useState(0)
   const [result, setResult] = useState<Awaited<ReturnType<typeof generateMarketInsights>>>()
   const active = useRef<AbortController | null>(null)
 
@@ -89,18 +93,13 @@ function MarketAIAction({ user, selection }: { user: AuthUser; selection: Insigh
     active.current = null
   }, [])
 
-  useEffect(() => {
-    if (!retryAt) return
-    const timer = window.setTimeout(() => setRetryAt(0), Math.max(0, retryAt - Date.now()))
-    return () => window.clearTimeout(timer)
-  }, [retryAt])
-
   async function generate() {
     if (active.current || !acknowledged || retryAt > Date.now()) return
     const controller = new AbortController()
     active.current = controller
     setPending(true)
     setNotice(undefined)
+    setResult(undefined)
     try {
       const response = await generateMarketInsights(selection, language, () => user.getIdToken(), {
         signal: controller.signal, timeoutMs: 60_000,
@@ -109,13 +108,13 @@ function MarketAIAction({ user, selection }: { user: AuthUser; selection: Insigh
         setResult(response)
         setNotice(response.status === 'no_evidence' ? 'insufficient_evidence'
           : response.status === 'fallback' ? response.reason ?? 'unavailable' : undefined)
-        if (response.retry_after_seconds) setRetryAt(Date.now() + 1000 * response.retry_after_seconds)
+        if (response.retry_after_seconds) onCooldown(Date.now() + 1000 * response.retry_after_seconds)
       }
     } catch (error) {
       if (active.current === controller) {
         setNotice(requestNotice(error))
         if (error instanceof ApiError && error.status === 429) {
-          setRetryAt(Date.now() + 1000 * (error.retryAfterSeconds || 60))
+          onCooldown(Date.now() + 1000 * (error.retryAfterSeconds || 60))
         }
       }
     } finally {
@@ -133,42 +132,65 @@ function MarketAIAction({ user, selection }: { user: AuthUser; selection: Insigh
   return <div className="grid gap-2">
     <AiAcknowledgment acknowledged={acknowledged} acknowledge={acknowledge} />
     <div className="flex flex-wrap items-center gap-3">
-      <Button size="sm" disabled={!acknowledged || pending || !!retryAt} onClick={() => { void generate() }}>
+      <Button size="sm" disabled={!acknowledged || !!retryAt} loading={pending} loadingText={text.busy} onClick={() => { void generate() }}>
         {notice ? text.retry : result ? text.again : text.generate}
       </Button>
     </div>
-    <p role="status" className="text-sm text-muted empty:hidden">
-      {pending ? text.busy : notice ? (
-        <>{text[notice]} {retryAt ? text.retry_wait + ' ' : ''}{text.standard}</>
-      ) : result?.status === 'generated' ? text.generated : ''}
-    </p>
+    {pending && <p role="status" className="sr-only">{text.busy}</p>}
+    {notice && <Alert variant="warning" announcement="polite" heading={text[notice]}>
+      <p>{retryAt ? text.retry_wait + ' ' : ''}{text.standard}</p>
+    </Alert>}
+    {!notice && !!retryAt && <p role="status" className="text-sm text-muted">{text.retry_wait}</p>}
+    {result?.status === 'generated' && <p role="status" className="text-sm font-semibold">{text.generated}</p>}
     {selected.length > 0 && <ModuleEvidenceCards evidence={selected} />}
     {remaining.length > 0 && <details>
       <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-action-ink">{text.supplied}</summary>
       <ModuleEvidenceCards evidence={remaining} />
     </details>}
+    {result && <p className="text-sm text-muted">{t('ai_market_limit')}</p>}
   </div>
 }
 
+function MarketAIAccount({ user, selection, intent }: { user: AuthUser; selection?: InsightSelection; intent: string }) {
+  const { language } = useLocale('market')
+  const [retryAt, setRetryAt] = useState(0)
+  useEffect(() => {
+    if (!retryAt) return
+    const timer = window.setTimeout(() => setRetryAt(0), Math.max(0, retryAt - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [retryAt])
+  return selection ? <MarketAIAction key={intent} user={user} selection={selection} retryAt={retryAt} onCooldown={setRetryAt} />
+    : <p className="text-sm text-muted">{words[language].choose}</p>
+}
+
 export function MarketAIInsights({ evidence }: { evidence: InsightInputs }) {
-  const { locale } = useLocale('market')
+  const { locale, t } = useLocale('market')
   const text = words[locale === 'hi-IN' ? 'hi' : 'en']
   const auth = useAuth()
   const user = auth.status === 'ready' ? auth.user : null
-  const selected = evidence.selected?.row.series ?? (!evidence.research ? evidence.historySeries ?? evidence.forecastSeries : undefined)
+  const report = evidence.selected?.source.public_display === 'attributed_raw' && evidence.selected.source.kind === 'ogd_daily'
+    ? evidence.selected.row : undefined
+  const selected = report?.series ?? (!evidence.research ? evidence.historySeries ?? evidence.forecastSeries : undefined)
   const window = !evidence.research && evidence.history?.series.series.series_id === selected?.series_id ? evidence.history?.window : undefined
   const selection: InsightSelection | undefined = selected && {
     series_id: selected.series_id, state: selected.state, district: selected.district, market: selected.market,
     commodity: selected.commodity, variety: selected.variety ?? undefined, grade: selected.grade ?? undefined,
     start_date: window?.start_date, end_date: window?.end_date, horizon_days: evidence.horizon,
   }
-  return <section className="grid gap-2 rounded-control border border-line bg-surface p-3">
-    <h3 className="text-base font-bold">{text.heading}</h3>
-    {selected && <p className="text-sm text-muted wrap-anywhere">
-      {[selected.commodity, selected.market, selected.district, selected.state, selected.variety, selected.grade].filter(Boolean).join(' · ')}
-    </p>}
+  const intent = JSON.stringify([selection, report?.observation_date, report?.min_price, report?.modal_price,
+    report?.max_price, evidence.historySeries?.series_id, evidence.forecastSeries?.series_id])
+  return <section aria-labelledby="market-ai-insights" className="grid gap-3 rounded-control border border-line bg-surface p-3">
+    <h3 id="market-ai-insights" className="text-base font-bold">{text.heading}</h3>
+    <p className="text-sm text-muted">{t('ai_market_evidence')}</p>
+    {selected && <div className="grid gap-1 rounded-control bg-elevated p-2.5 text-sm wrap-anywhere">
+      <p className="font-semibold">{marketSeriesLabel(selected, t('not_reported'))}</p>
+      {report && <p className="text-muted">{t('ai_report_context')} · <time dateTime={report.observation_date}>{marketDate(report.observation_date, locale)}</time></p>}
+      {window && <p className="text-muted">{t('history_display_window', {
+        first: marketDate(window.start_date, locale), last: marketDate(window.end_date, locale),
+      })}</p>}
+      <MarketUnit series={selected} />
+    </div>}
     {!user ? <Link to="/login" state={{ returnTo: "/market" }} className="inline-flex min-h-11 items-center font-semibold text-action-ink underline">{text.signIn}</Link>
-      : selection ? <MarketAIAction key={JSON.stringify([user.uid, selection, evidence.historySeries?.series_id, evidence.forecastSeries?.series_id])} user={user} selection={selection} />
-        : <p className="text-sm text-muted">{text.choose}</p>}
+      : <MarketAIAccount key={user.uid} user={user} selection={selection} intent={intent} />}
   </section>
 }

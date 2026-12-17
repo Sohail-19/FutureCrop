@@ -1,4 +1,5 @@
 import { AuthContext } from '../src/auth/useAuth'
+import type { AuthState } from '../src/auth/useAuth'
 // @vitest-environment jsdom
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -25,19 +26,22 @@ const filters = '/api/v1/market/filters'
 const history = '/api/v1/market/prices/history'
 const series = '/api/v1/market/series'
 const status = '/api/v1/market/data/status'
+const aiInsights = '/api/v1/assistant/market-insights'
 
 function services(override?: (url: URL, request: Request) => Response | Promise<Response> | undefined) {
   return mockFetch(async (request) => {
     expect(request.credentials).toBe('omit')
-    expect(request.headers.has('Authorization')).toBe(false)
     const url = new URL(request.url)
+    expect(request.headers.has('Authorization')).toBe(url.pathname === '/preview' + aiInsights)
     if (url.pathname.endsWith('/market/status')) return jsonResponse(registryModules[2])
     return override?.(url, request) ?? jsonResponse(fixtureMarketResponse(url))
   })
 }
 
-function renderPage() {
-  return render(<ThemeProvider><LanguageToggle /><ThemeToggle /><MemoryRouter><AuthContext.Provider value={{ status: "unconfigured" }}><MarketPage module={module} /></AuthContext.Provider></MemoryRouter></ThemeProvider>)
+function renderPage(auth: AuthState = { status: 'unconfigured' }) {
+  return render(<ThemeProvider><LanguageToggle /><ThemeToggle /><MemoryRouter><AuthContext.Provider value={auth}>
+    <MarketPage module={module} />
+  </AuthContext.Provider></MemoryRouter></ThemeProvider>)
 }
 
 function requestsFor(fetch: ReturnType<typeof mockFetch>, path: string) {
@@ -97,6 +101,10 @@ test('renders official report fields and original timestamps while withholding u
   expect(latestPanel.querySelector('time[datetime*="T05:06:07"]')).toBeInTheDocument()
   await user.click(within(row).getByRole('button'))
   const detail = screen.getByRole('region', { name: 'Selected observation' })
+  expect(within(detail).getByRole('heading')).toHaveFocus()
+  expect(within(detail).getByText('The price denominator is unknown.', { exact: false })).toBeVisible()
+  expect(within(detail).getByRole('link', { name: 'Synthetic provider fixture' })).toHaveAttribute('href', 'https://provider.example.test/daily')
+  expect(within(row).getByRole('button')).toHaveAttribute('aria-pressed', 'true')
   expect(await within(detail).findByText('No compatible historical series is available for this report.')).toBeVisible()
   expect(within(detail).queryByRole('link', { name: 'Open matching history' })).not.toBeInTheDocument()
   const request = requestsFor(fetch, series).find((request) => new URL(request.url).searchParams.has('series_id'))
@@ -112,10 +120,15 @@ test('batches dependent filter edits and keeps sort and pagination scoped to the
   await user.selectOptions(within(panel).getByRole('combobox', { name: 'State' }), 'Fixture North')
   expect(within(panel).queryByRole('option', { name: 'Fixture South District' })).not.toBeInTheDocument()
   await user.selectOptions(within(panel).getByRole('combobox', { name: 'District' }), 'Fixture District')
+  const scope = within(panel).getAllByRole('status').find((element) => element.textContent?.includes('Applied filters'))!
+  expect(scope).toHaveTextContent('Apply filters to update the reports.')
+  expect(scope).not.toHaveTextContent('District: Fixture District')
   expect(requestsFor(fetch, latest)).toHaveLength(1)
   expect(requestsFor(fetch, filters)).toHaveLength(1)
   await user.click(within(panel).getByRole('button', { name: 'Apply filters' }))
   await waitFor(() => expect(new URL(requestsFor(fetch, latest).at(-1)!.url).searchParams.get('district')).toBe('Fixture District'))
+  expect(scope).toHaveTextContent('District: Fixture District')
+  expect(scope).not.toHaveTextContent('Apply filters to update the reports.')
   await user.click(within(panel).getByRole('button', { name: 'Clear filters' }))
   const daily = screen.getByRole('region', { name: 'Latest mandi prices' })
   await user.click(await within(daily).findByRole('button', { name: 'Next' }))
@@ -128,6 +141,108 @@ test('batches dependent filter edits and keeps sort and pagination scoped to the
   expect(daily).toHaveTextContent('Sorting applies to this provider page only.')
   await user.click(await within(daily).findByRole('button', { name: 'Previous' }))
   await waitFor(() => expect(new URL(requestsFor(fetch, latest).at(-1)!.url).searchParams.get('offset')).toBe('0'))
+})
+
+test('distinguishes absent prices from verified amounts and keeps a selected report exact across sorting', async () => {
+  const user = userEvent.setup()
+  services((url) => {
+    if (!url.pathname.endsWith(latest)) return
+    const payload = dailyMarketFixture(url.searchParams)
+    const verified = payload.records.find(({ series }) => series.series_id === compatibleFixture.series_id)!
+    verified.min_price = null
+    verified.max_price = null
+    return jsonResponse(payload)
+  })
+  renderPage()
+  const latestPanel = within(screen.getByRole('region', { name: 'Latest mandi prices' }))
+  const table = within(await latestPanel.findByRole('table'))
+  const verified = within(table.getByRole('row', { name: /Fixture Onion/ }))
+  expect(verified.getAllByText('Not reported')).toHaveLength(2)
+  expect(verified.getByText('INR / quintal')).toBeVisible()
+  await user.click(verified.getByRole('button'))
+  await user.selectOptions(latestPanel.getByRole('combobox', { name: 'Sort current page' }), 'oldest')
+  expect(within(await latestPanel.findByRole('table')).getByRole('button', { name: /View report for Fixture Onion/ }))
+    .toHaveAttribute('aria-pressed', 'true')
+  const detail = within(screen.getByRole('region', { name: 'Selected observation' }))
+  expect(detail.getAllByText('Not reported')).toHaveLength(2)
+  expect(detail.getByText('Local', { exact: true })).toBeVisible()
+  expect(detail.getByText('FAQ', { exact: true })).toBeVisible()
+})
+
+test('an empty filtered provider page keeps its scope explicit and still offers pagination', async () => {
+  const user = userEvent.setup()
+  services((url) => {
+    if (url.pathname.endsWith(latest) && url.searchParams.has('state')) {
+      const payload = dailyMarketFixture(url.searchParams)
+      return jsonResponse({ ...payload, records: [], pagination: marketPage(url.searchParams, 0, 13) })
+    }
+  })
+  renderPage()
+  const panel = within(screen.getByRole('region', { name: 'Latest-price filters' }))
+  await user.selectOptions(panel.getByRole('combobox', { name: 'State' }), await panel.findByRole('option', { name: 'Fixture North' }))
+  await user.click(panel.getByRole('button', { name: 'Apply filters' }))
+  const daily = within(screen.getByRole('region', { name: 'Latest mandi prices' }))
+  expect(await daily.findByText(/matching reports may exist elsewhere/)).toBeVisible()
+  expect(daily.getByRole('button', { name: 'Next' })).toBeEnabled()
+  expect(daily.queryByRole('table')).not.toBeInTheDocument()
+})
+
+test('AI insights wait for consent and a click, cancel on a different report of the same series, and retain quota cooldown', async () => {
+  const user = userEvent.setup()
+  const first = deferred<Response>()
+  const posts: Request[] = []
+  const fetch = services((url, request) => {
+    if (url.pathname.endsWith(latest)) {
+      const payload = dailyMarketFixture(url.searchParams)
+      const earlier = { ...payload.records[0], observation_date: '2026-12-10', days_since_observed: 4 }
+      return jsonResponse({ ...payload, records: [...payload.records, earlier],
+        pagination: marketPage(url.searchParams, 3, 13) })
+    }
+    if (url.pathname.endsWith(aiInsights)) {
+      posts.push(request)
+      return posts.length === 1 ? first.promise : jsonResponse({
+        status: 'fallback', reason: 'quota', retry_after_seconds: 60, evidence: [], selected_evidence_ids: [],
+      })
+    }
+  })
+  renderPage({ status: 'ready', user: { uid: 'market-owner-fixture', getIdToken: async () => 'market.fixture.token' },
+    session: {} as Extract<AuthState, { status: 'ready' }>['session'] })
+  const table = within(await screen.findByRole('table', { name: 'Latest mandi prices' }))
+  await user.click(table.getByRole('button', { name: /View report for Fixture Potato.*13 Dec 2026/ }))
+  const ai = within(await screen.findByRole('region', { name: 'AI-assisted market insights' }))
+  const generate = 'Generate AI insights'
+  expect(ai.getByRole('button', { name: generate })).toBeDisabled()
+  expect(ai.getByText('Price unit unverified')).toBeVisible()
+  expect(posts).toHaveLength(0)
+  await user.click(ai.getByRole('checkbox', { name: /18 or older/ }))
+  expect(posts).toHaveLength(0)
+  await user.click(ai.getByRole('button', { name: generate }))
+  await waitFor(() => expect(posts).toHaveLength(1))
+  expect(posts[0].headers.get('Authorization')).toBe('Bearer market.fixture.token')
+  const body = await posts[0].clone().json()
+  expect(Object.keys(body.selection).sort()).toEqual(['commodity', 'district', 'grade', 'horizon_days', 'market',
+    'series_id', 'state', 'variety'])
+  expect(body.selection.series_id).toBe(marketFixture.series_id)
+  expect(body.privacy_acknowledged).toBe(true)
+
+  await user.click(table.getByRole('button', { name: /View report for Fixture Potato.*10 Dec 2026/ }))
+  expect(posts[0].signal.aborted).toBe(true)
+  expect(posts).toHaveLength(1)
+  expect(ai.getByText('10 Dec 2026')).toBeVisible()
+  await act(async () => first.resolve(jsonResponse({
+    status: 'fallback', reason: 'configuration', evidence: [], selected_evidence_ids: [],
+  })))
+  expect(ai.queryByText(/Gemini rejected/)).not.toBeInTheDocument()
+
+  await user.click(ai.getByRole('button', { name: generate }))
+  expect(await ai.findByText('Gemini has reached its provider quota.')).toBeVisible()
+  expect(ai.getByRole('button', { name: 'Retry AI insights' })).toBeDisabled()
+  await user.click(table.getByRole('button', { name: /View report for Fixture Onion/ }))
+  expect(ai.getByRole('button', { name: generate })).toBeDisabled()
+  await user.click(screen.getByRole('switch', { name: 'Dark mode' }))
+  await user.click(screen.getByRole('button', { name: 'हिंदी' }))
+  expect(screen.getByRole('heading', { name: 'AI-सहायता वाले मंडी विश्लेषण' })).toBeVisible()
+  expect(requestsFor(fetch, aiInsights)).toHaveLength(2)
 })
 
 test('selects exact dated history, exposes reporting gaps, and retains selection without locale or theme requests', async () => {

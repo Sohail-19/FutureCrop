@@ -22,7 +22,7 @@ export function MarketSources({ sources, compact = false }: { sources: readonly 
     </li>)}
   </ul>
   return compact ? <details>
-    <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-action-ink">{t('sources_title')}</summary>
+    <summary className="min-h-11 cursor-pointer rounded-control py-3 text-sm font-semibold text-action-ink wrap-anywhere">{t('sources_title')}</summary>
     {links}
   </details> : links
 }
@@ -30,8 +30,8 @@ export function MarketSources({ sources, compact = false }: { sources: readonly 
 export function MarketUnit({ series }: { series: MarketSeries }) {
   const { t } = useLocale('market')
   const unit = series.price_unit === 'quintal' ? t('quintal') : series.price_unit
-  return <span className="grid justify-items-start gap-1">
-    <span className="text-sm font-semibold">{series.currency ?? t('unknown')}{series.price_unit_verified && ' / ' + unit}</span>
+  return <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+    <span className="text-sm font-semibold wrap-anywhere">{series.currency ?? t('unknown')}{series.price_unit_verified && ' / ' + unit}</span>
     <Badge variant={series.price_unit_verified ? 'success' : 'warning'}>{t(series.price_unit_verified ? 'unit_verified' : 'unit_unknown')}</Badge>
   </span>
 }

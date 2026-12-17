@@ -22,7 +22,8 @@ const reportLimit = 100
 
 function ReportTable({ history }: { history: MarketHistory }) {
   const { t, locale } = useLocale('market')
-  return <details className="min-w-0 rounded-control border border-line bg-surface p-3" open={!history.series.quality.historical_visualization || undefined}>
+  return <details className="min-w-0 rounded-control border border-line bg-surface px-3 pb-2"
+    open={!history.series.series.price_unit_verified || !history.series.quality.historical_visualization || undefined}>
     <summary className="min-h-11 cursor-pointer rounded-control py-3 text-sm font-bold text-action-ink">{t('history_table')}</summary>
     <table className="market-table market-history-table">
       <caption className="sr-only">{t('history_table')}</caption>
@@ -63,7 +64,7 @@ function PriceHistory({ chosen, onQuote, onEvidence }: {
     <div className="grid gap-2">
       <p className="font-semibold wrap-anywhere">{marketSeriesLabel(chosen.series, t('not_reported'))}</p>
       <MarketUnit series={chosen.series} />
-      {first && last && <p className="text-sm text-muted">{t('snapshot_dates', {
+      {first && last && <p className="text-sm text-muted">{t('history_series_coverage', {
         first: marketDate(first, locale), last: marketDate(last, locale),
       })}</p>}
     </div>
@@ -102,6 +103,9 @@ function PriceHistory({ chosen, onQuote, onEvidence }: {
       ? <Alert variant="warning" heading={t('history_restricted')}><ApiErrorReference error={state.error} /></Alert>
       : <ApiErrorState heading={t('history_price_error')} error={state.error} onRetry={retry} retryLabel={t('retry')} />)}
     {data && <>
+      <p className="text-sm font-semibold">{t('history_display_window', {
+        first: marketDate(data.window.start_date, locale), last: marketDate(data.window.end_date, locale),
+      })}</p>
       <dl className="market-metrics">
         <div><dt>{t('reporting_coverage')}</dt><dd>{new Intl.NumberFormat(locale, {
           style: 'percent', maximumFractionDigits: 1,
@@ -194,14 +198,15 @@ function HistoryExplorer({ selected, onSelect, onQuote, onEvidence }: {
         }}>{t('history_clear')}</Button>}
       </div>
     </form>
-    <div className="grid gap-3 sm:grid-cols-2">
+    <fieldset className="grid min-w-0 gap-3 rounded-control border border-line px-3 pb-3 sm:grid-cols-2">
+      <legend className="px-1 text-sm font-semibold">{t('history_page_filters')}</legend>
       <Select label={t('variety')} value={variety} options={[{ value: '', label: t('all') },
         ...varieties.map((value) => ({ value, label: value }))]} disabled={!varieties.length}
       onChange={(event) => { setVariety(event.target.value); setGrade('') }} />
       <Select label={t('grade')} value={grade} options={[{ value: '', label: t('all') },
         ...grades.map((value) => ({ value, label: value }))]} disabled={!grades.length}
       onChange={(event) => setGrade(event.target.value)} />
-    </div>
+    </fieldset>
     {(data || selected) && <Select label={t('series_title')} value={selected?.series.series_id ?? ''}
       options={[{ value: '', label: t('pick_series') }, ...selections]}
       onChange={(event) => onSelect(series.find(({ series }) => series.series_id === event.target.value) ?? null)} />}
@@ -233,10 +238,13 @@ export function HistoryMarket({ status, loading, selected, onSelect, onQuote, on
 }) {
   const { t } = useLocale('market')
   const available = !!status?.snapshot && (status.snapshot_state === 'local_only' || status.snapshot_state === 'public')
+  const blockedState = status?.snapshot_state === 'unconfigured' || status?.snapshot_state === 'production_blocked' ||
+    status?.snapshot_state === 'unavailable' ? status.snapshot_state : undefined
   return <section aria-labelledby="market-history">
     <Card header={<div><h2 id="market-history" tabIndex={-1} className="text-lg font-bold">{t('history_title')}</h2>
       <p className="mt-1 text-sm text-muted">{t('history_scope')}</p></div>}>
-      {loading ? <Spinner label={t('history_loading')} /> : !available ? <Alert variant="info">{t('history_blocked')}</Alert> :
+      {loading ? <Spinner label={t('history_loading')} /> : !available ? <Alert variant="info"
+        heading={t(blockedState ? 'snapshot_' + blockedState : 'history_status_unknown')}>{t('history_blocked')}</Alert> :
         <div className="grid gap-4">
           {status.snapshot_state === 'local_only' && <Alert variant="warning">{t('local_history')}</Alert>}
           <HistoryExplorer selected={selected} onSelect={onSelect} onQuote={onQuote} onEvidence={onEvidence} />

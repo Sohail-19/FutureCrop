@@ -28,22 +28,23 @@ function LatestReports({ state, crops }: { state?: string; crops: readonly strin
   const visible = [...relevant, ...other].slice(0, 3)
   return <div className="grid gap-2">
     {relevant.length > 0 && <p className="text-xs text-muted">{common('dashboard_prioritized_market')}</p>}
-    {records.length ? <ul className="grid divide-y divide-line">
+    {freshness.cache === 'stale_fallback' && <div><Badge variant="warning">{common('dashboard_stale_market')}</Badge></div>}
+    {records.length ? <ul className="grid gap-2">
       {visible.map((row) => <li key={row.series.series_id + ':' + row.observation_date}
-        className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-2 first:pt-0">
+        className="grid min-w-0 gap-2 rounded-control border border-line bg-surface px-2.5 py-2 min-[30rem]:grid-cols-[minmax(0,1fr)_minmax(0,.7fr)]">
         <div className="min-w-0 wrap-anywhere">
           <p className="font-semibold">{row.series.commodity}</p>
           <p className="text-xs text-muted">{row.series.market} · {row.series.district} · {row.series.state}</p>
-          <p className="text-xs text-muted">{row.series.variety ?? t('not_reported')} · {row.series.grade ?? t('not_reported')}</p>
+          <p className="text-xs text-muted">{t('variety')}: {row.series.variety ?? t('not_reported')} · {t('grade')}: {row.series.grade ?? t('not_reported')}</p>
           <time className="text-xs text-muted" dateTime={row.observation_date}>{marketDate(row.observation_date, locale)}</time>
         </div>
-        <div>
-          <p className="font-semibold tabular-nums">{t('modal')} <PriceValue value={row.modal_price} /></p>
+        <div className="min-w-0 border-t border-line pt-1 min-[30rem]:border-t-0 min-[30rem]:pt-0">
+          <p className="text-xs font-semibold text-muted">{t('modal')}</p>
+          <p className="font-heading text-lg font-bold tabular-nums wrap-anywhere"><PriceValue value={row.modal_price} /></p>
           <MarketUnit series={row.series} />
         </div>
       </li>)}
     </ul> : <p role="status" className="text-muted">{common('dashboard_no_market_reports')}</p>}
-    {freshness.cache === 'stale_fallback' && <div><Badge variant="warning">{common('dashboard_stale_market')}</Badge></div>}
     <p className="text-xs text-muted">
       {source.source_url
         ? <a className="text-action-ink underline" href={source.source_url}>{source.attribution}</a>
@@ -71,7 +72,7 @@ export function DashboardMarket({ state, stateLabel, waiting, crops }: {
   const [requested, setRequested] = useState(false)
   return <div className="grid gap-2">
     {waiting ? <p className="text-muted">{t('dashboard_loading_farm')}</p> : state || requested ? <>
-      <p className="font-semibold">{stateLabel ? t('dashboard_mandi_in_state', { state: stateLabel }) : t('dashboard_market_feed')}</p>
+      <h4 className="font-semibold wrap-anywhere">{stateLabel ? t('dashboard_mandi_in_state', { state: stateLabel }) : t('dashboard_market_feed')}</h4>
       <MarketSummary state={state} crops={crops} />
     </> : <>
       <p className="text-muted">{t('dashboard_market_prompt')}</p>
