@@ -152,10 +152,20 @@ async def narrate_answer(body: SpeechRequest, request: Request, response: Respon
                          identity: Annotated[VerifiedIdentity, Depends(require_identity)]) -> SpeechAudio:
     response.headers["Cache-Control"] = "no-store"
     try:
-        return await _until_disconnect(request, request.app.state.assistant_speech.generate(identity.uid, body.narration_id))
+        owner = None
+        if body.conversation_id:
+            try:
+                owner = firestore_owner(request, identity)
+            except HTTPException as error:
+                if error.status_code == 503:
+                    raise HTTPException(503, headers={"X-Assistant-Error": "history-unavailable"}) from None
+                raise HTTPException(404) from None
+        return await _until_disconnect(request, request.app.state.assistant_speech.generate(identity.uid, body, owner))
     except ChatFailure as error:
-        headers = {"Retry-After": str(error.retry_after)} if error.retry_after else None
-        raise HTTPException(error.status, headers=headers) from None
+        headers = {"Retry-After": str(error.retry_after)} if error.retry_after else {}
+        if error.reason:
+            headers["X-Assistant-Error"] = error.reason
+        raise HTTPException(error.status, headers=headers or None) from None
 
 
 @chat.post("/market-insights", response_model=MarketInsightReply)

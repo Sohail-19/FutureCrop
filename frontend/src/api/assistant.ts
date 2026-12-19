@@ -173,12 +173,13 @@ const historyPath = '/api/v1/assistant/conversations'
 const uuid = (value: unknown): value is string => typeof value === 'string' &&
   /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value)
 
-export async function getAssistantSpeech(narrationId: string, getIdToken: () => Promise<string>, signal: AbortSignal) {
+export async function getAssistantSpeech(answer: { narration_id: string } | { conversation_id: string; turn_id: string },
+  getIdToken: () => Promise<string>, signal: AbortSignal) {
   const { audio_base64 } = await requestJson('/api/v1/assistant/chat/speech',
     (value): value is { audio_base64: string } => isRecord(value) && typeof value.audio_base64 === 'string' &&
       value.audio_base64.length > 60 && value.audio_base64.length <= 3_841_368 && value.audio_base64.startsWith('UklGR'), {
       method: 'POST', getIdToken, signal, timeoutMs: 30_000,
-      json: { narration_id: narrationId, privacy_acknowledged: true },
+      json: { ...answer, privacy_acknowledged: true },
     })
   const decoded = atob(audio_base64)
   const bytes = Uint8Array.from(decoded, (character) => character.charCodeAt(0))

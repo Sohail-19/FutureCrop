@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
-export const aiAcknowledgmentVersion = '1'
+export const aiAcknowledgmentVersion = '2'
 const listeners = new Set<() => void>()
 const sessionAcknowledgments = new Set<string>()
 

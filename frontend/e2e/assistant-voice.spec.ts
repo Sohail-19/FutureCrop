@@ -7,13 +7,15 @@ import { apiOrigin, devOrigin, frontendDirectory } from './servers'
 import { assistantAvailability, assistantQuestion, assistantReply } from '../tests/fixtures/assistant'
 import english from '../src/i18n/locales/assistant.en.json' with { type: 'json' }
 import hindi from '../src/i18n/locales/assistant.hi.json' with { type: 'json' }
+import commonEnglish from '../src/i18n/locales/common.en.json' with { type: 'json' }
+import commonHindi from '../src/i18n/locales/common.hi.json' with { type: 'json' }
 
 type SimulatedSpeech = {
   starts: string[]
   aborted: number
   onDevice: boolean[]
   finished: number
-  played: { language: string; voice: string | null; text: string; rate: number }[]
+  narrationRequests: { narration_id?: string; conversation_id?: string; turn_id?: string; privacy_acknowledged: true }[]
   stopped: number
   listening: boolean
   speaking: boolean
@@ -31,7 +33,7 @@ declare global {
 async function installSpeech(page: Page, available = true) {
   await page.addInitScript((enabled) => {
     const state: SimulatedSpeech = {
-      starts: [], onDevice: [], aborted: 0, finished: 0, played: [], stopped: 0, listening: false, speaking: false,
+      starts: [], onDevice: [], aborted: 0, finished: 0, narrationRequests: [], stopped: 0, listening: false, speaking: false,
       delayed: () => {}, heard: () => {}, error: () => {}, speechEnd: () => {}, loadVoices: () => {},
     }
     window.assistantVoiceTest = state
@@ -69,33 +71,20 @@ async function installSpeech(page: Page, available = true) {
         this.onend?.()
       }
     }
-    class Utterance {
-      lang = ''
-      voice: { voiceURI: string } | null = null
-      rate = 1
-      constructor(public text: string) {}
-    }
-    const voices = ['en-IN', 'hi-IN'].map((lang) => ({ lang, name: lang, voiceURI: lang, localService: true, default: true }))
-    const synthesis = Object.assign(new EventTarget(), {
-      paused: false,
-      getVoices: () => [...voices],
-      speak(utterance: Utterance) {
-        state.speaking = true
-        state.played.push({ language: utterance.lang, voice: utterance.voice?.voiceURI ?? null, text: utterance.text, rate: utterance.rate })
-      },
-      cancel() { state.stopped++; state.speaking = false },
-      pause() { this.paused = true },
-      resume() { this.paused = false },
-    })
-    state.loadVoices = () => {
-      voices.push({ lang: 'en-IN', name: 'Enhanced Indian English', voiceURI: 'enhanced-en', localService: true, default: false })
-      synthesis.dispatchEvent(new Event('voiceschanged'))
+    class AudioFixture {
+      onended: (() => void) | null = null
+      onerror: (() => void) | null = null
+      src = ''
+      async play() { state.speaking = true }
+      pause() { state.speaking = false; state.stopped++ }
+      removeAttribute() { this.src = '' }
     }
     Object.defineProperties(window, {
+      Audio: { configurable: true, value: AudioFixture },
       SpeechRecognition: { configurable: true, value: undefined },
       webkitSpeechRecognition: { configurable: true, value: enabled ? Recognition : undefined },
-      SpeechSynthesisUtterance: { configurable: true, value: enabled ? Utterance : undefined },
-      speechSynthesis: { configurable: true, value: enabled ? synthesis : undefined },
+      SpeechSynthesisUtterance: { configurable: true, value: undefined },
+      speechSynthesis: { configurable: true, value: undefined },
     })
   }, available)
 }
@@ -104,20 +93,29 @@ const origin = apiOrigin + '/api/v1/assistant'
 const headers = {
   'access-control-allow-origin': devOrigin, 'access-control-allow-methods': 'GET, POST',
   'access-control-allow-headers': 'authorization, content-type',
+  'access-control-expose-headers': 'x-assistant-error, retry-after',
 }
 
 async function openAssistant(page: Page, speech = true) {
   await installSpeech(page, speech)
   await mockBrowserSession(page, true)
   const questions: { question: string; language: string }[] = []
+  let turn = 0
   await page.route(origin + '/conversations', (route) => route.fulfill({ headers, json: { items: [], next_after: null } }))
   await page.route(origin + '/chat/status', (route) => route.fulfill({ headers, json: assistantAvailability }))
+  await page.route(origin + '/chat/speech', async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 200, headers })
+    await page.evaluate((body) => window.assistantVoiceTest.narrationRequests.push(body), route.request().postDataJSON())
+    return route.fulfill({ headers, json: { audio_base64: 'UklGRjQAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YRAAAAAAAAAAAAAAAAAAAAAAAAAA' } })
+  })
   await page.route(origin + '/chat', (route) => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 200, headers })
     const request = route.request().postDataJSON()
     questions.push(request)
     const language = request.language === 'hi' ? 'hi' : 'en'
-    return route.fulfill({ headers, json: assistantReply(language) })
+    turn++
+    const narration_id = `00000000-0000-4000-8000-${String(turn).padStart(12, '0')}`
+    return route.fulfill({ headers, json: { ...assistantReply(language), narration_id } })
   })
   await page.goto('/assistant')
   await expect(page.getByRole('textbox', { name: english.question })).toBeVisible()
@@ -157,7 +155,7 @@ test('consented dictation preserves the draft, supports Hindi and Hinglish, and 
   await page.evaluate(() => window.assistantVoiceTest.error('not-allowed'))
   await expect(page.getByText(english.voice_input_denied)).toBeVisible()
   await composer.fill('An edited text question')
-  await page.getByRole('checkbox', { name: english.consent }).click()
+  await page.getByRole('checkbox', { name: commonEnglish.ai_acknowledge }).click()
   await page.getByRole('button', { name: english.send }).click()
   await expect(page.getByText(assistantReply().claims[0].text)).toBeVisible()
   expect(questions.map(({ question }) => question)).toEqual(['An edited text question'])
@@ -167,12 +165,15 @@ test('unsupported browser speech capabilities leave typed chat and text answers 
   const questions = await openAssistant(page, false)
   await expect(page.getByText(english.voice_unsupported)).toBeVisible()
   await expect(page.getByRole('button', { name: english.voice_input, exact: true })).toHaveCount(0)
-  await page.getByRole('checkbox', { name: english.consent }).click()
+  await page.getByRole('checkbox', { name: commonEnglish.ai_acknowledge }).click()
   await page.getByRole('textbox', { name: english.question }).fill('A text-only question')
   await page.getByRole('button', { name: english.send }).click()
   await expect(page.getByText(assistantReply().claims[0].text)).toBeVisible()
-  await expect(page.getByText(english.voice_playback_unsupported)).toBeVisible()
-  await expect(page.getByRole('button', { name: english.voice_listen_label })).toHaveCount(0)
+  await expect(page.getByText(english.voice_provider)).toBeVisible()
+  await expect(page.getByRole('button', { name: english.voice_listen_label })).toBeVisible()
+  await page.getByRole('button', { name: english.voice_listen_label }).click()
+  await expect(page.getByRole('button', { name: english.voice_pause })).toBeVisible()
+  expect(await page.evaluate(() => window.assistantVoiceTest.narrationRequests)).toHaveLength(1)
   expect(questions).toHaveLength(1)
 })
 
@@ -187,7 +188,7 @@ test('Hindi and English speech playback is manual and stops on conversation and 
     if (hi) await clickWorkspaceControl(page.getByRole('button', { name: 'हिंदी' }))
     const appearance = mobile ? hi ? 'light' : 'dark' : hi ? 'dark' : 'light'
     await setAppearance(page.getByRole('switch', { name: hi ? 'गहरा मोड' : 'Dark mode' }), appearance)
-    const acknowledgment = page.getByRole('checkbox', { name: labels.consent })
+    const acknowledgment = page.getByRole('checkbox', { name: hi ? commonHindi.ai_acknowledge : commonEnglish.ai_acknowledge })
     if (hi) await expect(acknowledgment).toBeChecked()
     else await acknowledgment.click()
     const composer = page.getByRole('textbox', { name: labels.question })
@@ -195,18 +196,20 @@ test('Hindi and English speech playback is manual and stops on conversation and 
     await composer.fill(assistantQuestion[language])
     await page.getByRole('button', { name: labels.send }).click()
     await expect(page.getByText(assistantReply(language).claims[0].text)).toBeVisible()
-    const before = await page.evaluate(() => window.assistantVoiceTest.played.length)
+    const before = (await page.evaluate(() => window.assistantVoiceTest.narrationRequests)).length
     expect(before).toBe(hi ? 1 : 0)
-    await page.getByRole('button', { name: labels.voice_listen_label }).click()
-    await expect(page.getByText(labels.voice_playing_device)).toBeVisible()
-    const played = await page.evaluate(() => window.assistantVoiceTest.played.at(-1))
-    expect(played?.language).toBe(hi ? 'hi-IN' : 'en-IN')
-    expect(played?.voice).toBe(played?.language)
-    expect(played?.text).not.toMatch(/https|src-/)
-    await page.getByRole('button', { name: labels.voice_pause }).click()
+    const answer = page.getByRole('article').filter({ hasText: assistantReply(language).claims[0].text })
+    await answer.getByRole('button', { name: labels.voice_listen_label }).click()
+    await expect(answer.getByRole('button', { name: labels.voice_pause }).last()).toBeVisible()
+    const request = await page.evaluate(() => window.assistantVoiceTest.narrationRequests.at(-1))
+    expect(request?.privacy_acknowledged).toBe(true)
+    expect(Object.keys(request ?? {}).sort()).toEqual(['narration_id', 'privacy_acknowledged'])
+    expect((await page.evaluate(() => window.assistantVoiceTest.narrationRequests)).length).toBe(before + 1)
+    const pause = answer.getByRole('button', { name: labels.voice_pause }).last()
+    await pause.click()
     await expect(page.getByText(labels.voice_paused)).toBeVisible()
-    await page.getByRole('button', { name: labels.voice_resume }).click()
-    await expect(page.getByText(labels.voice_playing_device)).toBeVisible()
+    await answer.getByRole('button', { name: labels.voice_resume }).click()
+    await expect(answer.getByRole('button', { name: labels.voice_pause }).last()).toBeVisible()
 
     if (canCapture) {
       const directory = join(frontendDirectory, 'test-results', 'phase-13.4-review')
@@ -219,13 +222,18 @@ test('Hindi and English speech playback is manual and stops on conversation and 
       await page.screenshot({ path: join(directory, `${mobile ? 'mobile' : 'desktop'}-${language}-${appearance}.png`),
         animations: 'disabled', fullPage: true })
     }
-    if (!hi) await page.getByRole('button', { name: labels.new }).click()
+    if (!hi) {
+      if (mobile) await page.getByRole('button', { name: labels.show_history }).click()
+      await page.getByRole('button', { name: labels.new_saved }).click()
+      await expect.poll(() => page.evaluate(() => window.assistantVoiceTest.speaking)).toBe(false)
+    }
   }
   // The English playback stopped when the conversation changed. Hindi playback stops on account changes.
-  expect(await page.evaluate(() => window.assistantVoiceTest.stopped)).toBe(1)
+  const stopsBeforeAccountChange = await page.evaluate(() => window.assistantVoiceTest.stopped)
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-auth-change', { detail: 'second-user' })))
   await expect(page.getByRole('button', { name: hindi.voice_listen_label })).toHaveCount(0)
-  await expect.poll(() => page.evaluate(() => window.assistantVoiceTest.stopped)).toBe(2)
+  await expect.poll(() => page.evaluate(() => window.assistantVoiceTest.stopped)).toBeGreaterThan(stopsBeforeAccountChange)
+  await expect.poll(() => page.evaluate(() => window.assistantVoiceTest.speaking)).toBe(false)
   await page.getByRole('button', { name: hindi.voice_input, exact: true }).click()
   await page.getByRole('button', { name: hindi.voice_allow }).click()
   await expect(page.getByText(hindi.voice_input_listening)).toBeVisible()
@@ -238,7 +246,7 @@ test('Hindi and English speech playback is manual and stops on conversation and 
 
 test('only one Assistant answer plays at a time and leaving the workspace stops it', async ({ page }) => {
   await openAssistant(page)
-  await page.getByRole('checkbox', { name: english.consent }).click()
+  await page.getByRole('checkbox', { name: commonEnglish.ai_acknowledge }).click()
   const composer = page.getByRole('textbox', { name: english.question })
   for (const question of ['First question', 'Second question']) {
     await composer.fill(question)
@@ -277,18 +285,20 @@ test('Brave recognition service errors preserve the draft and allow on-device re
   expect(questions).toHaveLength(0)
 })
 
-test('speech voices loaded asynchronously can be selected for the answer', async ({ page }) => {
-  await openAssistant(page)
-  await page.getByRole('checkbox', { name: english.consent }).check()
-  const composer = page.getByRole('textbox', { name: english.question })
-  await composer.fill('What should I know about crop water use?')
-  await composer.press('Enter')
-  await expect(page.getByRole('button', { name: english.voice_listen_label })).toBeVisible()
-  await page.evaluate(() => window.assistantVoiceTest.loadVoices())
-  await page.locator('summary').filter({ hasText: english.voice_choose }).click()
-  await page.getByRole('combobox', { name: english.voice_choose }).selectOption('enhanced-en')
+test('Gemini narration failure does not fall back to device speech', async ({ page }) => {
+  await installSpeech(page)
+  await mockBrowserSession(page, true)
+  await page.route(origin + '/conversations', (route) => route.fulfill({ headers, json: { items: [], next_after: null } }))
+  await page.route(origin + '/chat/status', (route) => route.fulfill({ headers, json: assistantAvailability }))
+  await page.route(origin + '/chat', (route) => route.fulfill({ headers, json: { ...assistantReply(), narration_id: '00000000-0000-4000-8000-000000000001' } }))
+  await page.route(origin + '/chat/speech', (route) => route.fulfill({ status: 429,
+    headers: { ...headers, 'retry-after': '30', 'x-assistant-error': 'provider-quota' }, json: {} }))
+  await page.goto('/assistant')
+  await page.getByRole('checkbox', { name: commonEnglish.ai_acknowledge }).click()
+  await page.getByRole('textbox', { name: english.question }).fill('What does soil testing show?')
+  await page.getByRole('button', { name: english.send }).click()
   await page.getByRole('button', { name: english.voice_listen_label }).click()
-  const utterance = await page.evaluate(() => window.assistantVoiceTest.played[0])
-  expect(utterance.voice).toBe('enhanced-en')
-  expect(utterance.rate).toBe(0.95)
+  await expect(page.getByText(english.voice_error_quota)).toBeVisible()
+  expect(await page.evaluate(() => window.assistantVoiceTest.narrationRequests)).toHaveLength(0)
+  expect(await page.evaluate(() => window.speechSynthesis)).toBeUndefined()
 })

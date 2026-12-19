@@ -1,4 +1,4 @@
-"""On-demand speech for server-selected public answers. No client-supplied transcript."""
+"""Bounded, authenticated on-demand narration of validated Assistant answers."""
 
 import asyncio
 import base64
@@ -12,7 +12,7 @@ from typing import Literal
 from uuid import uuid4
 
 import httpx
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from ...core.config import Settings
 from .chat import ChatFailure, Limits, _Gate
@@ -24,7 +24,7 @@ from .knowledge_records.terminology import QueryLanguage
 
 SPEECH_MODELS = frozenset({"gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"})
 _TIMEOUT = 25
-_MAX_TEXT_CHARS = 850
+_MAX_TEXT_CHARS = 4000
 _SAMPLE_RATE = 24_000
 _MAX_FRAMES = 60 * _SAMPLE_RATE
 _MAX_AUDIO_CHARS = 4 * ((_MAX_FRAMES * 2 + 1024 + 2) // 3)
@@ -33,14 +33,59 @@ _STYLE = {
     "hi": "Read in clear, natural Hindi for listeners in India.",
     "hinglish": "Read in natural conversational Hinglish. Pronounce Roman Hindi as Hindi and English terms in Indian English.",
 }
+# Keep narration aligned with the warning copy shown by AssistantAnswer. These
+# messages are selected only from validated answer hazard codes and answer language.
+_SAFETY_WARNINGS = {
+    "en": {
+        "pesticides": "Check the product label and local guidance with an agricultural specialist.",
+        "fertilizer_dosage": "Use a compatible soil test and local agricultural advice before deciding how much fertilizer to apply.",
+        "chemical_mixing": "Confirm chemical compatibility and application rules with a qualified local adviser.",
+        "disease_treatment": "Ask a local specialist to confirm the cause before treating the crop.",
+        "severe_weather": "Check current official IMD warnings.",
+        "financial_decisions": "Confirm current local prices, units, and costs before making a selling decision.",
+        "government_eligibility": "The administering authority makes the final eligibility decision.",
+    },
+    "hi": {
+        "pesticides": "उत्पाद का लेबल और स्थानीय कृषि विशेषज्ञ की सलाह जाँचें।",
+        "fertilizer_dosage": "खाद की मात्रा तय करने से पहले उपयुक्त मिट्टी की जाँच और स्थानीय कृषि सलाह लें।",
+        "chemical_mixing": "रसायनों को मिलाने और इस्तेमाल की शर्तें स्थानीय विशेषज्ञ से जाँचें।",
+        "disease_treatment": "फसल के उपचार से पहले स्थानीय विशेषज्ञ से कारण की पुष्टि कराएँ।",
+        "severe_weather": "आईएमडी की ताज़ा आधिकारिक चेतावनी देखें।",
+        "financial_decisions": "बेचने से पहले स्थानीय भाव, इकाई और लागत की पुष्टि करें।",
+        "government_eligibility": "पात्रता का अंतिम निर्णय संबंधित प्राधिकरण करता है।",
+    },
+    "hinglish": {
+        "pesticides": "Dawa ka label padhein aur apne ilaake ke krishi visheshagya se salah lein.",
+        "fertilizer_dosage": "Khaad ki matra tay karne se pehle mitti ki jaanch aur sthaniya krishi salah lein.",
+        "chemical_mixing": "Rasayan milane ya istemal karne se pehle krishi visheshagya se pushti karein.",
+        "disease_treatment": "Ilaaj se pehle apne ilaake ke krishi visheshagya se rog ka kaaran pata karayein.",
+        "severe_weather": "IMD ki taaza adhikarik chetavni dekhein.",
+        "financial_decisions": "Bechne se pehle sthaniya bhaav, ikai aur kharch ki pushti karein.",
+        "government_eligibility": "Paatrata par aakhiri faisla yojana chalane wala vibhag karta hai.",
+    },
+}
+_MODELED_WEATHER_CAUTION = {
+    "en": "Forecast conditions, including any soil estimates, come from models. Check conditions on your farm before acting.",
+    "hi": "मौसम का पूर्वानुमान और मिट्टी के अनुमान मॉडल पर आधारित हैं। कोई कदम उठाने से पहले अपने खेत की स्थिति जाँचें।",
+}
 _NON_SPOKEN = re.compile(
     r"(?:https?://|www\.)[^\s<>]+|\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^\s<>]*|\bsrc-[a-f\d]{24}\b", re.I,
 )
 
 
 class SpeechRequest(Contract):
-    narration_id: str = Field(pattern=UUID4_PATTERN)
+    narration_id: str | None = Field(default=None, pattern=UUID4_PATTERN)
+    conversation_id: str | None = Field(default=None, pattern=UUID4_PATTERN)
+    turn_id: str | None = Field(default=None, pattern=UUID4_PATTERN)
     privacy_acknowledged: Literal[True]
+
+    @model_validator(mode="after")
+    def one_answer(self):
+        if bool(self.narration_id) == bool(self.conversation_id and self.turn_id):
+            raise ValueError("Identify one Assistant answer.")
+        if bool(self.conversation_id) != bool(self.turn_id):
+            raise ValueError("Both saved conversation and turn are required.")
+        return self
 
 
 class SpeechAudio(Contract):
@@ -76,18 +121,20 @@ class GeminiSpeech:
                         wait = response.headers.get("retry-after", "")
                         delay = max(1, min(86_400, int(wait))) if re.fullmatch(r"[0-9]{1,6}", wait) else 60
                         raise ProviderFailure("quota", delay)
+                    if response.status_code in {400, 401, 403}:
+                        raise ChatFailure(503, reason="provider-configuration")
                     if response.status_code != 200:
-                        raise ChatFailure(503)
+                        raise ChatFailure(503, reason="provider-unavailable")
                     raw = bytearray()
                     async for part in response.aiter_bytes():
                         if len(raw) + len(part) > _MAX_AUDIO_CHARS + 16_384:
-                            raise ChatFailure(502)
+                            raise ChatFailure(502, reason="provider-response")
                         raw.extend(part)
             return _read_audio(raw)
         except (TimeoutError, httpx.TimeoutException):
-            raise ChatFailure(504) from None
+            raise ChatFailure(504, reason="provider-timeout") from None
         except httpx.HTTPError:
-            raise ChatFailure(503) from None
+            raise ChatFailure(503, reason="provider-unavailable") from None
 
 
 def _read_audio(raw: bytearray) -> SpeechAudio:
@@ -105,7 +152,7 @@ def _read_audio(raw: bytearray) -> SpeechAudio:
                 raise ValueError
         return SpeechAudio(audio_base64=encoded)
     except (ValueError, TypeError, KeyError, EOFError, wave.Error, RecursionError):
-        raise ChatFailure(502) from None
+        raise ChatFailure(502, reason="provider-response") from None
 
 
 @dataclass(frozen=True)
@@ -137,47 +184,107 @@ class AssistantSpeech:
         self._narrations.clear()
 
     def register(self, uid: str, body: ChatRequest, answer: ChatAnswer) -> ChatAnswer:
-        # Tool output and farm/conversation context may contain personalized details. Grounded claims
-        # and the Assistant's fixed note are the only text inputs. Use local speech for safety callouts.
-        if (self._provider is None or body.use_farm_context or body.tools is not None or answer.tool_results or
-                answer.status != "answered" or not answer.claims or not answer.citations or answer.safety or
-                any(claim.safety for claim in answer.claims) or self._knowledge.review_citations(answer.citations) or
-                (answer.context and (answer.context.farm != "off" or
-                 any(origin != "current" for origin in answer.context.provenance.values())))):
+        if body.save_only:
             return answer
-        existing = self.restore(uid, body.conversation_id, body.client_request_id, answer) if body.conversation_id else answer
-        if existing.narration_id or body.save_only or not answer._grounded_here:
-            return existing
-        paragraphs = [claim.text for claim in answer.claims] + ([answer.message] if answer.message else [])
-        text = "\n".join(dict.fromkeys(" ".join(_NON_SPOKEN.sub("", item).split()) for item in paragraphs)).strip()
-        if not text or len(text) > _MAX_TEXT_CHARS:
+        text = _answer_text(answer)
+        if not text:
             return answer
+        if body.conversation_id:
+            existing = self._active_handle(uid, body.conversation_id, body.client_request_id)
+            if existing:
+                return answer.model_copy(update={"narration_id": existing})
         if len(self._narrations) >= 128:
             del self._narrations[next(iter(self._narrations))]
         handle = str(uuid4())
         self._narrations[handle] = _Narration(uid, body.client_request_id, body.conversation_id,
-                                               monotonic() + 1800, text, answer.language)
+                                               monotonic() + 86_400, text, answer.language)
         return answer.model_copy(update={"narration_id": handle})
 
     def restore(self, uid: str, conversation: str, turn: str, answer: ChatAnswer) -> ChatAnswer:
+        handle = self._active_handle(uid, conversation, turn) if self._provider else None
+        return answer.model_copy(update={"narration_id": handle}) if handle else answer
+
+    def _active_handle(self, uid: str, conversation: str, turn: str) -> str | None:
         now = monotonic()
         for handle, narration in self._narrations.items():
             if (narration.expires > now and narration.owner == uid and narration.conversation == conversation
-                    and narration.turn == turn and not self._knowledge.review_citations(answer.citations)):
-                return answer.model_copy(update={"narration_id": handle})
-        return answer
+                    and narration.turn == turn):
+                return handle
+        return None
 
     def forget(self, uid: str, conversation: str) -> None:
         for handle, narration in tuple(self._narrations.items()):
             if narration.owner == uid and narration.conversation == conversation:
                 del self._narrations[handle]
 
-    async def generate(self, uid: str, handle: str) -> SpeechAudio:
-        narration = self._narrations.get(handle)
-        if self._provider is None or narration is None or narration.owner != uid or narration.expires <= monotonic():
-            raise ChatFailure(404)
+    async def generate(self, uid: str, request: SpeechRequest, owner=None) -> SpeechAudio:
+        if self._provider is None:
+            raise ChatFailure(503, reason="provider-configuration")
+        if request.narration_id:
+            narration = self._narrations.get(request.narration_id)
+            if narration is None or narration.owner != uid or narration.expires <= monotonic():
+                raise ChatFailure(404)
+        else:
+            if owner is None:
+                raise ChatFailure(404)
+            from .history import FirestoreHistory, HistoryError
+            try:
+                page = await FirestoreHistory(owner).read(request.conversation_id)
+            except HistoryError as error:
+                if error.status == 503:
+                    raise ChatFailure(503, reason="history-unavailable") from None
+                raise ChatFailure(404) from None
+            except Exception:
+                raise ChatFailure(404) from None
+            turn = next((item for item in page.turns if item.id == request.turn_id), None)
+            if turn is None:
+                raise ChatFailure(404)
+            text = _answer_text(turn.answer)
+            if not text:
+                raise ChatFailure(422)
+            narration = _Narration(uid, turn.id, request.conversation_id, monotonic() + 60, text, turn.answer.language)
+        request_key = request.narration_id or f"{request.conversation_id}:{request.turn_id}"
         try:
-            with self._gate.request(uid, handle, deduplicate=False), self._gate.generation():
+            with self._gate.request(uid, request_key, deduplicate=False), self._gate.generation():
                 return await self._provider.generate(narration.text, narration.language)
         except ProviderFailure as error:
-            raise ChatFailure(429, error.retry_after) from None
+            raise ChatFailure(429, error.retry_after, "provider-quota") from None
+
+
+def _answer_text(answer: ChatAnswer) -> str:
+    language = answer.language if answer.language in _SAFETY_WARNINGS else "en"
+    warnings = _SAFETY_WARNINGS[language]
+    response_hazards = list(dict.fromkeys((*answer.safety, *(hazard for claim in answer.claims for hazard in claim.safety))))
+    # AssistantAnswer suppresses this separate warning when it is already
+    # expressed in a fertilizer-only safety response message.
+    suppress_fertilizer_warning = answer.status == "safety" and response_hazards == ["fertilizer_dosage"]
+    included_hazards = set()
+    values = []
+    for claim in answer.claims:
+        values.append(claim.text)
+        for hazard in claim.safety:
+            if hazard in warnings and hazard not in included_hazards and not (suppress_fertilizer_warning and hazard == "fertilizer_dosage"):
+                values.append(warnings[hazard])
+                included_hazards.add(hazard)
+    if answer.message:
+        values.append(answer.message)
+    weather_modeled = any(
+        result.operation.startswith("weather.") and result.status in {"available", "stale"}
+        for result in answer.tool_results
+    )
+    for result in answer.tool_results:
+        if result.summary:
+            values.append(result.summary)
+        values.extend(f"{fact.label}: {fact.value}{' ' + fact.unit if fact.unit else ''}"
+                      for fact in result.facts if fact.value)
+        values.extend(result.limitations)
+    if weather_modeled:
+        values.append(_MODELED_WEATHER_CAUTION["hi" if language == "hi" else "en"])
+    for hazard in response_hazards:
+        if hazard in warnings and hazard not in included_hazards and not (
+            suppress_fertilizer_warning and hazard == "fertilizer_dosage"
+        ):
+            values.append(warnings[hazard])
+            included_hazards.add(hazard)
+    clean = "\n".join(dict.fromkeys(" ".join(_NON_SPOKEN.sub("", item).split()) for item in values)).strip()
+    return clean if clean and len(clean) <= _MAX_TEXT_CHARS else ""

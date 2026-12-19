@@ -134,8 +134,9 @@ function evidencePoint(result: ModuleEvidence, language: Language): Point {
       lead: phrase('Here is how the crops scored against the reviewed references for the supplied field conditions.',
         'दी गई खेत की स्थितियों पर संदर्भ के आधार पर फसलों के ये स्कोर हैं।',
         'Di gayi khet ki sthiti mein reviewed references ke hisaab se faslon ke yeh score hain.'),
-      details: phrase('A reference score only applies to comparable conditions.', 'संदर्भ स्कोर सिर्फ तुलनीय परिस्थितियों पर लागू है।',
-        'Reference score sirf milti-julti sthiti par lagu hai.'),
+      details: phrase('Scores show agreement with the reviewed references for comparable field conditions. They cannot estimate yield or model confidence.',
+        'स्कोर बताते हैं कि तुलनीय खेत की स्थितियाँ समीक्षित संदर्भों से कितनी मेल खाती हैं। इनसे उपज या मॉडल का भरोसा तय नहीं होता।',
+        'Scores dikhate hain ki milti-julti khet ki sthiti reviewed references se kitni mel khati hai. Inse paidavaar ya model ka bharosa tay nahi hota.'),
       bullets: scores.map(({ label, value }) => `${label}: ${value}/100`),
     }
   }

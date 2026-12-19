@@ -49,7 +49,7 @@ The assistant is opt-in. These backend settings are independent of Firebase and 
 | `FUTURECROP_ASSISTANT_ENABLED` | `false` | Explicit `true` enables provider configuration. |
 | `FUTURECROP_GEMINI_API_KEY` | Unset | Server-only Gemini Developer API key from the owner's eligible project. |
 | `FUTURECROP_GEMINI_MODEL` | Unset | Use `gemini-3.5-flash-lite`. `gemini-4-hydrogen` is an explicit alternative after owner entitlement and answer evaluation. |
-| `FUTURECROP_GEMINI_TTS_MODEL` | Unset | Optional Listen-only speech. Set `gemini-3.8-flash-tts` or `gemini-3.8-flash-lite-tts` after verifying the same project's free-tier access. Blank or unrecognized values keep device playback. |
+| `FUTURECROP_GEMINI_TTS_MODEL` | Unset | Optional Listen-only speech. Set `gemini-3.8-flash-tts` or `gemini-3.8-flash-lite-tts` after verifying the same project's free-tier access. Blank or unrecognized values disable Assistant narration; the UI reports that Gemini speech is unavailable and does not use device speech. |
 | `FUTURECROP_ASSISTANT_TIMEOUT_SECONDS` | `20` | Integer, 2–45 seconds. |
 | `FUTURECROP_ASSISTANT_MAX_INPUT_CHARS` | `512` | Integer, 64–512 characters. |
 | `FUTURECROP_ASSISTANT_MAX_OUTPUT_TOKENS` | `900` | Integer, 160–1,800 generated tokens. |

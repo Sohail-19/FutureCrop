@@ -394,6 +394,12 @@ Chat accepts an optional UUIDv4 `temporary_id` or `conversation_id`, and an expl
 
 All history routes require verified Firebase identity and Firestore Admin access. Successful private responses use `Cache-Control: no-store`. Unknown or non-owned conversations return 404. Active reservations, mismatched retry inputs and capacity limits return 409. History cannot be accessed from Firestore in the browser. [Storage and resource limits](AI_ASSISTANT.md#private-conversations-and-farm-context)
 
+### Assistant speech
+
+Each valid reply may include a short-lived, owner-scoped `narration_id`, generated without calling Gemini. Narration is requested only after the user selects Listen and has accepted the versioned Gemini acknowledgment. `POST /api/v1/assistant/chat/speech` accepts either that ephemeral reference or an owned `conversation_id` and `turn_id` for a saved answer. The server checks Firebase identity, resolves the answer from the owner's saved Firestore conversation when needed, and sends only validated answer content and fixed narration instructions to Gemini. It never accepts arbitrary text. Temporary chats remain non-persistent. The response is bounded `audio_base64` WAV with `Cache-Control: no-store`. HTTP 429 includes `Retry-After` for provider quota/cooldown; 502 indicates invalid provider audio, 503 indicates unavailable provider/configuration or saved-history access, and 504 indicates provider timeout. Error responses never include provider bodies. Gemini is the only Assistant read-aloud provider; the browser does not fall back to device speech. The frontend reuses up to three audio clips in memory during the current session.
+
+
+
 ### Read-only agricultural evidence in chat
 
 `POST /api/v1/assistant/chat` accepts an optional `tools` object. It accepts one weather location input (`weather_location`, `coordinates`, or explicit `use_farm_location`), existing Crop `crop_site`, `soil`, and `fertilizer` bodies, exact Market `market` filters and optional `decision` inputs, and the reviewed `scheme_id`, `scheme_query`, `scheme_scope`, `scheme_category` and `eligibility` fields. Date ranges use the existing Market bounds. An eligibility payload requires a scheme identifier. The server chooses the operation from the allowlist. Unknown fields and invalid types are rejected. Selecting a saved farm location requires owner verification and does not imply consent to reuse it in another request.

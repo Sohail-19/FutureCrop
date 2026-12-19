@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import type { AnswerLanguage, ChatMode, ChatReply, ChatToolInputs, ConversationSummary } from '../../api/assistant'
 
 export type Turn = { id: string; question: string; answer: ChatReply; review_citations?: string[];
+  created_at?: string;
   request?: { language: AnswerLanguage; mode: ChatMode } }
 
 export type AssistantDraft = {
@@ -19,6 +20,8 @@ export type AssistantDraft = {
 export const AssistantDraftContext = createContext<{
   draft?: AssistantDraft
   remember: (draft?: AssistantDraft) => void
+  retryAt?: number
+  deferRetry: (until: number) => void
 } | null>(null)
 
 export function useAssistantDraft() {

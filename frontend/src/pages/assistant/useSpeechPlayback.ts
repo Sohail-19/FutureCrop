@@ -1,31 +1,34 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { getAssistantSpeech } from '../../api/assistant'
-import { playbackLanguage, preferredVoice, speechChunks, synthesisEngine } from './assistantSpeech'
-import type { SpeechLanguage } from './assistantSpeech'
+import type { ApiError } from '../../api/errors'
 
+type AnswerReference = { narration_id: string } | { conversation_id: string; turn_id: string }
 type Playback = {
   id: string
   status: 'loading' | 'playing' | 'paused' | 'ended' | 'error'
-  source?: 'gemini' | 'device'
-  canPause?: boolean
+  reason?: 'quota' | 'rate_limit' | 'connection' | 'unavailable' | 'configuration' | 'authentication' | 'storage' | 'response'
+  retryAt?: number
 }
 type Job = { controller: AbortController; cleanup?: () => void; pause?: (paused: boolean) => void | Promise<void> }
+
+function failure(error: unknown): Playback['reason'] {
+  const api = error as ApiError
+  if (api?.status === 429) return api.assistantError === 'provider-quota' ? 'quota' : 'rate_limit'
+  if (api?.assistantError === 'history-unavailable') return 'storage'
+  if (api?.assistantError === 'provider-configuration') return 'configuration'
+  if (api?.assistantError === 'provider-response') return 'response'
+  if (api?.kind === 'network' || api?.kind === 'timeout') return 'connection'
+  if (api?.kind === 'authentication' || api?.status === 401) return 'authentication'
+  if (api?.status === 504) return 'connection'
+  return 'unavailable'
+}
 
 export function useSpeechPlayback(getIdToken: () => Promise<string>, acknowledged: boolean) {
   const [playback, setPlayback] = useState<Playback>()
   const active = useRef<Job | null>(null)
   const cache = useRef(new Map<string, Blob>())
-  const engine = synthesisEngine()
-  const cloudSupported = typeof Audio === 'function' && typeof URL.createObjectURL === 'function' &&
-    typeof URL.revokeObjectURL === 'function' && acknowledged
-  const [voices, setVoices] = useState(() => engine?.getVoices?.().filter((voice) => voice.localService) ?? [])
-  const [voiceChoices, setVoiceChoices] = useState<Partial<Record<SpeechLanguage, string>>>({})
-  useEffect(() => {
-    if (!engine || typeof engine.addEventListener !== 'function') return
-    const refresh = () => setVoices(engine.getVoices().filter((voice) => voice.localService))
-    engine.addEventListener('voiceschanged', refresh)
-    return () => engine.removeEventListener('voiceschanged', refresh)
-  }, [engine])
+  const retryAt = useRef(0)
+  const retryReason = useRef<Playback['reason']>('quota')
 
   const release = useCallback(() => {
     const job = active.current
@@ -40,117 +43,69 @@ export function useSpeechPlayback(getIdToken: () => Promise<string>, acknowledge
   }, [release])
 
   useLayoutEffect(() => {
-    const sessionAudio = cache.current
+    const audioCache = cache.current
     return () => {
       release()
-      sessionAudio.clear()
+      audioCache.clear()
     }
   }, [release])
 
-  function play(id: string, statements: readonly string[], language: SpeechLanguage, narrationId?: string) {
+  function play(id: string, answer: AnswerReference) {
+    if (!acknowledged) return
     release()
     const job: Job = { controller: new AbortController() }
     active.current = job
     const current = () => active.current === job
-    const finish = (status: 'ended' | 'error', source?: Playback['source']) => {
+    const fail = (reason: Playback['reason'], until?: number) => {
       if (!current()) return
       release()
-      setPlayback({ id, status, source })
+      setPlayback({ id, status: 'error', reason, retryAt: until })
     }
-
-    function speakOnDevice() {
-      if (!current()) return
-      job.cleanup?.()
-      job.cleanup = job.pause = undefined
-      const chunks = speechChunks(statements)
-      if (!engine || !chunks.length) return finish('error')
-      const browser = engine
-      // A browser's default voice can be remote. Only request voices it identifies as on-device.
-      const local = browser.getVoices?.().filter((voice) => voice.localService) ?? []
-      const spoken = chunks.map((text) => {
-        const tag = playbackLanguage(language, text)
-        return { text, tag, voice: preferredVoice(local, tag, voiceChoices[language]) }
-      })
-      if (spoken.some(({ voice }) => !voice)) return finish('error')
-      let utterance: SpeechSynthesisUtterance | undefined
-      job.cleanup = () => {
-        if (utterance) utterance.onend = utterance.onerror = null
-        browser.cancel()
-        // Some engines retain a paused queue even after cancellation.
-        if (browser.paused && typeof browser.resume === 'function') browser.resume()
-      }
-      if (typeof browser.pause === 'function' && typeof browser.resume === 'function') {
-        job.pause = (paused) => { if (paused) browser.pause(); else browser.resume() }
-      }
-      setPlayback({ id, status: 'playing', source: 'device', canPause: !!job.pause })
-
-      function playChunk(index: number) {
-        if (!current()) return
-        if (index === spoken.length) return finish('ended', 'device')
-        const { text, tag, voice } = spoken[index]
-        try {
-          const chunk = new SpeechSynthesisUtterance(text)
-          chunk.lang = tag
-          chunk.rate = tag === 'hi-IN' ? 0.9 : 0.95
-          chunk.voice = voice ?? null
-          utterance = chunk
-          chunk.onend = () => {
-            if (utterance !== chunk) return
-            chunk.onend = chunk.onerror = null
-            playChunk(index + 1)
-          }
-          chunk.onerror = () => finish('error')
-          browser.speak(chunk)
-        } catch {
-          finish('error')
-        }
-      }
-      playChunk(0)
-    }
-
-    async function playGemini(handle: string) {
-      setPlayback({ id, status: 'loading', source: 'gemini' })
-      let mediaFailed = false
+    const cacheKey = 'narration_id' in answer ? answer.narration_id : answer.conversation_id + ':' + answer.turn_id
+    async function start() {
+      setPlayback({ id, status: 'loading' })
       try {
-        let audioFile = cache.current.get(handle)
-        if (!audioFile) audioFile = await getAssistantSpeech(handle, getIdToken, job.controller.signal)
-        if (!current()) return
-        cache.current.delete(handle)
-        cache.current.set(handle, audioFile)
-        if (cache.current.size > 3) {
-          const oldest = cache.current.keys().next().value
-          if (oldest) cache.current.delete(oldest)
+        let file = cache.current.get(cacheKey)
+        if (!file) {
+          if (Date.now() < retryAt.current) return fail(retryReason.current, retryAt.current)
+          file = await getAssistantSpeech(answer, getIdToken, job.controller.signal)
         }
+        if (!current()) return
+        cache.current.delete(cacheKey)
+        cache.current.set(cacheKey, file)
+        while (cache.current.size > 3) cache.current.delete(cache.current.keys().next().value!)
         const audio = new Audio()
-        const url = URL.createObjectURL(audioFile)
+        const url = URL.createObjectURL(file)
         job.cleanup = () => {
           audio.onended = audio.onerror = null
           audio.pause()
           audio.removeAttribute('src')
           URL.revokeObjectURL(url)
         }
-        audio.onended = () => finish('ended', 'gemini')
-        audio.onerror = () => {
+        audio.onended = () => {
           if (!current()) return
-          mediaFailed = true
-          cache.current.delete(handle)
-          speakOnDevice()
+          release()
+          setPlayback({ id, status: 'ended' })
         }
+        audio.onerror = () => fail('unavailable')
         audio.src = url
         await audio.play()
-        if (!current() || audio.onerror === null) return
-        job.pause = async (paused) => {
-          if (paused) audio.pause()
-          else await audio.play()
+        if (!current()) return
+        job.pause = (paused) => paused ? audio.pause() : audio.play()
+        setPlayback({ id, status: 'playing' })
+      } catch (error) {
+        if (!current()) return
+        const reason = failure(error)
+        const retryAfter = (error as ApiError)?.retryAfterSeconds
+        const until = (reason === 'quota' || reason === 'rate_limit') && retryAfter ? Date.now() + retryAfter * 1000 : undefined
+        if (until) {
+          retryAt.current = Math.max(retryAt.current, until)
+          retryReason.current = reason
         }
-        setPlayback({ id, status: 'playing', source: 'gemini', canPause: true })
-      } catch {
-        if (current() && !mediaFailed) speakOnDevice()
+        fail(reason, until)
       }
     }
-
-    if (cloudSupported && narrationId && !voiceChoices[language]) void playGemini(narrationId)
-    else speakOnDevice()
+    void start()
   }
 
   async function togglePause() {
@@ -163,7 +118,7 @@ export function useSpeechPlayback(getIdToken: () => Promise<string>, acknowledge
     } catch {
       if (active.current === job) {
         release()
-        setPlayback({ ...playback, status: 'error' })
+        setPlayback({ id: playback.id, status: 'error', reason: 'unavailable' })
       }
     }
   }
@@ -173,8 +128,5 @@ export function useSpeechPlayback(getIdToken: () => Promise<string>, acknowledge
     setPlayback((previous) => previous && previous.status !== 'loading' ? { ...previous, status: 'ended' } : undefined)
   }
 
-  return { supported: !!engine, cloudSupported, playback, play, stop, stopCurrent, togglePause,
-    voices, voiceChoices, chooseVoice: (language: SpeechLanguage, voiceURI: string) =>
-      setVoiceChoices((choices) => ({ ...choices, [language]: voiceURI })),
-  }
+  return { playback, play, stop, stopCurrent, togglePause, acknowledged }
 }

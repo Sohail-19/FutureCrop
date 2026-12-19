@@ -7,7 +7,6 @@ import { useLocale } from '../../i18n/useLocale'
 import { stateOptions } from '../../i18n/indianStates'
 import { navigationText } from '../../i18n/navigationText'
 import { composeAnswer } from './answerComposition'
-import { answerSpeech } from './assistantSpeech'
 import { VoiceOutput } from './VoiceOutput'
 import type { useSpeechPlayback } from './useSpeechPlayback'
 
@@ -35,10 +34,11 @@ function geographyLabel(geography: Citation['geography'], locale: string) {
   return [...new Set([...geography.regions, ...states, ...countries])].join(', ')
 }
 
-export function AssistantAnswer({ id, answer, reviewCitations = [], speech, onListen }: {
+export function AssistantAnswer({ id, answer, reviewCitations = [], conversationId, speech, onListen }: {
   id: string
   answer: ChatReply
   reviewCitations?: string[]
+  conversationId?: string
   speech: ReturnType<typeof useSpeechPlayback>
   onListen: () => void
 }) {
@@ -49,36 +49,46 @@ export function AssistantAnswer({ id, answer, reviewCitations = [], speech, onLi
   const answerLabel = (key: string) => t(key, { lng: answer.language === 'hi' ? 'hi' : 'en' })
   const warningText = (item: AssistantHazard) => answer.language === 'hinglish' ? romanWarnings[item] : answerLabel(item)
   const warnings = answer.status === 'safety' && safety.length === 1 && safety[0] === 'fertilizer_dosage' ? [] : safety
-  const narrationId = speech.cloudSupported && !reviewCitations.length ? answer.narration_id : undefined
-  const spoken = speech.supported || narrationId ? answerSpeech(answer, warnings.map(warningText)) : []
+  const speechReference = answer.narration_id ? { narration_id: answer.narration_id }
+    : answer.persistence === 'saved' && conversationId ? { conversation_id: conversationId, turn_id: id } : undefined
   const safetyHeading = answer.language === 'hinglish' ? 'Zaroori savdhani' : answerLabel('safety')
+  const weatherModel = answer.tool_results?.some(({ operation, status }) =>
+    operation.startsWith('weather.') && (status === 'available' || status === 'stale'))
   return (
-    <article className="grid min-w-0 gap-3 rounded-panel rounded-es-none border border-line bg-surface px-4 py-3 sm:px-5">
-      <header className="flex items-start justify-between gap-2">
+    <article className="grid min-w-0 gap-3 rounded-panel rounded-es-none border border-line bg-surface px-3 py-3 wrap-anywhere sm:px-5">
+      <header className="flex flex-wrap items-start justify-between gap-x-3">
         <p className="flex min-h-11 items-center gap-2 text-sm font-bold text-action-ink">
           <Icon name="assistant" className="size-4" />{t('assistant')}
         </p>
-        {spoken.length > 0 && <VoiceOutput id={id} speech={speech} language={answer.language} text={spoken[0]}
-          cloud={!!narrationId && !speech.voiceChoices[answer.language]}
-          onPlay={() => { onListen(); speech.play(id, spoken, answer.language, narrationId) }} />}
+        {speechReference && speech.acknowledged && <VoiceOutput id={id} speech={speech}
+          onPlay={() => { onListen(); speech.play(id, speechReference) }} />}
       </header>
-      <div className="grid max-w-prose gap-3 text-sm leading-relaxed wrap-anywhere sm:text-base" lang={tag}>
-        {findings.map(({ lead, details, bullets }, index) => <div key={index} className="grid gap-2">
-          <p className="font-semibold">{lead}</p>
-          {!!bullets?.length && <ul className="list-disc space-y-1 ps-5">
-            {bullets.map((bullet, index) => <li key={index}>{bullet}</li>)}
-          </ul>}
-          {details && <p>{details}</p>}
-        </div>)}
-        {paragraphs.map((paragraph) => answer.status === 'emergency'
-          ? <Alert key={paragraph} variant="error"><p>{paragraph}</p></Alert>
-          : answer.status === 'safety'
-            ? <Alert key={paragraph} variant="warning"><p>{paragraph}</p></Alert>
-            : <p key={paragraph}>{paragraph}</p>)}
-      </div>
-      {answer.missing_inputs.length > 0 && <p className="text-xs text-muted">
-        <strong>{t('missing')}</strong>{' · '}{answer.missing_inputs.map((item) => t(item)).join(', ')}
-      </p>}
+      {findings.length > 0 && <section className="grid max-w-prose gap-3 text-sm leading-relaxed sm:text-base">
+        <h3 className="text-xs font-semibold text-muted">{t('module_evidence')}</h3>
+        <div lang={tag} className="grid gap-3">
+          {findings.map(({ lead, details, bullets }, index) => <div key={index} className="grid gap-2">
+            <h4 className="font-semibold">{lead}</h4>
+            {!!bullets?.length && <ul className="list-disc space-y-1 ps-5">
+              {bullets.map((bullet, index) => <li key={index}>{bullet}</li>)}
+            </ul>}
+            {details && <p>{details}</p>}
+          </div>)}
+        </div>
+        {weatherModel && <p className="text-sm text-muted">{t('modeled_weather')}</p>}
+      </section>}
+      {paragraphs.length > 0 && <div className="grid max-w-prose gap-3 text-sm leading-relaxed sm:text-base">
+        {findings.length > 0 && <h3 className="text-xs font-semibold text-muted">{t('assistant_guidance')}</h3>}
+        <div lang={tag} className="grid gap-3 whitespace-pre-line">
+          {paragraphs.map((paragraph) => answer.status === 'emergency'
+            ? <Alert key={paragraph} variant="error"><p>{paragraph}</p></Alert>
+            : answer.status === 'safety' || answer.status === 'limited_evidence'
+              ? <Alert key={paragraph} variant="warning"><p>{paragraph}</p></Alert>
+              : <p key={paragraph}>{paragraph}</p>)}
+        </div>
+      </div>}
+      {answer.missing_inputs.length > 0 && <Alert variant="info" heading={t('missing')}>
+        <p>{answer.missing_inputs.map((item) => t(item)).join(', ')}</p>
+      </Alert>}
       {warnings.length > 0 && (
         <div lang={tag} className="border-s-2 border-warning-ink ps-3 text-sm text-ink">
           <p className="font-semibold">{safetyHeading}</p>
@@ -90,6 +100,8 @@ export function AssistantAnswer({ id, answer, reviewCitations = [], speech, onLi
           <li key={module}><Link to={path} className="inline-flex min-h-11 items-center text-sm font-semibold text-action-ink underline">{navigationText(path, module)}</Link></li>
         ))}
       </ul>}
+      {(reviewCitations.length > 0 || answer.citations.some((citation) => citation.review_required)) &&
+        <p className="text-sm text-warning-ink">{t('source_review_notice')}</p>}
       {(answer.citations.length > 0 || !!answer.tool_results?.length) && <details className="border-t border-line pt-1">
         <summary className="min-h-11 cursor-pointer rounded-control py-3 text-sm font-semibold text-action-ink">
           {t('sources')}
@@ -130,7 +142,10 @@ export function AssistantAnswer({ id, answer, reviewCitations = [], speech, onLi
             </li>
           ))}
         </ol>}
-        {!!answer.tool_results?.length && <ModuleEvidenceCards evidence={answer.tool_results} />}
+        {!!answer.tool_results?.length && <div className="grid gap-2">
+          <h3 className="text-sm font-semibold">{t('module_details')}</h3>
+          <ModuleEvidenceCards evidence={answer.tool_results} />
+        </div>}
       </details>}
     </article>
   )

@@ -14,7 +14,6 @@ type Props = {
   history: ReturnType<typeof useAssistantHistory>
   selected: ConversationSummary | null
   busy: boolean
-  notice?: string
   onNewSaved: () => void
   onTemporary: () => void
   onOpen: (id: string) => void
@@ -22,8 +21,9 @@ type Props = {
   onDelete: (id: string) => void
 }
 
-export function AssistantHistory({ history, selected, busy, notice, onNewSaved, onTemporary, onOpen, onRename, onDelete }: Props) {
-  const { t } = useLocale('assistant')
+export function AssistantHistory({ history, selected, busy, onNewSaved, onTemporary, onOpen, onRename, onDelete }: Props) {
+  const { t, locale } = useLocale('assistant')
+  const updatedDate = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' })
   const [query, setQuery] = useState('')
   const [menuId, setMenuId] = useState<string>()
   const [action, setAction] = useState<{ kind: 'rename' | 'delete'; item: ConversationSummary }>()
@@ -93,7 +93,6 @@ export function AssistantHistory({ history, selected, busy, notice, onNewSaved, 
       <p>{t(list.error)}</p>
       <Button size="sm" variant="ghost" onClick={() => void load(search ? list.next ?? undefined : undefined)}>{t('retry')}</Button>
     </div>}
-    {notice && <p role="status" className="mt-2 text-sm font-medium text-ink">{t(notice)}</p>}
     {!matches.length && !list.loading && !list.error &&
       <p className="mt-2 text-sm text-muted">{t(search ? 'no_chat_matches' : 'history_empty')}</p>}
     {matches.length > 0 && <ul aria-label={t('history')} className="mt-2 grid gap-1.5">
@@ -105,9 +104,16 @@ export function AssistantHistory({ history, selected, busy, notice, onNewSaved, 
         return <li key={item.id} className={`relative rounded-control border ${current ? 'border-primary bg-secondary-soft' : 'border-line'}`}>
           <div className="flex min-w-0 items-center gap-1 ps-1" ref={open ? menu : undefined}>
             <button type="button" disabled={busy} aria-current={current ? 'true' : undefined}
+              aria-labelledby={popupId + '-title'} aria-describedby={popupId + '-date'}
               className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-control px-2 text-start text-sm font-semibold text-ink hover:text-action-ink disabled:opacity-60"
               onClick={() => { setAction(undefined); setMenuId(undefined); onOpen(item.id) }}>
-              <Icon name="assistant" className="size-4 text-action-ink" /><span title={name} className="truncate">{name}</span>
+              <Icon name="assistant" className="size-4 shrink-0 text-action-ink" />
+              <span className="grid min-w-0 py-1">
+                <span id={popupId + '-title'} title={name} className="truncate">{name}</span>
+                <time id={popupId + '-date'} className="text-xs font-normal text-muted" dateTime={item.updated_at}>
+                  {updatedDate.format(new Date(item.updated_at))}
+                </time>
+              </span>
             </button>
             <Button size="sm" variant="ghost" className="w-11 !px-0" disabled={busy}
               aria-label={t('chat_options', { title: name })} aria-haspopup="menu" aria-expanded={open} aria-controls={popupId}
@@ -177,8 +183,8 @@ export function AssistantHistory({ history, selected, busy, notice, onNewSaved, 
   </section>
 }
 
-export function AssistantContext({ value, enabled, onToggle, children }: {
-  value?: AppliedContext | null; enabled: boolean; onToggle: (active: boolean) => void; children?: ReactNode
+export function AssistantContext({ value, enabled, onToggle, disabled, children }: {
+  value?: AppliedContext | null; enabled: boolean; onToggle: (active: boolean) => void; disabled: boolean; children?: ReactNode
 }) {
   const { t, language } = useLocale('assistant')
   const fields = contextFields.filter((field) => value?.[field] != null && (enabled || value?.provenance[field] !== 'farm'))
@@ -186,10 +192,11 @@ export function AssistantContext({ value, enabled, onToggle, children }: {
     <section className="assistant-sidebar-section">
       <h2 className="flex items-center gap-2 text-base font-bold">{t('context_heading')}</h2>
       <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2 rounded-control text-sm font-semibold">
-        <input type="checkbox" className="size-4 accent-primary" checked={enabled} onChange={(event) => onToggle(event.target.checked)} aria-describedby="assistant-farm-help" />
+        <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={enabled} disabled={disabled}
+          onChange={(event) => onToggle(event.target.checked)} aria-describedby="assistant-farm-help" />
         {t('farm_opt_in')}
       </label>
-      <p id="assistant-farm-help" className="sr-only">{t('farm_help')}</p>
+      <p id="assistant-farm-help" className="mb-2 text-xs leading-relaxed text-muted">{t('farm_help')}</p>
       {enabled && value && value.farm !== 'off' && value.farm !== 'applied' && (
         <p role="status" className="mt-2 text-xs text-muted">{t('farm_' + value.farm)}</p>
       )}

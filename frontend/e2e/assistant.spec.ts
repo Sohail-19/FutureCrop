@@ -30,7 +30,9 @@ async function controlChat(page: Page, quotaFirst = false) {
     const input = route.request().postDataJSON()
     expect(input.privacy_acknowledged).toBe(true)
     questions.push(input)
-    if (quotaFirst && questions.length === 1) return route.fulfill({ status: 429, headers, json: {} })
+    if (quotaFirst && questions.length === 1) return route.fulfill({
+      status: 429, headers: { ...headers, 'access-control-expose-headers': 'Retry-After', 'retry-after': '2' }, json: {},
+    })
     return route.fulfill({ json: assistantReply(input.language === 'hi' ? 'hi' : 'en'), headers })
   })
   return questions
@@ -54,7 +56,8 @@ test('controlled signed-in conversation preserves citations, draft and request c
   for (const language of ['en', 'hi'] as const) {
     if (language === 'hi') {
       await clickWorkspaceControl(page.getByRole('button', { name: 'हिंदी' }))
-      await page.getByRole('button', { name: hindi.new }).click()
+      if (mobile) await page.getByRole('button', { name: hindi.show_history }).click()
+      await page.getByRole('button', { name: hindi.temporary }).click()
     }
     const labels = language === 'hi' ? hindi : english
     const composer = page.getByRole('textbox', { name: labels.question })
@@ -101,7 +104,11 @@ test('controlled quota failure preserves the question and manual retry recovers'
   await page.getByRole('button', { name: english.send }).click()
   await expect(page.getByText(english.quota)).toBeVisible()
   await expect(composer).toHaveValue(assistantQuestion.en)
-  await page.getByRole('button', { name: english.retry_question }).click()
+  const retry = page.getByRole('button', { name: english.retry_question })
+  await expect(retry).toBeDisabled()
+  await expect(retry).toBeEnabled()
+  expect(questions).toHaveLength(1)
+  await retry.click()
   await expect(page.getByText(assistantReply().claims[0].text)).toBeVisible()
   expect(questions).toHaveLength(2)
   await composer.fill(assistantQuestion.en)

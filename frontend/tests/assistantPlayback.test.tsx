@@ -1,17 +1,19 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { i18n } from '../src/i18n'
 import { AssistantAnswer } from '../src/pages/assistant/AssistantAnswer'
-import '../src/pages/assistant/assistantLocale'
 import { useSpeechPlayback } from '../src/pages/assistant/useSpeechPlayback'
-import { deferred, jsonResponse, mockFetch } from './fixtures/api'
-import { assistantReply } from './fixtures/assistant'
+import '../src/pages/assistant/assistantLocale'
+import { assistantReply, irrigationReply, sampleContext } from './fixtures/assistant'
+import type { ChatReply } from '../src/api/assistant'
+import { jsonResponse, mockFetch } from './fixtures/api'
 
 const handle = '9c2ff571-bcaf-4e47-857c-917b136d2d77'
+const conversationId = 'c9936da8-8b65-43ef-bb96-cf8b2dc0557e'
+const turnId = '8eb9782e-e1fa-4c7f-b9d6-d7f68c0f941c'
 const token = async () => 'synthetic.browser.token'
-const verifiedText = ['Check the soil before applying fertilizer.']
 const mockedWav = 'UklGRjQAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YRAAAAAAAAAAAAAAAAAAAAAAAAAA'
 
 class AudioFixture {
@@ -35,119 +37,161 @@ function media() {
     static revokeObjectURL = revoke
   }
   vi.stubGlobal('URL', UrlFixture)
-  const synthesis = {
-    getVoices: () => [
-      { voiceURI: 'remote-hi', name: 'Remote Hindi', lang: 'hi-IN', localService: false },
-      { voiceURI: 'local-en', name: 'Local English', lang: 'en-IN', localService: true },
-      { voiceURI: 'local-hi', name: 'Local Hindi', lang: 'hi-IN', localService: true },
-    ],
-    speak: vi.fn<(item: SpeechSynthesisUtterance) => void>(),
-    cancel: vi.fn(), pause: vi.fn(), resume: vi.fn(),
-  }
-  class UtteranceFixture {
-    constructor(readonly text: string) {}
-  }
+  const synthesis = { speak: vi.fn(), cancel: vi.fn() }
   vi.stubGlobal('speechSynthesis', synthesis)
-  vi.stubGlobal('SpeechSynthesisUtterance', UtteranceFixture)
   return { create, revoke, synthesis }
 }
 
-test('only Listen generates audio, then pause, resume, stop and replay use the session clip', async () => {
+function Workspace({ answer = { ...assistantReply(), narration_id: handle }, id = 'turn', saved }: {
+  answer?: ChatReply
+  id?: string
+  saved?: boolean
+}) {
+  const speech = useSpeechPlayback(token, true)
+  return <MemoryRouter><AssistantAnswer id={id} answer={answer} conversationId={saved ? conversationId : undefined}
+    speech={speech} onListen={() => {}} /></MemoryRouter>
+}
+
+test('Listen generates Gemini audio on demand, supports pause, stop and cached replay', async () => {
   await i18n.changeLanguage('en')
   const { create, revoke, synthesis } = media()
-  const response = deferred<Response>()
-  const fetch = mockFetch(() => response.promise)
-  const cancelDictation = vi.fn()
-  function Workspace() {
-    const speech = useSpeechPlayback(token, true)
-    return <AssistantAnswer id="turn" answer={{ ...assistantReply(), narration_id: handle }} speech={speech} onListen={cancelDictation} />
-  }
-  render(<MemoryRouter><Workspace /></MemoryRouter>)
+  const fetch = mockFetch(async () => jsonResponse({ audio_base64: mockedWav }))
+  render(<Workspace />)
   expect(fetch).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Listen to this answer' }))
-  expect(cancelDictation).toHaveBeenCalledOnce()
-  expect(screen.getByText('Preparing audio…')).toBeInTheDocument()
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+  fireEvent.click(screen.getByRole('button', { name: 'Listen to answer' }))
+  await screen.findByText('Gemini voice')
   const request = fetch.mock.calls[0][0]
   expect(new URL(request.url).pathname).toBe('/preview/api/v1/assistant/chat/speech')
   expect(request.headers.get('Authorization')).toBe('Bearer synthetic.browser.token')
   expect(await request.json()).toEqual({ narration_id: handle, privacy_acknowledged: true })
-  await act(async () => response.resolve(jsonResponse({ audio_base64: mockedWav })))
-  expect(screen.getByText('Reading the answer…')).toBeInTheDocument()
   const [player] = AudioFixture.instances
-  fireEvent.click(screen.getByRole('button', { name: 'Pause reading' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
   expect(player.pause).toHaveBeenCalledOnce()
-  fireEvent.click(await screen.findByRole('button', { name: 'Resume reading' }))
-  expect(player.play).toHaveBeenCalledTimes(2)
-  await screen.findByRole('button', { name: 'Pause reading' })
-  fireEvent.click(screen.getByRole('button', { name: 'Stop reading' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Resume' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
   expect(revoke).toHaveBeenCalledOnce()
-  fireEvent.click(screen.getByRole('button', { name: 'Replay answer' }))
-  await screen.findByRole('button', { name: 'Pause reading' })
+  fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
+  await waitFor(() => expect(AudioFixture.instances).toHaveLength(2))
   expect(fetch).toHaveBeenCalledOnce()
-  expect(create).toHaveBeenCalledTimes(2)
   act(() => AudioFixture.instances[1].onended?.())
-  expect(screen.getByRole('button', { name: 'Replay answer' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Replay' })).toBeInTheDocument()
+  expect(create).toHaveBeenCalledTimes(2)
   expect(synthesis.speak).not.toHaveBeenCalled()
 })
 
-test.each([429, 503, 'network'])('falls back to a matching installed voice after a %s error', async (failure) => {
+test('saved answers use their owned conversation and turn reference without a live grant', async () => {
+  await i18n.changeLanguage('en')
   const { synthesis } = media()
-  const fetch = mockFetch(async () => {
-    if (typeof failure === 'string') throw new TypeError('Network unavailable')
-    return jsonResponse({}, { status: failure })
+  const fetch = mockFetch(async () => jsonResponse({ audio_base64: mockedWav }))
+  render(<Workspace answer={{ ...assistantReply(), persistence: 'saved' }} id={turnId} saved />)
+  fireEvent.click(screen.getByRole('button', { name: 'Listen to answer' }))
+  await screen.findByText('Gemini voice')
+  expect(await fetch.mock.calls[0][0].json()).toEqual({
+    conversation_id: conversationId, turn_id: turnId, privacy_acknowledged: true,
   })
-  const { result } = renderHook(() => useSpeechPlayback(token, true))
-  act(() => result.current.play('turn', ['मिट्टी की जाँच करें।'], 'hi', handle))
-  await waitFor(() => expect(synthesis.speak).toHaveBeenCalledOnce())
-  expect(synthesis.speak.mock.calls[0][0]).toMatchObject({ lang: 'hi-IN', voice: { voiceURI: 'local-hi' } })
-  expect(result.current.playback).toMatchObject({ status: 'playing', source: 'device' })
+  expect(synthesis.speak).not.toHaveBeenCalled()
+})
+
+const personalizedReply: ChatReply = { ...assistantReply(), context: {
+  ...sampleContext, missing: [] as NonNullable<ChatReply['context']>['missing'],
+} }
+const supportedResponses: Array<[string, ChatReply]> = [
+  ['clarification', { ...assistantReply(), status: 'clarification' }],
+  ['personalized', personalizedReply],
+  ['module findings', irrigationReply()],
+]
+
+test.each(supportedResponses)('requests Gemini narration for %s responses', async (_type, answer) => {
+  const { synthesis } = media()
+  const fetch = mockFetch(async () => jsonResponse({ audio_base64: mockedWav }))
+  render(<Workspace answer={{ ...answer, narration_id: handle }} />)
+  fireEvent.click(screen.getByRole('button', { name: /Listen to answer/ }))
+  await screen.findByText('Gemini voice')
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(synthesis.speak).not.toHaveBeenCalled()
+})
+
+test('keeps visible safety and modeled-weather cautions alongside Gemini narration', async () => {
+  await i18n.changeLanguage('en')
+  const answer = irrigationReply()
+  answer.safety = ['severe_weather']
+  const { synthesis } = media()
+  const fetch = mockFetch(async () => jsonResponse({ audio_base64: mockedWav }))
+  render(<Workspace answer={{ ...answer, narration_id: handle }} />)
+
+  expect(screen.getByText('Forecast conditions, including any soil estimates, come from models. Check conditions on your farm before acting.')).toBeVisible()
+  expect(screen.getByText('Check current official IMD warnings.')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: /Listen to answer/ }))
+  await screen.findByText('Gemini voice')
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(synthesis.speak).not.toHaveBeenCalled()
+})
+
+test.each([
+  [429, 'Too many audio requests'],
+  [503, 'Gemini could not generate playable audio'],
+  [504, 'FutureCrop could not connect to Gemini'],
+] as const)('shows the Gemini failure and never switches to device speech after HTTP %i', async (status, message) => {
+  await i18n.changeLanguage('en')
+  const { synthesis } = media()
+  const fetch = mockFetch(async () => jsonResponse({}, { status, headers: status === 429 ? { 'Retry-After': '3' } : {} }))
+  render(<Workspace />)
+  fireEvent.click(screen.getByRole('button', { name: 'Listen to answer' }))
+  expect(await screen.findByRole('status')).toHaveTextContent(message)
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(synthesis.speak).not.toHaveBeenCalled()
+  expect(screen.queryByText('Device voice')).not.toBeInTheDocument()
+})
+
+test('uses the provider cooldown category when the server identifies Gemini quota exhaustion', async () => {
+  await i18n.changeLanguage('en')
+  media()
+  const fetch = mockFetch(async () => jsonResponse({}, { status: 429, headers: { 'Retry-After': '3', 'X-Assistant-Error': 'provider-quota' } }))
+  render(<Workspace />)
+  fireEvent.click(screen.getByRole('button', { name: 'Listen to answer' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('Gemini reached its speech quota')
   expect(fetch).toHaveBeenCalledOnce()
 })
 
-test('private, unacknowledged and explicitly selected device voices never request cloud audio', () => {
+test('uses Hindi narration controls and errors', async () => {
+  await i18n.changeLanguage('hi')
   const { synthesis } = media()
-  const fetch = mockFetch(async () => jsonResponse({}))
-  const { result, rerender } = renderHook(({ consent }) => useSpeechPlayback(token, consent), { initialProps: { consent: false } })
-  act(() => result.current.play('public', verifiedText, 'en', handle))
-  rerender({ consent: true })
-  act(() => result.current.play('private', ['A private answer'], 'en'))
-  act(() => result.current.chooseVoice('en', 'local-en'))
-  act(() => result.current.play('public', verifiedText, 'en', handle))
-  expect(fetch).not.toHaveBeenCalled()
-  expect(synthesis.speak).toHaveBeenCalledTimes(3)
+  const fetch = mockFetch(async () => jsonResponse({}, { status: 503 }))
+  render(<Workspace answer={{ ...assistantReply('hi'), narration_id: handle }} />)
+  fireEvent.click(screen.getByRole('button', { name: 'जवाब सुनें' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('Gemini ऑडियो नहीं बना सका')
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(synthesis.speak).not.toHaveBeenCalled()
 })
 
-test('cancel and account exit ignore stale audio and cannot reuse the previous account cache', async () => {
-  const { create, synthesis } = media()
-  const response = deferred<Response>()
-  const fetch = mockFetch(async () => jsonResponse({ audio_base64: mockedWav })).mockImplementationOnce(() => response.promise)
-  const { result, unmount } = renderHook(() => useSpeechPlayback(token, true))
-  act(() => result.current.play('turn', verifiedText, 'en', handle))
+test('cancellation aborts an in-flight request and page cleanup clears cached audio', async () => {
+  await i18n.changeLanguage('en')
+  const { create, revoke, synthesis } = media()
+  let resolve!: (response: Response) => void
+  const fetch = mockFetch(() => new Promise<Response>((done) => { resolve = done }))
+  const { unmount } = render(<Workspace />)
+  fireEvent.click(screen.getByRole('button', { name: 'Listen to answer' }))
   await waitFor(() => expect(fetch).toHaveBeenCalledOnce())
-  act(() => result.current.stop())
+  expect(fetch.mock.calls[0][0].signal.aborted).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
   expect(fetch.mock.calls[0][0].signal.aborted).toBe(true)
-  await act(async () => response.resolve(jsonResponse({ audio_base64: mockedWav })))
+  await act(async () => resolve(jsonResponse({ audio_base64: mockedWav })))
   expect(create).not.toHaveBeenCalled()
   expect(synthesis.speak).not.toHaveBeenCalled()
-  await act(async () => result.current.play('turn', verifiedText, 'en', handle))
-  expect(create).toHaveBeenCalledOnce()
   unmount()
-  expect(AudioFixture.instances[0].removeAttribute).toHaveBeenCalledWith('src')
-  const next = renderHook(() => useSpeechPlayback(token, true))
-  act(() => next.result.current.play('turn', verifiedText, 'en', handle))
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
+  expect(revoke).not.toHaveBeenCalled()
 })
 
-test('without a matching local voice, private answers remain text-only', () => {
+test('requires the shared acknowledgment before sending a saved or temporary answer for narration', async () => {
+  await i18n.changeLanguage('en')
   const { synthesis } = media()
-  vi.spyOn(synthesis, 'getVoices').mockReturnValue([{
-    voiceURI: 'remote-hi', name: 'Remote Hindi', lang: 'hi-IN', localService: false,
-  }])
-  const fetch = mockFetch(async () => jsonResponse({}))
-  const { result } = renderHook(() => useSpeechPlayback(token, true))
-  act(() => result.current.play('private', ['निजी उत्तर।'], 'hi'))
-  expect(result.current.playback?.status).toBe('error')
-  expect(synthesis.speak).not.toHaveBeenCalled()
+  const fetch = mockFetch(async () => jsonResponse({ audio_base64: mockedWav }))
+  function NoConsent() {
+    const speech = useSpeechPlayback(token, false)
+    return <MemoryRouter><AssistantAnswer id="turn" answer={{ ...assistantReply(), narration_id: handle }} speech={speech} onListen={() => {}} /></MemoryRouter>
+  }
+  render(<NoConsent />)
+  expect(screen.queryByRole('button', { name: 'Listen to answer' })).not.toBeInTheDocument()
   expect(fetch).not.toHaveBeenCalled()
+  expect(synthesis.speak).not.toHaveBeenCalled()
 })

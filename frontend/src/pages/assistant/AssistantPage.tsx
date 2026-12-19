@@ -43,14 +43,19 @@ const sessionLimit = 30
 const savedTurn = (turn: SavedTurn): Turn => turn
 
 function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKey?: DashboardStarter }) {
-  const { t, language: interfaceLanguage } = useLocale('assistant')
+  const { t, language: interfaceLanguage, locale } = useLocale('assistant')
   const { t: common } = useLocale()
   const { state, refresh } = useApiRequest(getAssistantAvailability)
   const { acknowledged: consent, acknowledge } = useAiAcknowledgment(user.uid)
-  const { draft: restored, remember } = useAssistantDraft()
+  const { draft: restored, remember, retryAt, deferRetry } = useAssistantDraft()
   const [starterConflict, setStarterConflict] = useState(() => restored ? starterKey : undefined)
+  const [draftChange, setDraftChange] = useState<{ apply: () => void; kind: 'replace' | 'switch' | 'move' }>()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const sidebar = useRef<HTMLElement>(null)
+  const sidebarToggle = useRef<HTMLButtonElement>(null)
+  const draftPrompt = useRef<HTMLDivElement>(null)
   const dock = useRef<HTMLFormElement>(null)
+  const latestTurn = useRef<HTMLDivElement>(null)
   const latest = useRef<HTMLDivElement>(null)
   const revealLatest = useRef(false)
   const refocusComposer = useRef(false)
@@ -70,8 +75,10 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
   const [turns, setTurns] = useState<Turn[]>(() => restored?.turns ?? [])
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState<string>()
+  const [received, setReceived] = useState('')
   const active = useRef<AbortController | null>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
+  const composing = useRef(false)
   const dictation = useSpeechInput()
   const { cancel: cancelDictation, reset: resetDictation } = dictation
   const speechOutput = useSpeechPlayback(getIdToken, consent)
@@ -79,7 +86,9 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
   const voiceLanguage = answerLanguage === 'auto' ? interfaceLanguage : answerLanguage
   const availability = state.status === 'success' ? state.data : undefined
   const maxLength = availability?.max_input_chars ?? 512
-  const canSend = availability?.status === 'configured' && consent && !pending && !historyBusy && (selected?.turn_count ?? turns.length) < (selected ? 24 : sessionLimit)
+  const canRequest = availability?.status === 'configured' && consent && !pending && !historyBusy && !retryAt && !draftChange && !starterConflict
+  const canSend = canRequest && (selected?.turn_count ?? turns.length) < (selected ? 24 : sessionLimit)
+  const historyLocked = pending || historyBusy || !!draftChange || !!starterConflict
 
   useLayoutEffect(() => {
     // Retain only an unsent draft and the conversation it belongs to while visiting other workspaces.
@@ -132,13 +141,16 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
     }
     if (!revealLatest.current) return
     revealLatest.current = false
-    const end = latest.current
-    const form = dock.current
-    if (!end || !form) return
-    const visibleBottom = Math.min(form.getBoundingClientRect().top, window.innerHeight)
-    const distance = end.getBoundingClientRect().bottom - visibleBottom + 12
-    if (visibleBottom > 0 && distance > 0) window.scrollBy(0, distance)
+    if (!nearLatest()) latestTurn.current?.scrollIntoView?.({ block: 'start' })
   }, [turns])
+
+  useLayoutEffect(() => {
+    if (sidebarOpen) sidebar.current?.focus({ preventScroll: true })
+  }, [sidebarOpen])
+
+  useLayoutEffect(() => {
+    if (draftChange || starterConflict) draftPrompt.current?.focus()
+  }, [draftChange, starterConflict])
 
   useEffect(() => () => {
     active.current?.abort()
@@ -187,10 +199,33 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
     setPending(false)
   }
 
+  function nearLatest() {
+    const end = latest.current
+    const form = dock.current
+    return !end || !form || end.getBoundingClientRect().bottom <= Math.min(form.getBoundingClientRect().top, window.innerHeight) + 64
+  }
+
+  function closeSidebar() {
+    sidebarToggle.current?.focus()
+    setSidebarOpen(false)
+  }
+
+  function protectDraft(apply: () => void, kind: 'replace' | 'switch' | 'move' = 'switch') {
+    if (historyLocked || active.current || historyRequest.current) return
+    cancelDictation()
+    if (draft.trim()) {
+      setSidebarOpen(false)
+      setDraftChange({ apply, kind })
+    } else {
+      apply()
+    }
+  }
+
   function resetChat(conversation: ConversationSummary | null, messages: Turn[] = [], cursor: number | null = null) {
     clearRequest()
     resetDictation()
     stopPlayback()
+    composing.current = false
     uncertain.current = null
     setSelected(conversation)
     setSidebarOpen(false)
@@ -199,9 +234,12 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
     setBefore(cursor)
     setDraft('')
     setStarterConflict(undefined)
+    setDraftChange(undefined)
     setFarm(false)
     setTools({})
     setNotice(undefined)
+    setHistoryNotice(undefined)
+    setReceived('')
     if (!conversation) setTemporary(crypto.randomUUID())
     refocusComposer.current = true
   }
@@ -246,7 +284,7 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
   async function submit(event?: FormEvent<HTMLFormElement>, retry?: Turn) {
     event?.preventDefault()
     const question = retry?.question ?? draft.trim()
-    if (!availability || !consent || !question || question.length > maxLength || pending || historyBusy || active.current ||
+    if (!availability || !canRequest || !question || question.length > maxLength || active.current || historyRequest.current ||
         (!retry && !canSend) || (retry && !retry.request)) return
     resetDictation()
     stopPlayback()
@@ -254,6 +292,7 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
     active.current = controller
     setPending(true)
     setNotice(undefined)
+    setReceived('')
     const language = retry?.request?.language ?? answerLanguage
     const mode = retry?.request?.mode ?? {
       ...(selected ? { conversation_id: selected.id } : { temporary_id: temporary }), use_farm_context: farm,
@@ -267,12 +306,15 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
         signal: controller.signal, timeoutMs: (availability.timeout_seconds + (selected || farm ? 45 : 15)) * 1000,
       }, retry ? { ...mode, save_only: true } : mode)
       if (active.current !== controller) return
-      uncertain.current = null
+      if (!retry) uncertain.current = null
       const turn = { id, question: answer.status === 'privacy' ? '' : question, answer, request: { language, mode } }
-      revealLatest.current = !retry
+      revealLatest.current = !retry && (!turns.length || nearLatest())
       setTurns((previous) => previous.some((entry) => entry.id === id)
         ? previous.map((entry) => entry.id === id ? turn : entry) : [...previous, turn])
-      if (!retry) setDraft('')
+      if (!retry) {
+        setDraft('')
+        setReceived(answer.status === 'limited_evidence' || answer.missing_inputs.length > 0 ? 'received_limited' : 'received')
+      }
       if (selected && answer.persistence === 'saved') {
         const next = { ...selected, title: answer.conversation_title ?? selected.title, turn_count: Math.min(24, selected.turn_count + 1) }
         setSelected(next)
@@ -280,10 +322,11 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
       }
     } catch (error) {
       if (active.current !== controller) return
-      if (!retry && selected && error instanceof ApiError && (error.kind === 'network' || error.kind === 'timeout')) {
-        uncertain.current = { id, signature }
-      } else {
-        uncertain.current = null
+      // A saved request may have committed even if its response was interrupted or invalid.
+      // Keep the same ID for an exact retry so history and provider work are not duplicated.
+      if (error instanceof ApiError && error.retryAfterSeconds &&
+          (error.status === 429 || error.status === 503 || error.status === 409)) {
+        deferRetry(Date.now() + error.retryAfterSeconds * 1000)
       }
       setNotice(assistantFailure(error, retry ? 'history' : 'chat', retry ? 'save_retry_failed' : undefined))
     } finally {
@@ -294,36 +337,56 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
     }
   }
 
-  function starter(question: string) {
+  function prefill(question: string) {
     setDraft(question.slice(0, maxLength))
     setSidebarOpen(false)
     composer.current?.focus()
+  }
+
+  function starter(question: string) {
+    if (question === draft) {
+      composer.current?.focus()
+      return
+    }
+    protectDraft(() => prefill(question), 'replace')
   }
 
   const sendLabel = notice && notice !== 'cancelled' ? t('retry_question') : t('send')
   return (
     <div className="assistant-frame">
       <div className="border-b border-line px-3 lg:hidden">
-        <Button size="sm" variant="ghost" aria-controls="assistant-history" aria-expanded={sidebarOpen}
-          onClick={() => setSidebarOpen(!sidebarOpen)}>
+        <Button ref={sidebarToggle} size="sm" variant="ghost" aria-controls="assistant-history" aria-expanded={sidebarOpen}
+          onClick={() => sidebarOpen ? closeSidebar() : setSidebarOpen(true)}>
           <Icon name="assistant" className="size-4" />{t(sidebarOpen ? 'hide_history' : 'show_history')}
           <Icon name="chevronDown" className={sidebarOpen ? 'size-4 rotate-180' : 'size-4'} />
         </Button>
       </div>
-      <aside id="assistant-history" aria-label={t('chat_navigation')}
+      <aside ref={sidebar} id="assistant-history" tabIndex={-1} aria-label={t('chat_navigation')}
+        onKeyDown={(event) => {
+          if (sidebarOpen && event.key === 'Escape' && !event.defaultPrevented) {
+            event.preventDefault()
+            closeSidebar()
+          }
+        }}
         className={`assistant-right min-w-0 space-y-2 p-2.5 lg:block lg:p-3 ${sidebarOpen ? 'block' : 'hidden'}`}>
-        <AssistantHistory history={history} selected={selected} busy={historyBusy || pending} notice={historyNotice}
-          onNewSaved={() => {
+        <AssistantHistory history={history} selected={selected} busy={historyLocked}
+          onNewSaved={() => protectDraft(() => {
             resetDictation()
             stopPlayback()
             void privateAction((signal) => createConversation({ getIdToken, signal }), (item) => {
-              history.upsert(item); resetChat(item)
+              history.upsert(item)
+              resetChat(item)
             }, 'create_failed')
-          }}
+          })}
           onTemporary={() => {
-            resetChat(null)
-            if (notice === 'history_unavailable' || historyNotice === 'history_unavailable') setDraft(draft)
-          }} onOpen={(id) => openSaved(id)}
+            const moveDraft = !!selected && (notice === 'history_unavailable' || historyNotice === 'history_unavailable')
+            protectDraft(() => {
+              resetChat(null)
+              if (moveDraft) setDraft(draft)
+            }, moveDraft ? 'move' : 'switch')
+          }} onOpen={(id) => {
+            if (selected?.id !== id) protectDraft(() => openSaved(id))
+          }}
           onRename={(id, title) => {
             void privateAction((signal) => renameConversation(id, title, { getIdToken, signal }), (renamed) => {
               setSelected((current) => current?.id === renamed.id ? renamed : current)
@@ -331,43 +394,28 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
             })
           }}
           onDelete={(id) => {
-            if (selected?.id === id) {
-              resetDictation()
-              stopPlayback()
+            const remove = () => {
+              void privateAction((signal) => deleteConversation(id, { getIdToken, signal }), () => {
+                history.remove(id)
+                if (selected?.id === id) resetChat(null)
+              })
             }
-            void privateAction((signal) => deleteConversation(id, { getIdToken, signal }), () => {
-              history.remove(id)
-              if (selected?.id === id) resetChat(null)
-            })
+            if (selected?.id === id) protectDraft(remove)
+            else remove()
           }} />
-        <AssistantContext value={turns.at(-1)?.answer.context} enabled={farm} onToggle={setFarm}>
+        <AssistantContext value={turns.at(-1)?.answer.context} enabled={farm} onToggle={setFarm} disabled={historyLocked}>
           <AssistantToolInputs key={'tools-' + (selected?.id ?? temporary)} value={tools}
-            onChange={setTools} disabled={pending || historyBusy} />
+            onChange={setTools} disabled={historyLocked} />
         </AssistantContext>
-        <section className="assistant-sidebar-section">
-          <h2 className="text-base font-bold">{common('starter_title')}</h2>
-          <ul className="mt-2 grid gap-1.5">
-            {assistantStarters.map((key) => <li key={key}>
-              <button className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control border border-line px-2.5 py-1.5 text-start text-sm font-medium text-ink hover:bg-secondary-soft disabled:opacity-60"
-                type="button" disabled={pending || historyBusy} onClick={() => starter(common(key))}>
-                <span>{common(key)}</span><Icon name="forward" className="size-4 text-action-ink" />
-              </button>
-            </li>)}
-          </ul>
-        </section>
       </aside>
       <section aria-label={t('workspace')} className="assistant-workspace">
         <header className="assistant-toolbar flex flex-wrap items-end justify-between gap-2">
-          <div className="min-w-0">
-            <Button size="sm" variant="outline" disabled={historyBusy} onClick={() => resetChat(null)}>
-              <Icon name="plus" className="size-4" />{t('new')}
-            </Button>
-            {selected && <div className="mt-2 break-words text-sm font-semibold text-ink">
-              {selected.title || t('untitled')}
-              <p className="text-xs font-normal text-muted">{t('saved_mode')}</p>
-            </div>}
+          <div className="min-w-0 wrap-anywhere">
+            <h2 className="text-sm font-semibold text-ink">{selected ? selected.title || t('untitled') : t('temporary')}</h2>
+            <p className="text-xs text-muted">{t(selected ? 'saved_mode' : 'temporary_mode')}</p>
           </div>
           <Select label={t('language')} className="text-sm" value={answerLanguage}
+            disabled={historyLocked}
             options={answerLanguages.map((value) => ({ value, label: t(value) }))}
             onChange={({ target }) => {
               const choice = answerLanguages.find((item) => item === target.value)
@@ -381,16 +429,28 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
           </Alert></div>
         )}
         {historyBusy && <div className="mt-2"><Spinner label={t('history_loading')} /></div>}
-        {starterConflict && <div className="mt-2"><Alert heading={t('dashboard_draft_heading')} announcement="polite">
-          <p>{t('dashboard_draft_help')}</p>
-          <p className="mt-1 font-semibold">{common(starterConflict)}</p>
+        {historyNotice && <div className="mt-2"><Alert variant="warning" announcement="polite">{t(historyNotice)}</Alert></div>}
+        {(starterConflict || draftChange) && <div ref={draftPrompt} tabIndex={-1} className="mt-2">
+          <Alert heading={t('dashboard_draft_heading')} announcement="polite">
+          <p>{t(starterConflict ? 'dashboard_draft_help' : 'draft_' + draftChange?.kind + '_help')}</p>
+          {starterConflict && <p className="mt-1 font-semibold">{common(starterConflict)}</p>}
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => { setStarterConflict(undefined); composer.current?.focus() }}>
+            <Button variant="outline" size="sm" onClick={() => {
+              setStarterConflict(undefined)
+              setDraftChange(undefined)
+              composer.current?.focus()
+            }}>
               {t('dashboard_keep_draft')}
             </Button>
             <Button variant="outline" size="sm" disabled={pending || historyBusy}
-              onClick={() => { resetChat(null); starter(common(starterConflict)) }}>
-              {t('dashboard_replace_draft')}
+              onClick={() => {
+                setDraftChange(undefined)
+                if (starterConflict) {
+                  resetChat(null)
+                  prefill(common(starterConflict))
+                } else draftChange?.apply()
+              }}>
+              {t(starterConflict ? 'dashboard_replace_draft' : 'draft_' + draftChange?.kind + '_confirm')}
             </Button>
           </div>
         </Alert></div>}
@@ -401,18 +461,24 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
           <h2 className="mt-1 text-xl font-bold leading-tight sm:text-2xl">{t('welcome')}</h2>
           <p className="max-w-prose text-sm leading-relaxed text-muted">{t('welcome_note')}</p>
         </div>}
-        <div role="log" aria-label={t('workspace')} className={turns.length ? 'assistant-thread space-y-5 py-4' : ''}>
-          {turns.map((turn) => (
-            <div key={turn.id} className="grid gap-3">
+        <div role="log" aria-label={t('workspace')} aria-live="off" className={turns.length ? 'assistant-thread space-y-5 py-4' : ''}>
+          {turns.map((turn, index) => (
+            <div key={turn.id} ref={index === turns.length - 1 ? latestTurn : undefined} tabIndex={-1} className="grid min-w-0 gap-3">
               <div className="ms-auto max-w-[88%] rounded-panel rounded-ee-none bg-secondary-soft px-4 py-3 text-action-ink">
-                <p className="mb-1 text-xs font-bold">{t('you')}</p>
+                <div className="mb-1 flex flex-wrap items-baseline gap-x-2 text-xs">
+                  <span className="font-bold">{t('you')}</span>
+                  {turn.created_at && <time dateTime={turn.created_at} className="text-muted">
+                    {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(turn.created_at))}
+                  </time>}
+                </div>
                 <p className="text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere" dir="auto">{turn.question || t('withheld')}</p>
               </div>
               <AssistantAnswer id={turn.id} answer={turn.answer} reviewCitations={turn.review_citations}
+                conversationId={selected?.id}
                 speech={speechOutput} onListen={cancelDictation} />
               {turn.answer.persistence === 'not_saved' && <div className="flex flex-wrap items-center gap-2 text-sm" role="status">
                 <span>{t('not_saved')}</span>
-                {turn.answer.save_retryable && turn.request && <Button size="sm" variant="outline" disabled={pending || historyBusy || !consent}
+                {turn.answer.save_retryable && turn.request && <Button size="sm" variant="outline" disabled={!canRequest}
                   onClick={() => void submit(undefined, turn)}>{t('retry_save')}</Button>}
               </div>}
             </div>
@@ -421,28 +487,32 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
         </div>
         <form ref={dock} onSubmit={(event) => { void submit(event) }} className="assistant-composer-dock grid gap-1.5"
           data-thread={turns.length ? 'active' : 'empty'}>
+          <p className="sr-only" role="status">{received && t(received)}</p>
           <div className="empty:hidden" role="status">
             {pending && <span className="flex items-center gap-2 text-sm text-muted"><Spinner decorative />{t('pending')}</span>}
             {notice && <Alert variant={notice === 'cancelled' ? 'info' : 'warning'}>{t(notice)}</Alert>}
+            {retryAt && <p className="text-sm text-muted">{t('cooldown')}</p>}
             {(selected?.turn_count ?? turns.length) >= (selected ? 24 : sessionLimit) && <p className="text-sm text-muted">{t('session_limit')}</p>}
           </div>
           <VoiceInput key={'voice-' + (selected?.id ?? temporary)} speech={dictation} preferredLanguage={voiceLanguage}
-            disabled={pending || historyBusy || draft.length >= maxLength} onStart={startDictation}>
+            disabled={historyLocked || draft.length >= maxLength} onStart={startDictation}>
             {(microphone) => <div className="assistant-composer flex items-end gap-1 p-1">
               <label htmlFor="assistant-question" className="sr-only">{t('question')}</label>
               <textarea id="assistant-question" ref={composer} value={draft} placeholder={t('placeholder')}
-                maxLength={maxLength} rows={1} readOnly={pending || historyBusy} dir="auto"
+                maxLength={maxLength} rows={2} readOnly={historyLocked} dir="auto"
                 className="min-w-0 flex-1 rounded-control px-2.5 py-3 text-base leading-relaxed text-ink placeholder:text-muted"
                 onChange={({ target }) => setDraft(target.value)}
+                onCompositionStart={() => { composing.current = true }}
+                onCompositionEnd={() => { composing.current = false }}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  if (event.key === 'Enter' && !event.shiftKey && !composing.current && !event.nativeEvent.isComposing && event.keyCode !== 229) {
                     event.preventDefault()
                     event.currentTarget.form?.requestSubmit()
                   }
                 }} />
               <div className="flex shrink-0 items-end gap-1 pb-0.5 pe-0.5">
                 {microphone}
-                {pending ? <Button size="sm" variant="outline" className="w-11 !px-0" aria-label={t('stop')}
+                {pending ? <Button size="sm" variant="outline" className="w-11 !px-0" aria-label={t('stop')} aria-describedby="assistant-stop-help"
                   title={t('stop')} onClick={() => { clearRequest(); setNotice('cancelled'); composer.current?.focus() }}>
                   <Icon name="stop" className="size-5" />
                 </Button> : <Button size="sm" type="submit" className="w-11 !px-0" aria-label={sendLabel}
@@ -452,18 +522,31 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
               </div>
             </div>}
           </VoiceInput>
+          <p id="assistant-stop-help" className="sr-only">{t('stop_help')}</p>
           <AiAcknowledgment acknowledged={consent} acknowledge={acknowledge} />
           <div className="flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted empty:hidden">
-            {turns.at(-1)?.answer.context?.crop && <Button size="sm" variant="ghost" disabled={pending}
+            {farm && <span>{t('farm_on')}</span>}
+            {turns.length > 0 && <Button size="sm" variant="ghost" onClick={() => {
+              latestTurn.current?.focus({ preventScroll: true })
+              latestTurn.current?.scrollIntoView?.({ block: 'start' })
+            }}>{t('jump_latest')}</Button>}
+            {turns.at(-1)?.answer.context?.crop && <Button size="sm" variant="ghost" disabled={historyLocked}
               aria-label={t('follow_up_label')} onClick={() => starter(t('follow_up'))}>{t('follow_up')}</Button>}
             {draft.length > 0 && <p className="ms-auto">{draft.length} / {maxLength}</p>}
-            {!speechOutput.supported && !turns.some(({ answer, review_citations }) =>
-              speechOutput.cloudSupported && answer.narration_id && !review_citations?.length) &&
-              !!turns.length && <p>{t('voice_playback_unsupported')}</p>}
           </div>
-          <p id="assistant-playback-help" className="sr-only">{t('voice_playback_help')}</p>
-          <p id="assistant-cloud-playback-help" className="sr-only">{t('voice_cloud_help')}</p>
+          <p id="assistant-playback-help" className="sr-only">{t('voice_gemini_help')}</p>
         </form>
+        {!turns.length && <section aria-labelledby="assistant-starter-heading" className="assistant-starters">
+          <h2 id="assistant-starter-heading" className="text-sm font-bold">{common('starter_title')}</h2>
+          <ul className="mt-2 grid gap-1.5">
+            {assistantStarters.map((key) => <li key={key}>
+              <button className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control border border-line px-2.5 py-1.5 text-start text-sm font-medium text-ink hover:bg-secondary-soft disabled:opacity-60"
+                type="button" disabled={historyLocked} onClick={() => starter(common(key))}>
+                <span>{common(key)}</span><Icon name="forward" className="size-4 shrink-0 text-action-ink" />
+              </button>
+            </li>)}
+          </ul>
+        </section>}
       </section>
     </div>
   )

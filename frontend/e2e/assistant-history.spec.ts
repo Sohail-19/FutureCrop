@@ -169,6 +169,7 @@ test('review populated history, follow-up, citations and context across language
     const hi = language === 'hi'
     const appearance = mobile ? hi ? 'light' : 'dark' : hi ? 'dark' : 'light'
     await page.getByRole('button', { name: savedWheatReply(language).conversation_title!, exact: true }).click()
+    if (hi) await page.getByRole('button', { name: 'मसौदा हटाएँ और आगे बढ़ें' }).click()
     await expect(page.getByText(messages[language][1])).toBeVisible()
     const composer = page.getByRole('textbox', { name: hi ? 'आपका प्रश्न' : 'Your question' })
     const draft = hi ? 'इसमें आगे क्या जाँचूँ?' : 'What should I check next?'
@@ -250,18 +251,27 @@ test('composer starts in view and stays accessible in a long conversation', asyn
   await composer.press('Enter')
   expect(fixture.requests).toHaveLength(0)
 
-  await openHistory(page, 'Show history')
-  const sidebar = page.locator('#assistant-history')
-  await expect(sidebar.getByRole('heading', { level: 2 })).toHaveText(['Chats', 'Conversation context', 'Try a question'])
   const starter = 'What does a Soil Health Card tell me?'
-  await sidebar.getByRole('button', { name: starter }).click()
+  await page.getByRole('region', { name: 'Try a question' }).getByRole('button', { name: starter }).click()
+  await expect(composer).toHaveValue('First line\nX')
+  await page.getByRole('button', { name: 'Replace draft', exact: true }).click()
   await expect(composer).toHaveValue(starter)
   await expect(composer).toBeFocused()
   expect(fixture.requests).toHaveLength(0)
 
   await openHistory(page, 'Show history')
+  const sidebar = page.locator('#assistant-history')
+  await expect(sidebar.getByRole('heading', { level: 2 })).toHaveText(['Chats', 'Conversation context'])
+  if (info.project.name.startsWith('mobile-')) {
+    await expect(sidebar).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: 'Show history' })).toBeFocused()
+    await openHistory(page, 'Show history')
+  }
   await page.getByRole('button', { name: saved.summary.title!, exact: true }).click()
+  await page.getByRole('button', { name: 'Discard draft and continue' }).click()
   await expect(page.getByText(saved.turns.at(-1)!.question, { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Jump to latest reply' })).toBeVisible()
   await page.evaluate(() => window.scrollTo(0, 0))
   await expect(composer).toBeInViewport({ ratio: 1 })
   if (info.project.name.startsWith('mobile-')) {
@@ -330,7 +340,8 @@ test('captures the final Assistant review screens with isolated fixture conversa
   await page.getByRole('link', { name: /Open official source/ }).scrollIntoViewIfNeeded()
   await sources.evaluate((node) => window.scrollBy(0, node.getBoundingClientRect().top - 250))
   await capture('expanded-sources', false)
-  await page.getByRole('button', { name: 'New conversation' }).click()
+  await page.getByRole('button', { name: 'Temporary chat' }).click()
+  await page.getByRole('button', { name: 'Discard draft and continue' }).click()
   const composer = page.getByRole('textbox', { name: 'Your question' })
   await composer.fill(irrigationQuestion)
   await composer.press('Enter')

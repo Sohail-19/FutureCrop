@@ -32,15 +32,16 @@ export function VoiceInput({ speech, preferredLanguage, disabled, onStart, child
   </>
 
   return <>
-    {children(<Button variant={open ? 'secondary' : 'ghost'} size="sm" className="w-11 !px-0"
+    {children(<Button variant={open || speech.active ? 'secondary' : 'ghost'} size="sm" className="w-11 !px-0"
       aria-label={t('voice_input')} title={t('voice_input')} aria-expanded={open} aria-controls="assistant-dictation"
+      aria-describedby={speech.notice ? 'assistant-dictation-status' : undefined}
       onClick={() => {
         if (open) speech.cancel()
         setOpen(!open)
       }}>
       <Icon name="microphone" className="size-5" />
     </Button>)}
-    <p role="status" className="text-xs leading-relaxed text-muted empty:hidden">
+    <p id="assistant-dictation-status" role="status" className="text-xs leading-relaxed text-muted empty:hidden">
       {speech.notice && t('voice_input_' + speech.notice)}
     </p>
     <div id="assistant-dictation" hidden={!open}
