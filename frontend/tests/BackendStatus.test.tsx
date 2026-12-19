@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
-import { getReadiness } from '../src/api/system'
+import { expect, test, vi } from 'vitest'
 import { BackendStatus } from '../src/components/shared/BackendStatus'
-import { useApiRequest } from '../src/hooks/useApiRequest'
+import { getLiveness } from '../src/api/system'
+import { useBackendReadiness } from '../src/hooks/useBackendReadiness'
 import { deferred, errorEnvelope, jsonResponse, mockFetch, requestId, sentinel } from './fixtures/api'
 
 function Status() {
-  return <BackendStatus request={useApiRequest(getReadiness)} />
+  return <BackendStatus request={useBackendReadiness()} />
 }
 
 test('announces checking and foundation readiness after validating the response', async () => {
@@ -40,7 +40,7 @@ test.each([
 ])('keeps readiness unverified for %s', async (_case, response) => {
   mockFetch(async () => response())
   render(<Status />)
-  expect(await screen.findByText('Unable to connect to backend')).toBeInTheDocument()
+  expect(await screen.findByText('Backend readiness could not be verified')).toBeInTheDocument()
   expect(screen.queryByText('Backend not ready')).not.toBeInTheDocument()
   expect(screen.getByRole('status')).not.toHaveTextContent(sentinel)
 })
@@ -59,4 +59,56 @@ test('retries a transport failure and recovers without polling', async () => {
   expect(screen.getByRole('status')).toHaveTextContent('Backend foundation ready')
   expect(screen.queryByRole('button', { name: 'Retry connection' })).not.toBeInTheDocument()
   expect(fetch).toHaveBeenCalledTimes(2)
+})
+
+
+test('allows time for a cold start and distinguishes a readiness timeout from a rejected connection', async () => {
+  vi.useFakeTimers()
+  const pending = deferred<Response>()
+  const fetch = mockFetch(() => pending.promise)
+  render(<Status />)
+  await act(async () => { await vi.advanceTimersByTimeAsync(15_001) })
+  expect(screen.getByRole('status')).toHaveTextContent('Checking backend…')
+  expect(fetch).toHaveBeenCalledOnce()
+  await act(async () => { await vi.advanceTimersByTimeAsync(45_000) })
+  expect(screen.getByRole('status')).toHaveTextContent('Backend readiness check timed out')
+  expect(fetch).toHaveBeenCalledOnce()
+})
+
+test.each(['before', 'after'])('recovers when a validated API response arrives %s the initial failure', async (timing) => {
+  const pending = deferred<Response>()
+  let readinessCalls = 0
+  const fetch = mockFetch(async (request) => {
+    if (new URL(request.url).pathname.endsWith('/health/live')) return jsonResponse({ status: 'alive' })
+    readinessCalls++
+    return readinessCalls === 1 ? pending.promise : jsonResponse({ status: 'ready' })
+  })
+  render(<Status />)
+  await act(async () => { await Promise.resolve() })
+  if (timing === 'before') await act(async () => { await getLiveness() })
+  await act(async () => { pending.reject(new TypeError('Startup connection failed')) })
+  if (timing === 'after') {
+    expect(screen.getByRole('status')).toHaveTextContent('Unable to connect to backend')
+    await act(async () => { await getLiveness() })
+  }
+  expect(await screen.findByText('Backend foundation ready')).toBeVisible()
+  await act(async () => { await getLiveness() })
+  expect(readinessCalls).toBe(2)
+  expect(fetch).toHaveBeenCalledTimes(4)
+})
+
+test('keeps a real readiness failure visible without repeated probes even when other requests work', async () => {
+  let readinessCalls = 0
+  mockFetch(async (request) => {
+    if (new URL(request.url).pathname.endsWith('/health/live')) return jsonResponse({ status: 'alive' })
+    readinessCalls++
+    return jsonResponse(errorEnvelope('SERVICE_UNAVAILABLE'), { status: 503 })
+  })
+  render(<Status />)
+  expect(await screen.findByText('Backend not ready')).toBeVisible()
+  await act(async () => { await getLiveness() })
+  expect(await screen.findByText('Backend not ready')).toBeVisible()
+  await act(async () => { await getLiveness() })
+  expect(readinessCalls).toBe(2)
+  expect(screen.getByRole('button', { name: 'Retry connection' })).toBeVisible()
 })

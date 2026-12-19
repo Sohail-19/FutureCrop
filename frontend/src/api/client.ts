@@ -3,6 +3,16 @@ import { ApiError, clientError, readAssistantError, readRequestId, responseError
 import type { ResponseMetadata } from './errors'
 
 const defaultTimeoutMs = 15_000
+
+// Only validated, successful responses count as evidence of API connectivity.
+// Keep no response data or authentication information in this notification.
+let apiSuccessVersion = 0
+const apiSuccessListeners = new Set<() => void>()
+export const getApiSuccessVersion = () => apiSuccessVersion
+export function subscribeApiSuccess(listener: () => void) {
+  apiSuccessListeners.add(listener)
+  return () => { apiSuccessListeners.delete(listener) }
+}
 const endpointPath = /^\/(?:[a-z\d._~-]+(?:\/[a-z\d._~-]+)*\/?)?$/i
 const jsonContentType = /^application\/(?:json|[a-z\d!#$%&'*.^_`|~-]+\+json)$/i
 
@@ -139,7 +149,12 @@ export async function requestJson<T>(
   }
 
   try {
-    return await Promise.race([interrupted, execute()])
+    const data = await Promise.race([interrupted, execute()])
+    if (path !== '/health/ready') {
+      apiSuccessVersion += 1
+      apiSuccessListeners.forEach((listener) => listener())
+    }
+    return data
   } catch (error) {
     if (error instanceof ApiError) throw error
     throw clientError('client', metadata)

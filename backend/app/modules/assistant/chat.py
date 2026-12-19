@@ -25,6 +25,7 @@ from .tools import AgriculturalTools
 from .knowledge import KnowledgeService, KnowledgeUnavailable
 from .knowledge_contracts import EvidenceContext, KnowledgeRequest, Region, _PRIVATE
 from .knowledge_routing import plan
+from .question_coverage import coverage_for, missing_message, requested_concepts
 from .knowledge_records.processing import public_chunks
 from .knowledge_records.schema import DEFAULT_MANIFEST, Hazard, Manifest
 from .knowledge_records.terminology import STATES, Query, phrase_present, process_query, words
@@ -323,6 +324,35 @@ def _ground(draft: Draft, candidates: tuple[ApprovedClaim, ...], context: Eviden
         return (), ()
 
 
+def _complete_coverage(choices: tuple[ApprovedClaim, ...], selected: tuple[ApprovedClaim, ...],
+                       requested: tuple[str, ...]) -> tuple[ApprovedClaim, ...]:
+    remaining = set(requested)
+    selected_coverage = {concept for item in selected for concept in coverage_for(item.evidence_id.split(":", 1)[0])}
+    if remaining <= selected_coverage:
+        return selected
+    completed = []
+    # Choose statements that actually cover distinct requested concepts first.
+    for item in choices:
+        covers = set(coverage_for(item.evidence_id.split(":", 1)[0]))
+        if covers & remaining:
+            completed.append(item)
+            remaining -= covers
+            if len(completed) == 3:
+                return tuple(completed)
+    if remaining:
+        # Useful background can be retained for unanswered parts, explicitly
+        # marked as incomplete. Avoid repeating the same reviewed aspect.
+        seen = {concept for item in completed for concept in coverage_for(item.evidence_id.split(":", 1)[0])}
+        for item in choices:
+            covers = set(coverage_for(item.evidence_id.split(":", 1)[0]))
+            if covers - seen:
+                completed.append(item)
+                seen.update(covers)
+                if len(completed) == 3:
+                    break
+    return tuple(completed)
+
+
 class ChatService:
     def __init__(self, knowledge: KnowledgeService, provider: AnswerProvider | None = None,
                  *, limits: Limits = Limits(), enabled: bool = False, tools: AgriculturalTools | None = None):
@@ -420,15 +450,32 @@ class ChatService:
                 "status": reply.status if not has_evidence and reply.requirements
                 and reply.status in {"additional_information_required", "live_data_required"} else local_result.status,
             })
+            requested = requested_concepts(query)
             if reply.status == "insufficient_evidence" and safety:
                 note = "fertilizer_check" if query.restricted_intent and safety == ("fertilizer_dosage",) else "safety"
-                return ChatAnswer(status="safety", language=language, message=_note(note, language), **details)
+                gap = missing_message(requested, (), language) if requested and not plan(query, request).withheld else None
+                message = " ".join(part for part in (_note(note, language), gap) if part)
+                return ChatAnswer(status="safety", language=language, message=message, **details)
             if tools and all(item.operation.startswith(("weather.", "market.")) for item in tools) and not (
                 plan(query, request).static_question and reply.requirements
             ):
                 return local_result
             choices = _claim_options(context, language)
-            focus = _focus_sources(query, request)
+            # The generic source focus can discard complementary evidence for a
+            # question about measurements. Use the reviewed coverage annotations
+            # and retain the normal citation and applicability constraints.
+            if requested:
+                choices = tuple(item for item in choices if coverage_for(item.evidence_id.split(":", 1)[0]))
+                if not (region and region.state) and not query.states:
+                    general = tuple(item for item in choices if item.scope != "check_local_applicability")
+                    if general:
+                        general_coverage = {concept for item in general
+                                            for concept in coverage_for(item.evidence_id.split(":", 1)[0])}
+                        regional = tuple(item for item in choices if item.scope == "check_local_applicability"
+                                         and set(coverage_for(item.evidence_id.split(":", 1)[0]))
+                                         & (set(requested) - general_coverage))
+                        choices = (*general, *regional)
+            focus = () if requested else _focus_sources(query, request)
             if focus:
                 focused = tuple(item for source in focus for item in choices if item.evidence_id.startswith(source + ":"))
                 # Retain the verified direct answer when available. Use complementary statements only with it.
@@ -440,13 +487,15 @@ class ChatService:
                 return local_result
             if query.restricted_intent or not choices or reply.status in {"insufficient_evidence", "review_required"}:
                 status = reply.status if reply.requirements else "limited_evidence"
-                return ChatAnswer(status=status, language=language, message=_note(status, language), **details)
+                message = missing_message(requested, (), language) if requested else None
+                return ChatAnswer(status=status, language=language, message=message or _note(status, language), **details)
             if self._provider is None:
                 if tools:
                     return local_result
                 raise ChatFailure(503, reason="assistant-unconfigured")
             generation = GenerationRequest(
-                language=language, concepts=query.topics, crops=(crop,) if crop else query.crops,
+                language=language, concepts=tuple(dict.fromkeys((*query.topics, *(f"soil_report_{key}" for key in requested)))),
+                crops=(crop,) if crop else query.crops,
                 indian_states=(region.state,) if region and region.state in STATES else query.states,
                 evidence=choices,
                 growth_stage=applied.stage if applied else None,
@@ -468,7 +517,8 @@ class ChatService:
                     return local_result
                 if error.reason == "invalid":
                     status = reply.status if reply.requirements else "limited_evidence"
-                    return ChatAnswer(status=status, language=language, message=_note(status, language), **details)
+                    gap = missing_message(requested, (), language) if requested else None
+                    return ChatAnswer(status=status, language=language, message=gap or _note(status, language), **details)
                 status, reason = {
                     "quota": (429, "provider-quota"),
                     "timeout": (504, None),
@@ -476,11 +526,22 @@ class ChatService:
                 }.get(error.reason, (503, "provider-unavailable"))
                 raise ChatFailure(status, error.retry_after, reason) from None
             claims, citations = _ground(draft, choices, context, language)
+            abstained = (draft.result.status == "insufficient_evidence" and draft.result.language == language
+                         and not draft.result.claims)
+            if requested and (claims or abstained):
+                # A valid selection may omit requested material. An explicit
+                # abstention can also leave a locally reviewed part unanswered.
+                # Add reviewed
+                # complementary statements, keeping the three-claim budget and
+                # validating citations against this request's evidence context.
+                claims = _complete_coverage(choices, claims, requested)
+                citations = context.resolve_citation_ids(tuple(ref for item in claims for ref in item.citation_ids))
             if not claims:
                 if tools:
                     return local_result
                 status = reply.status if reply.requirements else "limited_evidence"
-                return ChatAnswer(status=status, language=language, message=_note(status, language), **details)
+                gap = missing_message(requested, (), language) if requested else None
+                return ChatAnswer(status=status, language=language, message=gap or _note(status, language), **details)
             if focus and choices[0].evidence_id.startswith(focus[0] + ":"):
                 # The reviewed answer does not depend on Gemini returning this ID first.
                 claims = (choices[0], *(item for item in claims if item.evidence_id != choices[0].evidence_id))[:3]
@@ -488,9 +549,11 @@ class ChatService:
             supplemental = ("wheat_soil_scope" if any(item.evidence_id.startswith("pau-wheat-soils:") for item in claims)
                             else "rice_water_scope" if any(item.evidence_id.startswith("tnau-rice-water:") for item in claims)
                             else None)
-            message = "live_data_required" if reply.requirements and not has_evidence else supplemental
-            answer = ChatAnswer(status="mixed" if reply.requirements or tools else "answered", language=language, claims=claims,
-                                citations=citations, usage=draft.usage, message=_note(message, language) if message else None,
+            note = "live_data_required" if reply.requirements and not has_evidence else supplemental
+            gap = missing_message(requested, tuple(item.evidence_id for item in claims), language) if requested else None
+            message = " ".join(part for part in (gap, _note(note, language) if note else None) if part) or None
+            answer = ChatAnswer(status="mixed" if reply.requirements or tools or gap else "answered", language=language, claims=claims,
+                                citations=citations, usage=draft.usage, message=message,
                                 **details)
             answer._grounded_here = True
             return answer

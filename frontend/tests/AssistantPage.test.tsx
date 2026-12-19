@@ -445,3 +445,17 @@ test('isolated saved storage errors leave authenticated temporary generation ope
   expect(body.temporary_id).toBeTruthy()
   expect(body).not.toHaveProperty('conversation_id')
 })
+
+test('presents partial grounded answers with their explicit evidence gaps and sources', async () => {
+  const response = assistantReply()
+  response.status = 'mixed'
+  response.message = 'The reviewed evidence does not reliably explain: soil pH, nitrogen.'
+  fixtures(async () => jsonResponse(response))
+  render(page())
+  await compose()
+  fireEvent.click(screen.getByRole('button', { name: 'Send question' }))
+  expect(await screen.findByText(response.message)).toBeVisible()
+  expect(screen.getByText(response.claims[0].text)).toBeVisible()
+  expect(screen.getByText('Assistant reply received with gaps in the available information.')).toBeInTheDocument()
+  expect(screen.getByText('Sources', { exact: true })).toBeVisible()
+})

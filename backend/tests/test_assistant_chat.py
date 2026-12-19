@@ -337,3 +337,97 @@ def test_manually_defined_answer_expectations(make_client, row):
         assert result["safety"] == [] and all(not claim["safety"] for claim in result["claims"])
     if fragment := row.get("message_fragment"):
         assert fragment in result["message"]
+
+
+SOIL_PARAMETERS = ("soil pH", "electrical conductivity", "organic carbon", "nitrogen", "phosphorus", "potassium")
+SOIL_ACCEPTANCE_QUERIES = (
+    "Why is soil testing important before applying fertilizer to wheat? Explain the key soil parameters.",
+    "Explain the role of soil pH, electrical conductivity, organic carbon, nitrogen, phosphorus and potassium in a Soil Health Card. Explain each parameter separately.",
+)
+
+
+@pytest.mark.parametrize("question", SOIL_ACCEPTANCE_QUERIES)
+def test_soil_parameter_acceptance_queries_identify_missing_roles_and_preserve_national_evidence(make_client, question):
+    client, calls = make_client()
+    with client:
+        response = send(client, question, use_farm_context=False)
+    assert response.status_code == 200
+    answer = response.json()
+    assert answer["status"] == "mixed"
+    assert all(label in answer["message"] for label in SOIL_PARAMETERS)
+    assert "does not reliably explain" in answer["message"]
+    claim_ids = [claim["evidence_id"].split(":")[0] for claim in answer["claims"]]
+    assert "india-soil-health-faq" in claim_ids and "pib-soil-health-hindi" in claim_ids
+    assert "pau-wheat-soils" not in claim_ids
+    assert all(claim["scope"] == "general_background" for claim in answer["claims"])
+    refs = {ref["citation_id"]: ref for ref in answer["citations"]}
+    assert all(ref["geography"]["scope"] == "national" for ref in refs.values())
+    assert set(refs) == {ref for claim in answer["claims"] for ref in claim["citation_ids"]}
+    assert len(calls) == 1 and calls[0]["indian_states"] == []
+    assert {"soil_report_nitrogen", "soil_report_phosphorus", "soil_report_potassium"} <= set(calls[0]["agricultural_concepts"])
+    if "wheat" in question:
+        assert calls[0]["crops"] == ["wheat"]
+        assert claim_ids[0] == "pib-soil-health-hindi"
+        assert "fertilizer_dosage" in answer["safety"]
+        assert "india-soil-testing-methods" in claim_ids
+
+
+def test_multiple_supported_soil_report_concepts_are_completed_with_reviewed_statements(make_client):
+    client, calls = make_client()
+    with client:
+        answer = send(client, "Why is soil testing important, and how do I interpret soil test results?").json()
+    assert answer["status"] == "answered" and answer["message"] is None
+    assert {claim["evidence_id"].split(":")[0] for claim in answer["claims"]} == {
+        "pib-soil-health-hindi", "india-soil-testing-methods",
+    }
+    assert len(calls) == 1  # The mocked Gemini selected only its first statement.
+
+
+def test_missing_soil_roles_are_localized_and_not_treated_as_covered_by_mentions(make_client):
+    client, _ = make_client()
+    with client:
+        answer = send(client, SOIL_ACCEPTANCE_QUERIES[1], language="hi").json()
+    assert answer["status"] == "mixed" and answer["language"] == "hi"
+    for label in ("पीएच", "विद्युत चालकता", "जैविक कार्बन", "नाइट्रोजन", "फॉस्फोरस", "पोटैशियम"):
+        assert label in answer["message"]
+    assert all(claim["language"] == "hi" for claim in answer["claims"])
+
+
+def test_soil_coverage_does_not_accept_unverified_provider_citation(make_client):
+    async def invented(context):
+        result = approve(context)
+        result["claims"][0]["citation_ids"] = ["src-" + "a" * 24]
+        return generated(result)
+
+    client, _ = make_client(invented)
+    with client:
+        answer = send(client, SOIL_ACCEPTANCE_QUERIES[1]).json()
+    assert answer["status"] == "limited_evidence"
+    assert answer["claims"] == answer["citations"] == []
+    assert all(label in answer["message"] for label in SOIL_PARAMETERS)
+
+
+@pytest.mark.parametrize("state", ["IN-PB", "IN-HR"])
+def test_soil_report_coverage_respects_supplied_state_without_inventing_another(make_client, state):
+    client, calls = make_client()
+    with client:
+        answer = send(client, SOIL_ACCEPTANCE_QUERIES[0], region={"state": state}).json()
+    assert answer["status"] == "mixed"
+    assert calls[0]["indian_states"] == [state]
+    assert all(not ref["geography"]["states"] or state in ref["geography"]["states"] for ref in answer["citations"])
+    assert all(label in answer["message"] for label in SOIL_PARAMETERS)
+
+
+def test_soil_coverage_valid_abstention_retains_locally_reviewed_partial_answer(make_client):
+    async def abstain(context):
+        return generated({"status": "insufficient_evidence", "language": context["language"], "claims": []})
+
+    client, _ = make_client(abstain)
+    with client:
+        answer = send(client, SOIL_ACCEPTANCE_QUERIES[0]).json()
+    assert answer["status"] == "mixed"
+    assert answer["claims"][0]["evidence_id"].startswith("pib-soil-health-hindi:")
+    assert all(label in answer["message"] for label in SOIL_PARAMETERS)
+    assert {ref["citation_id"] for ref in answer["citations"]} == {
+        ref for claim in answer["claims"] for ref in claim["citation_ids"]
+    }

@@ -23,6 +23,7 @@ from .knowledge_contracts import (
     KnowledgeStatus, PublicKnowledgeVersion, RetrievalResponse,
 )
 from .knowledge_routing import plan
+from .question_coverage import coverage_for, requested_concepts
 
 _DIGEST = re.compile(r"[a-f0-9]{64}")
 _LOG = logging.getLogger("futurecrop.assistant.knowledge")
@@ -119,7 +120,18 @@ def select_evidence(hits: tuple[Hit, ...], query: Query, catalog: dict[str, Cita
     evidence: list[EvidenceRecord] = []
     citations: dict[str, CitationRecord] = {}
     selected: list[PublicChunk] = []
-    for hit in _topical_candidates(hits, query):
+    requested = requested_concepts(query)
+    candidates = _topical_candidates(hits, query)
+    if requested:
+        # Reserve room for complementary reviewed statements before the evidence
+        # cap. Prefer national/general evidence for questions without a state.
+        def coverage_rank(hit: Hit):
+            covered = coverage_for(hit.chunk.citation.source_id)
+            return (bool(set(requested).intersection(covered)), bool(covered),
+                    hit.applicability != Applicability.CHECK_LOCAL, hit.score)
+
+        candidates = sorted(hits, key=coverage_rank, reverse=True)
+    for hit in candidates:
         chunk = hit.chunk
         keys = (tuple(record.source_id for record in chunk.lineage) if chunk.lineage else (chunk.citation.source_id,))
         if any(key not in catalog for key in keys):

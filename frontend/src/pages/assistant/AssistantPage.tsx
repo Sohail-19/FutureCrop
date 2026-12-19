@@ -313,7 +313,7 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
         ? previous.map((entry) => entry.id === id ? turn : entry) : [...previous, turn])
       if (!retry) {
         setDraft('')
-        setReceived(answer.status === 'limited_evidence' || answer.missing_inputs.length > 0 ? 'received_limited' : 'received')
+        setReceived(answer.status === 'limited_evidence' || (answer.status === 'mixed' && !answer.tool_results?.length && Boolean(answer.message)) || answer.missing_inputs.length > 0 ? 'received_limited' : 'received')
       }
       if (selected && answer.persistence === 'saved') {
         const next = { ...selected, title: answer.conversation_title ?? selected.title, turn_count: Math.min(24, selected.turn_count + 1) }

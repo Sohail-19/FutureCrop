@@ -14,6 +14,9 @@ export function BackendStatus({ className, request }: {
   const { state, retry } = request
   const statusRef = useRef<HTMLDivElement>(null)
   const notReady = state.status === 'error' && state.error.status === 503 && state.error.hasErrorEnvelope
+  const errorLabel = state.status === 'error' && (notReady ? 'backend_not_ready'
+    : state.error.kind === 'timeout' ? 'backend_check_timeout'
+      : state.error.kind === 'network' ? 'backend_unreachable' : 'backend_check_unverified')
 
   return (
     <div className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 ${className ?? ''}`}>
@@ -22,7 +25,7 @@ export function BackendStatus({ className, request }: {
         {state.status === 'success' && <Badge variant="success">{t('backend_foundation_ready')}</Badge>}
         {state.status === 'error' && (
           <>
-            <Badge variant="warning">{notReady ? t('backend_not_ready') : t('backend_unreachable')}</Badge>
+            <Badge variant="warning">{errorLabel && t(errorLabel)}</Badge>
             <ApiErrorReference error={state.error} />
           </>
         )}

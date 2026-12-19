@@ -2,8 +2,7 @@ import { useLayoutEffect, useState } from 'react'
 import type { Ref } from 'react'
 import { useLocale } from '../../i18n/useLocale'
 import { Link, useLocation } from 'react-router'
-import { getReadiness } from '../../api/system'
-import { useApiRequest } from '../../hooks/useApiRequest'
+import { useBackendReadiness } from '../../hooks/useBackendReadiness'
 import { dashboard } from '../../navigation/modules'
 import { BackendStatus } from '../shared/BackendStatus'
 import { ThemeToggle } from '../ui/ThemeToggle'
@@ -17,7 +16,7 @@ const desktopQuery = '(min-width: 64rem)'
 export function Header({ pageName, onDesktopClose, ref }: { pageName: string; onDesktopClose: () => void; ref: Ref<HTMLElement> }) {
   const { t } = useLocale('common')
   const { pathname, hash } = useLocation()
-  const readiness = useApiRequest(getReadiness)
+  const readiness = useBackendReadiness()
   const [desktop] = useState(() => window.matchMedia(desktopQuery))
   const [wide, setWide] = useState(desktop.matches)
 

@@ -11,5 +11,6 @@ export function getLiveness(options?: ReadOptions) {
 }
 
 export function getReadiness(options?: ReadOptions) {
-  return requestJson('/health/ready', isReadiness, options)
+  // The hosted service may need time to start on the first request.
+  return requestJson('/health/ready', isReadiness, { timeoutMs: 60_000, ...options })
 }
