@@ -145,5 +145,5 @@ def test_cross_origin_crop_advice_accepts_only_approved_origin_and_json_header(c
     result = client.post(path, headers={"Origin": origin}, json={"site": {}, "nutrients": {"potassium": "invalid"}})
     assert result.status_code == 422
     assert result.headers["access-control-allow-origin"] == origin
-    assert result.headers["access-control-expose-headers"] == "X-Request-ID"
+    assert result.headers["access-control-expose-headers"] == "X-Request-ID, Retry-After, X-Provider-Error"
     assert client.get("/api/v1/crop/status").json()["status"] == "partial"

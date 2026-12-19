@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { expect, test, vi } from 'vitest'
 import type { ReadOptions } from '../src/api/client'
-import { clientError } from '../src/api/errors'
+import { clientError, responseError } from '../src/api/errors'
 import { useApiRequest } from '../src/hooks/useApiRequest'
 import { deferred } from './fixtures/api'
 
@@ -108,4 +108,20 @@ test('StrictMode sends one request and aborts it on cleanup', async () => {
   expect(signal?.aborted).toBe(false)
   unmount()
   expect(signal?.aborted).toBe(true)
+})
+
+test('blocks both retry and refresh during cooldown and never retries automatically', async () => {
+  vi.useFakeTimers()
+  const request = mockRequest().mockRejectedValueOnce(responseError(429, { retryAfterSeconds: 10 }))
+    .mockResolvedValue('recovered')
+  const { result } = renderHook(() => useApiRequest(request))
+  await act(async () => { await Promise.resolve() })
+  expect(result.current.state.status).toBe('error')
+  act(() => { result.current.retry(); result.current.refresh() })
+  expect(request).toHaveBeenCalledOnce()
+  await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+  expect(request).toHaveBeenCalledOnce()
+  await act(async () => { result.current.retry() })
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(result.current.state).toEqual({ status: 'success', data: 'recovered' })
 })

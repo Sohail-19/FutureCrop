@@ -6,7 +6,7 @@ test('live API enforces exact CORS and correlates safe errors', async ({ request
   const allowed = await request.get(url, { headers: { Origin: devOrigin, 'X-Request-ID': 'caller-supplied' } })
   expect(allowed.status()).toBe(200)
   expect(allowed.headers()['access-control-allow-origin']).toBe(devOrigin)
-  expect(allowed.headers()['access-control-expose-headers']).toBe('X-Request-ID')
+  expect(allowed.headers()['access-control-expose-headers']).toBe('X-Request-ID, Retry-After, X-Provider-Error')
   expect(allowed.headers()).not.toHaveProperty('access-control-allow-credentials')
   const requestId = allowed.headers()['x-request-id']
   expect(requestId).toMatch(/^[0-9a-f]{32}$/)

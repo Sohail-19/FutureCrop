@@ -279,3 +279,23 @@ test('invalid module membership, totals, metadata and system responses are rejec
   value = { status: 'alive' }
   await assert.rejects(getReadiness(), invalid)
 })
+
+test('provider error metadata is status-checked and cooldown is bounded', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+  mockResponses([
+    json(errorEnvelope('RATE_LIMITED'), { status: 429, headers: { 'X-Provider-Error': 'provider-rate-limit', 'Retry-After': '45' } }),
+    json(errorEnvelope('SERVICE_UNAVAILABLE'), { status: 503, headers: { 'X-Provider-Error': 'provider-overloaded', 'Retry-After': '90' } }),
+    json(errorEnvelope('RATE_LIMITED'), { status: 429, headers: { 'X-Provider-Error': sentinel, 'Retry-After': '999999' } }),
+    json(errorEnvelope('SERVICE_UNAVAILABLE'), { status: 503, headers: { 'X-Provider-Error': 'application-rate-limit' } }),
+  ])
+  for (const [providerError, seconds] of [['provider-rate-limit', 45], ['provider-overloaded', 90], [undefined, 60], [undefined, undefined]] as const) {
+    await assert.rejects(requestJson('/api/v1/weather/forecast', isLiveness), (error) => {
+      assert.ok(error instanceof ApiError)
+      assert.equal(error.providerError, providerError)
+      assert.equal(error.retryAt, seconds === undefined ? undefined : Date.now() + seconds * 1000)
+      assert.ok(!JSON.stringify(error).includes(sentinel))
+      return true
+    })
+  }
+})

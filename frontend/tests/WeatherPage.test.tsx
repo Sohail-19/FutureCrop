@@ -150,21 +150,31 @@ test('keyboard selection of an ambiguous location loads and attributes the corre
   expect(query.get('longitude')).toBe('82.72')
 })
 
-test('search exposes a safe error and retries into the empty state', async () => {
-  const user = userEvent.setup()
+test('search exposes a safe rate-limit error and retries into the empty state after cooldown', async () => {
+  vi.useFakeTimers()
   let searches = 0
   mockWeather(async (_request, url) => {
     if (url.pathname.endsWith('/weather/locations')) {
-      return ++searches === 1 ? jsonResponse(errorEnvelope('RATE_LIMITED'), { status: 429 }) : jsonResponse({ ...exampleLocations, results: [] })
+      return ++searches === 1 ? jsonResponse(errorEnvelope('RATE_LIMITED'), {
+        status: 429, headers: { 'Retry-After': '5', 'X-Provider-Error': 'provider-rate-limit' },
+      }) : jsonResponse({ ...exampleLocations, results: [] })
     }
     throw new Error('Weather should wait for a location.')
   })
   renderWeather()
-  await user.type(screen.getByRole('searchbox', { name: searchName }), 'Missing place')
-  expect(await screen.findByText('Too many requests. Try again later.')).toBeVisible()
+  fireEvent.change(screen.getByRole('searchbox', { name: searchName }), { target: { value: 'Missing place' } })
+  await act(async () => { await vi.advanceTimersByTimeAsync(400) })
+  expect(screen.getByText('The external data provider has temporarily limited requests.')).toBeVisible()
   expect(screen.queryByText(sentinel)).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Retry search' }))
-  expect(await screen.findByText(/No locations found/)).toBeVisible()
+  const retry = screen.getByRole('button', { name: 'Retry search' })
+  expect(retry).toBeDisabled()
+  fireEvent.click(retry)
+  expect(searches).toBe(1)
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+  expect(retry).toBeEnabled()
+  expect(searches).toBe(1)
+  await act(async () => { fireEvent.click(retry) })
+  expect(screen.getByText(/No locations found/)).toBeVisible()
 })
 
 test('manual entry validates both fields and sends zero and negative values unchanged', async () => {

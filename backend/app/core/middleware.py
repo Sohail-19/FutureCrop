@@ -6,6 +6,7 @@ from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .errors import REQUEST_ID_HEADER, log_unexpected_error, unexpected_error_response
+from .provider_limits import PROVIDER_ERROR_HEADER
 
 
 PUBLIC_POST_PATHS = frozenset({
@@ -26,12 +27,12 @@ class ApiCorsMiddleware:
         policy = {
             "allow_origins": allow_origins,
             "allow_credentials": False,
-            "expose_headers": [REQUEST_ID_HEADER],
+            "expose_headers": [REQUEST_ID_HEADER, "Retry-After", PROVIDER_ERROR_HEADER],
         }
         self.default = CORSMiddleware(app, allow_methods=["GET", "PUT", "DELETE"],
                                       allow_headers=["Content-Type", "Authorization"], **policy)
         self.public_posts = CORSMiddleware(app, allow_methods=["POST"], allow_headers=["Content-Type"], **policy)
-        assistant_policy = policy | {"expose_headers": [REQUEST_ID_HEADER, "X-Assistant-Error", "Retry-After"]}
+        assistant_policy = policy | {"expose_headers": [*policy["expose_headers"], "X-Assistant-Error"]}
         self.assistant_posts = CORSMiddleware(app, allow_methods=["POST"], allow_headers=["Content-Type", "Authorization"],
                                        **assistant_policy)
         self.history_collection = CORSMiddleware(app, allow_methods=["GET", "POST"],

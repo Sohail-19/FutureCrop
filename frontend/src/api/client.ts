@@ -1,5 +1,5 @@
 import { getFrontendConfig } from '../config/env'
-import { ApiError, clientError, readAssistantError, readRequestId, responseError } from './errors'
+import { ApiError, clientError, readAssistantError, readProviderError, readRequestId, responseError } from './errors'
 import type { ResponseMetadata } from './errors'
 
 const defaultTimeoutMs = 15_000
@@ -143,8 +143,9 @@ export async function requestJson<T>(
     const retryAfter = response.headers.get('Retry-After') ?? ''
     const retryAfterSeconds = /^\d{1,5}$/.test(retryAfter) && Number(retryAfter) <= 86_400
       ? Number(retryAfter) : undefined
+    const providerError = readProviderError(response.status, response.headers.get('X-Provider-Error'))
     metadata = { status: response.status, retryAfterSeconds, requestId: readRequestId(response.headers.get('X-Request-ID')),
-      assistantError }
+      assistantError, providerError }
     return readResponse(response, guard, metadata)
   }
 

@@ -185,6 +185,7 @@ def test_rate_limited_requests_reuse_recent_prices_without_renewing_their_age(mo
         other = client.get(BASE + "/prices/latest", params={"commodity": "Rice"})
         assert_error(other, 429, "RATE_LIMITED")
         assert other.headers["Retry-After"] == "90" and KEY not in other.text
+        assert other.headers["X-Provider-Error"] == "provider-rate-limit"
         assert client.get(BASE + "/data/status").json()["provider"] == "rate_limited"
         assert len(calls) == 2
         now[0] += market_service.STALE_GRACE_SECONDS
@@ -372,3 +373,53 @@ def test_unusable_snapshot_fails_safely_without_disabling_health(tmp_path, issue
         assert info.json()["snapshot_state"] == "unavailable" and str(path) not in info.text
         assert_error(client.get(BASE + "/series"), 503, "SERVICE_UNAVAILABLE")
         assert client.get("/health/ready").status_code == 200
+
+
+def test_market_budget_counts_every_retry_and_preserves_cache(monkeypatch):
+    now = [1000]
+    monkeypatch.setattr(market_service, "monotonic", lambda: now[0])
+    calls = []
+
+    def respond(request):
+        calls.append(request)
+        return httpx.Response(502) if len(calls) == 2 else reply(request, [row()])
+
+    with mock_provider(monkeypatch, respond, market_requests_per_minute=2, market_requests_per_day=3) as client:
+        assert client.get(BASE + "/prices/latest").is_success
+        assert client.get(BASE + "/filters", params={"scope": "daily_provider"}).is_success
+        assert len(calls) == 1
+        blocked = client.get(BASE + "/prices/latest", params={"commodity": "Paddy"}, headers={"Origin": "http://localhost:5173"})
+        assert_error(blocked, 429, "RATE_LIMITED")
+        assert blocked.headers["X-Provider-Error"] == "application-rate-limit"
+        assert blocked.headers["Retry-After"] == "60"
+        assert "Retry-After" in blocked.headers["Access-Control-Expose-Headers"]
+        assert len(calls) == 2  # No unbudgeted transient retry.
+        assert client.get(BASE + "/data/status").json()["provider"] == "responding"
+        now[0] += 60
+        assert client.get(BASE + "/prices/latest", params={"commodity": "Paddy"}).is_success
+        daily = client.get(BASE + "/prices/latest", params={"commodity": "Rice"})
+        assert daily.headers["Retry-After"] == "86340"
+        assert len(calls) == 3
+
+
+def test_market_provider_503_retry_after_sets_shared_cooldown(monkeypatch):
+    now = [1000]
+    monkeypatch.setattr(market_service, "monotonic", lambda: now[0])
+    calls = []
+
+    def respond(request):
+        calls.append(request)
+        return httpx.Response(503, headers={"Retry-After": "45"}) if len(calls) == 1 else reply(request, [row()])
+
+    with mock_provider(monkeypatch, respond) as client:
+        first = client.get(BASE + "/prices/latest")
+        assert_error(first, 503, "SERVICE_UNAVAILABLE")
+        assert first.headers["X-Provider-Error"] == "provider-overloaded"
+        now[0] += 15
+        blocked = client.get(BASE + "/filters", params={"scope": "daily_provider"})
+        assert blocked.headers["Retry-After"] == "30"
+        assert blocked.headers["X-Provider-Error"] == "provider-overloaded"
+        assert len(calls) == 1
+        now[0] += 30
+        assert client.get(BASE + "/prices/latest").is_success
+    assert len(calls) == 2

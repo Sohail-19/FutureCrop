@@ -354,6 +354,7 @@ def test_provider_quota_cooldown_preserves_good_cached_forecasts(weather_client,
         limited = client.get(PATH, params=other)
         assert_error(limited, 429, "RATE_LIMITED")
         assert limited.headers["Retry-After"] == "45"
+        assert limited.headers["X-Provider-Error"] == "provider-rate-limit"
         clock.advance(20)
         limited_again = client.get(PATH, params=other)
         assert_error(limited_again, 429, "RATE_LIMITED")
@@ -734,3 +735,50 @@ def test_incomplete_and_expired_forecasts_do_not_produce_clear_results(screening
     assert all(window.status == "insufficient_data" for window in partial.planner.windows)
     expired = evaluate_intelligence(data, data.cache.expires_at, Category.HARVESTING, "potato", "tuber-bulking")
     assert expired.forecast_hours == 0 and not expired.planner.windows and not expired.hazards
+
+
+def test_weather_budget_counts_only_new_upstream_attempts_and_exposes_cooldown(weather_client, clock):
+    from app.core.config import Settings
+    calls = []
+
+    def respond(request):
+        calls.append(request)
+        return httpx.Response(200, json=fixture_forecast(clock.now))
+
+    app = create_app(Settings(_env_file=None, weather_requests_per_minute=1, weather_requests_per_day=2))
+    origin = {"Origin": "http://localhost:5173"}
+    with weather_client(respond, app) as client:
+        assert client.get(PATH, params=REQUEST).is_success
+        assert client.get(ADVISORIES, params=REQUEST).is_success
+        other = {**REQUEST, "latitude": 29}
+        blocked = client.get(PATH, params=other, headers=origin)
+        assert_error(blocked, 429, "RATE_LIMITED")
+        assert blocked.headers["X-Provider-Error"] == "application-rate-limit"
+        assert blocked.headers["Retry-After"] == "60"
+        assert {"retry-after", "x-provider-error"} <= {name.strip().lower() for name in blocked.headers["Access-Control-Expose-Headers"].split(",")}
+        clock.advance(60)
+        assert client.get(PATH, params=other).is_success
+        daily = client.get(PATH, params={**REQUEST, "latitude": 30})
+        assert daily.headers["Retry-After"] == "86340"
+        assert daily.headers["X-Provider-Error"] == "application-rate-limit"
+        assert client.get(PATH, params=REQUEST).is_success
+    assert len(calls) == 2
+
+
+def test_weather_provider_overload_blocks_new_attempts_until_retry_after(weather_client, clock):
+    calls = []
+
+    def respond(request):
+        calls.append(request)
+        return httpx.Response(503, headers={"Retry-After": "20"}) if len(calls) == 1 else httpx.Response(200, json=fixture_forecast(clock.now))
+
+    with weather_client(respond) as client:
+        first = client.get(PATH, params=REQUEST)
+        assert_error(first, 503, "SERVICE_UNAVAILABLE")
+        assert first.headers["X-Provider-Error"] == "provider-overloaded"
+        blocked = client.get(ADVISORIES, params=REQUEST)
+        assert blocked.headers["Retry-After"] == "20"
+        assert len(calls) == 1
+        clock.advance(20)
+        assert client.get(PATH, params=REQUEST).is_success
+    assert len(calls) == 2

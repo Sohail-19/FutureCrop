@@ -190,11 +190,11 @@ def _retry_delay(value: str | None) -> int:
     if value is None:
         return 60
     if value.isascii() and value.isdecimal() and len(value) <= 10:
-        return min(3600, max(1, int(value)))
+        return min(86_400, max(1, int(value)))
     try:
         retry_at = parsedate_to_datetime(value)
         if retry_at.tzinfo is not None:
-            return min(3600, max(1, ceil((retry_at - datetime.now(timezone.utc)).total_seconds())))
+            return min(86_400, max(1, ceil((retry_at - datetime.now(timezone.utc)).total_seconds())))
     except (ValueError, OverflowError):
         pass
     return 60
@@ -206,9 +206,10 @@ async def request_provider_json(
     try:
         async with asyncio.timeout(8):
             async with client.stream("GET", url, params=params) as response:
-                if response.status_code == 429:
-                    delay = _retry_delay(response.headers.get("Retry-After"))
-                    raise HTTPException(429, headers={"Retry-After": str(delay)})
+                retry_after = response.headers.get("Retry-After")
+                if response.status_code == 429 or (response.status_code == 503 and retry_after):
+                    delay = _retry_delay(retry_after)
+                    raise HTTPException(response.status_code, headers={"Retry-After": str(delay)})
                 response.raise_for_status()
                 if response.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
                     raise ValueError("Unexpected provider media type.")

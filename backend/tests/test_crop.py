@@ -201,7 +201,7 @@ def test_crop_post_cors_is_limited_to_suitability_and_public_json(client):
         actual = client.post(path, headers={"Origin": origin}, json=payload)
         assert actual.status_code == status
         assert actual.headers["Access-Control-Allow-Origin"] == origin
-        assert actual.headers["Access-Control-Expose-Headers"] == "X-Request-ID"
+        assert actual.headers["Access-Control-Expose-Headers"] == "X-Request-ID, Retry-After, X-Provider-Error"
 
 
 def test_crop_localization_is_additive_and_preserves_numeric_thresholds(client):

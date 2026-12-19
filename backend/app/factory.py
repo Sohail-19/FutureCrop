@@ -37,6 +37,11 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.addHandler(handler)
     logger.setLevel(app.state.settings.log_level)
     logger.propagate = False
+    # HTTP client request logs can contain query parameters or headers. Use the
+    # application's fixed provider event diagnostics instead of URL logging.
+    transport_loggers = [(logging.getLogger(name), logging.getLogger(name).level) for name in ("httpx", "httpcore")]
+    for transport_logger, _ in transport_loggers:
+        transport_logger.setLevel(logging.WARNING)
     try:
         settings = app.state.settings
         with firebase_admin_app(settings.firebase_project_id,
@@ -44,10 +49,12 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
             app.state.firebase_auth = firebase_auth
             key = settings.ogd_api_key.get_secret_value()
             async with create_weather_client() as weather_client, create_ogd_client(key) as market_client:
-                weather = WeatherService(weather_client, app.state.settings.weather_cache_ttl_seconds)
+                weather = WeatherService(weather_client, settings.weather_cache_ttl_seconds,
+                                         per_minute=settings.weather_requests_per_minute, per_day=settings.weather_requests_per_day)
                 app.state.weather = weather
                 repository = await run_in_threadpool(MarketRepository, settings)
-                market = MarketService(market_client, key, settings.market_cache_ttl_seconds, repository)
+                market = MarketService(market_client, key, settings.market_cache_ttl_seconds, repository,
+                                       per_minute=settings.market_requests_per_minute, per_day=settings.market_requests_per_day)
                 app.state.market = market
                 try:
                     app.state.market_forecasts = ForecastService(
@@ -81,6 +88,8 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         handler.close()
         logger.propagate = previous_propagation
         logger.setLevel(previous_level)
+        for transport_logger, level in transport_loggers:
+            transport_logger.setLevel(level)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

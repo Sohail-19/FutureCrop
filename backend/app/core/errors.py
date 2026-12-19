@@ -10,6 +10,8 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse, Response
 
+from .provider_limits import PROVIDER_ERROR_HEADER, PROVIDER_ERRORS
+
 REQUEST_ID_HEADER = "X-Request-ID"
 
 
@@ -106,6 +108,10 @@ async def handle_http_exception(request: Request, exc: HTTPException) -> Respons
         name: value for name, value in (exc.headers or {}).items()
         if name.lower() in allowed and all(32 <= ord(character) <= 126 for character in value)
     }
+    if request.url.path.startswith(("/api/v1/weather/", "/api/v1/market/")):
+        reason = (exc.headers or {}).get(PROVIDER_ERROR_HEADER)
+        if (exc.status_code, reason) in PROVIDER_ERRORS:
+            headers[PROVIDER_ERROR_HEADER] = reason
     if request.url.path.startswith("/api/v1/assistant/"):
         kind = (exc.headers or {}).get("X-Assistant-Error")
         if (exc.status_code, kind) in {

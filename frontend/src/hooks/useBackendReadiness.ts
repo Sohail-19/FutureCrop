@@ -14,14 +14,16 @@ export function useBackendReadiness() {
   }, [])
   const { state, retry } = useApiRequest(request)
   const successVersion = useSyncExternalStore(subscribeApiSuccess, getApiSuccessVersion)
+  const retryAt = state.status === 'error' ? state.error.retryAt : undefined
 
   useEffect(() => {
     if (state.status === 'success') recovered.current = false
-    if (state.status === 'error' && !recovered.current && successVersion > probeVersion.current) {
+    if (state.status === 'error' && !recovered.current && successVersion > probeVersion.current
+      && (retryAt === undefined || Date.now() >= retryAt)) {
       recovered.current = true
       retry()
     }
-  }, [state.status, successVersion, retry])
+  }, [state.status, successVersion, retry, retryAt])
 
   const retryManually = useCallback(() => {
     recovered.current = false

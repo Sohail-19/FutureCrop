@@ -39,11 +39,19 @@ export function readAssistantError(status: number, value: string | null) {
   return status === 503 && value !== 'provider-quota' ? assistantErrors.find((known) => known === value) : undefined
 }
 
+type ProviderError = 'application-rate-limit' | 'provider-rate-limit' | 'provider-overloaded' | 'concurrency-limit'
+export function readProviderError(status: number, value: string | null) {
+  if (status === 429 && (value === 'application-rate-limit' || value === 'provider-rate-limit')) return value
+  if (status === 503 && (value === 'provider-overloaded' || value === 'concurrency-limit')) return value
+  return undefined
+}
+
 export type ResponseMetadata = {
   status?: number
   requestId?: string
   assistantError?: typeof assistantErrors[number]
   retryAfterSeconds?: number
+  providerError?: ProviderError
 }
 type ErrorMetadata = ResponseMetadata & { hasErrorEnvelope?: boolean }
 
@@ -58,6 +66,8 @@ export class ApiError extends Error {
   readonly requestId?: string
   readonly assistantError?: ResponseMetadata['assistantError']
   readonly retryAfterSeconds?: number
+  readonly retryAt?: number
+  readonly providerError?: ResponseMetadata['providerError']
   readonly fieldErrors?: readonly ValidationIssue[]
   readonly hasErrorEnvelope: boolean
 
@@ -65,7 +75,7 @@ export class ApiError extends Error {
     readonly kind: ApiErrorKind,
     readonly code: HttpCode | ClientCode,
     message: string,
-    { status, requestId, assistantError, retryAfterSeconds, hasErrorEnvelope = false }: ErrorMetadata = {},
+    { status, requestId, assistantError, providerError, retryAfterSeconds, hasErrorEnvelope = false }: ErrorMetadata = {},
     fieldErrors?: readonly ValidationIssue[],
   ) {
     super(message)
@@ -74,6 +84,11 @@ export class ApiError extends Error {
     this.requestId = requestId
     this.assistantError = assistantError
     this.retryAfterSeconds = retryAfterSeconds
+    this.providerError = providerError
+    const delay = retryAfterSeconds ?? (status === 429 ? 60 : undefined)
+    if ((status === 429 || status === 503) && delay !== undefined && delay > 0) {
+      this.retryAt = Date.now() + delay * 1000
+    }
     this.fieldErrors = fieldErrors
     this.hasErrorEnvelope = hasErrorEnvelope
   }

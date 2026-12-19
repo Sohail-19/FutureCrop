@@ -4,12 +4,12 @@ import asyncio
 from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
-from math import ceil
 from time import monotonic
 
 import httpx
 from fastapi import HTTPException
 
+from ...core.provider_limits import MARKET_REQUESTS_PER_DAY, MARKET_REQUESTS_PER_MINUTE, PROVIDER_ERROR_HEADER, ProviderLimits
 from .normalization import canonical
 from .observations import INDIA, DataError, RowLocation, normalize_record
 from .provider import ProviderHTTPError, api_filters, page_records, read_body, valid_key
@@ -47,20 +47,23 @@ def _observe_completion(task: asyncio.Task) -> None:
 
 
 class MarketService:
-    def __init__(self, client: httpx.AsyncClient, key: str, ttl_seconds: int, repository: MarketRepository):
+    def __init__(self, client: httpx.AsyncClient, key: str, ttl_seconds: int, repository: MarketRepository, *,
+                 per_minute: int = MARKET_REQUESTS_PER_MINUTE, per_day: int = MARKET_REQUESTS_PER_DAY):
         self.repository = repository
         self._client = client
         self._key = key
         self._ttl = ttl_seconds
         self._cache = OrderedDict()
         self._requests: dict[tuple, asyncio.Task[_Page]] = {}
-        self._cooldown_until = 0.0
+        self._limits = ProviderLimits("market", per_minute, per_day)
         self._provider_state = "configured" if valid_key(key) else "unconfigured"
         self._latest_observation: date | None = None
 
     def status(self, include_snapshot: bool) -> MarketDataStatus:
         state = self._provider_state
-        if state == "rate_limited" and self._cooldown_until <= monotonic():
+        if self._limits.cooldown_until > monotonic():
+            state = "rate_limited" if self._limits.cooldown_status == 429 else "unavailable"
+        elif state == "rate_limited":
             state = "configured"
         return MarketDataStatus(
             provider=state, latest_provider_observation_date=self._latest_observation,
@@ -113,11 +116,9 @@ class MarketService:
         try:
             task = self._requests.get(key)
             if task is None:
-                cooldown = ceil(self._cooldown_until - monotonic())
-                if cooldown > 0:
-                    raise HTTPException(429, headers={"Retry-After": str(cooldown)})
-                if len(self._requests) >= MAX_IN_FLIGHT:
-                    raise HTTPException(503)
+                now = monotonic()
+                self._limits.check_cooldown(now)
+                self._limits.check_capacity(now, len(self._requests), MAX_IN_FLIGHT)
                 task = asyncio.create_task(self._load(key, filters, query.offset, query.limit))
                 self._requests[key] = task
                 task.add_done_callback(_observe_completion)
@@ -169,26 +170,28 @@ class MarketService:
             self._provider_state = "unavailable"
             raise HTTPException(502) from None
         except HTTPException as error:
-            self._provider_state = "rate_limited" if error.status_code == 429 else "unavailable"
+            reason = (error.headers or {}).get(PROVIDER_ERROR_HEADER)
+            if reason != "application-rate-limit":
+                self._provider_state = "rate_limited" if error.status_code == 429 else "unavailable"
             raise
         finally:
             self._requests.pop(key, None)
 
     async def _read(self, params: dict[str, str | int]) -> bytes:
         for attempt in range(2):
+            self._limits.reserve(monotonic())
             try:
                 async with asyncio.timeout(_TIMEOUT_SECONDS):
                     return await read_body(self._client, params, self._key)
             except ProviderHTTPError as error:
                 if error.status == 429:
                     delay = max(1, error.retry_after if error.retry_after is not None else 60)
-                    self._cooldown_until = max(self._cooldown_until, monotonic() + delay)
-                    raise HTTPException(429, headers={"Retry-After": str(delay)}) from None
+                    raise self._limits.provider_cooldown(monotonic(), 429, delay) from None
                 if error.status not in _TEMPORARY_STATUS or error.retry_after or attempt:
                     if error.status in {408, 504}:
                         raise HTTPException(504) from None
                     if error.status == 503 and error.retry_after:
-                        raise HTTPException(503, headers={"Retry-After": str(error.retry_after)}) from None
+                        raise self._limits.provider_cooldown(monotonic(), 503, error.retry_after) from None
                     raise HTTPException(502) from None
             except (TimeoutError, httpx.TimeoutException):
                 if attempt:

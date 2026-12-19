@@ -1,3 +1,4 @@
+import { useRetryCooldown } from '../../hooks/useRetryCooldown'
 import { useLocale } from '../../i18n/useLocale'
 import { readRequestId } from '../../api/errors'
 import type { ApiError } from '../../api/errors'
@@ -16,14 +17,22 @@ export function ApiErrorState({ heading, error, onRetry, retryLabel }: {
   onRetry: () => void
   retryLabel: string
 }) {
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
+  const retryAt = error.retryAt
+  const waiting = useRetryCooldown(retryAt)
+  const message = error.providerError ? t('api_provider_' + error.providerError.replaceAll('-', '_'))
+    : t('api_error_' + error.code.toLowerCase(), { defaultValue: t('api_error_default') })
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <Alert heading={heading} variant="warning" announcement="polite" className="min-w-0 basis-full sm:flex-1">
-        <p>{t('api_error_' + error.code.toLowerCase(), { defaultValue: t('api_error_default') })}</p>
+        <p>{message}</p>
+        {waiting && <p className="mt-1 text-sm">{t('api_retry_after', {
+          time: new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'medium' }).format(retryAt),
+        })}</p>}
         <ApiErrorReference error={error} />
       </Alert>
-      <Button size="sm" variant="outline" onClick={onRetry}>{retryLabel}</Button>
+      <Button size="sm" variant="outline" disabled={waiting}
+        onClick={() => { if (retryAt === undefined || Date.now() >= retryAt) onRetry() }}>{retryLabel}</Button>
     </div>
   )
 }

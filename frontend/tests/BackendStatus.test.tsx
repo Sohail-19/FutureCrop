@@ -112,3 +112,26 @@ test('keeps a real readiness failure visible without repeated probes even when o
   expect(readinessCalls).toBe(2)
   expect(screen.getByRole('button', { name: 'Retry connection' })).toBeVisible()
 })
+
+test('readiness recovery respects Retry-After and waits for subsequent normal API traffic', async () => {
+  vi.useFakeTimers()
+  let readinessCalls = 0
+  mockFetch(async (request) => {
+    if (new URL(request.url).pathname.endsWith('/health/live')) return jsonResponse({ status: 'alive' })
+    readinessCalls++
+    return readinessCalls === 1 ? jsonResponse(errorEnvelope('SERVICE_UNAVAILABLE'), {
+      status: 503, headers: { 'Retry-After': '5' },
+    }) : jsonResponse({ status: 'ready' })
+  })
+  render(<Status />)
+  await act(async () => { await Promise.resolve() })
+  expect(screen.getByRole('button', { name: 'Retry connection' })).toBeDisabled()
+  await act(async () => { await getLiveness() })
+  expect(readinessCalls).toBe(1)
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+  expect(screen.getByRole('button', { name: 'Retry connection' })).toBeEnabled()
+  expect(readinessCalls).toBe(1)
+  await act(async () => { await getLiveness() })
+  expect(screen.getByRole('status')).toHaveTextContent('Backend foundation ready')
+  expect(readinessCalls).toBe(2)
+})

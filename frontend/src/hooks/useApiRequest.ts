@@ -16,6 +16,7 @@ export function useApiRequest<T>(request: ReadRequest<T>) {
     ? settled.result
     : { status: 'loading' } as const
   const status = state.status
+  const retryAt = state.status === 'error' ? state.error.retryAt : undefined
 
   useEffect(() => {
     const controller = new AbortController()
@@ -42,12 +43,14 @@ export function useApiRequest<T>(request: ReadRequest<T>) {
   }, [request, attempt])
 
   const retry = useCallback(() => {
-    if (status === 'error') {
+    if (status === 'error' && (retryAt === undefined || Date.now() >= retryAt)) {
       setAttempt((current) => current === attempt ? current + 1 : current)
     }
-  }, [attempt, status])
+  }, [attempt, status, retryAt])
 
-  const refresh = useCallback(() => setAttempt((current) => current + 1), [])
+  const refresh = useCallback(() => {
+    if (retryAt === undefined || Date.now() >= retryAt) setAttempt((current) => current + 1)
+  }, [retryAt])
 
   return { state, retry, refresh }
 }

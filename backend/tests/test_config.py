@@ -188,7 +188,7 @@ def test_allowed_origin_headers(client: TestClient, origin: str) -> None:
     assert response.headers["access-control-allow-origin"] == origin
     assert "Origin" in response.headers["vary"]
     assert "access-control-allow-credentials" not in response.headers
-    assert response.headers["access-control-expose-headers"] == "X-Request-ID"
+    assert response.headers["access-control-expose-headers"] == "X-Request-ID, Retry-After, X-Provider-Error"
     assert response.headers["x-request-id"]
 
 

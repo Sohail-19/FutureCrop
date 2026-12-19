@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { ApiError, clientError, responseError } from '../src/api/errors'
+import { i18n } from '../src/i18n'
 import { ApiErrorState } from '../src/components/shared/ApiErrorState'
 import { requestId, sentinel } from './fixtures/api'
 
@@ -39,4 +40,38 @@ test('shows a valid support reference, hides arbitrary messages, and retries via
   rerender(<ApiErrorState heading="Registry unavailable" error={unsafe} onRetry={retry} retryLabel="Retry discovery" />)
   expect(status).not.toHaveTextContent('Reference')
   expect(status).not.toHaveTextContent(sentinel)
+})
+
+test('provider cooldown feedback is localized and only enables manual retry at expiry', async () => {
+  vi.useFakeTimers()
+  await i18n.changeLanguage('hi')
+  try {
+    const retry = vi.fn()
+    const error = responseError(429, { providerError: 'provider-rate-limit', retryAfterSeconds: 5 })
+    render(<ApiErrorState heading="Forecast unavailable" error={error} onRetry={retry} retryLabel="Retry" />)
+    expect(screen.getByRole('status')).toHaveTextContent('बाहरी डेटा प्रदाता ने कुछ समय के लिए अनुरोध सीमित कर दिए हैं।')
+    expect(screen.getByRole('status')).toHaveTextContent('के बाद फिर कोशिश कर सकेंगे।')
+    const button = screen.getByRole('button', { name: 'Retry' })
+    expect(button).toBeDisabled()
+    fireEvent.click(button)
+    expect(retry).not.toHaveBeenCalled()
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+    expect(button).toBeEnabled()
+    expect(retry).not.toHaveBeenCalled()
+    fireEvent.click(button)
+    expect(retry).toHaveBeenCalledOnce()
+  } finally {
+    await i18n.changeLanguage('en')
+  }
+})
+
+test.each([
+  [429, 'application-rate-limit', 'FutureCrop has reached its request limit'],
+  [503, 'concurrency-limit', 'maximum number of simultaneous requests'],
+  [503, 'provider-overloaded', 'external data provider is temporarily busy'],
+] as const)('distinguishes provider failure categories %s %s', (status, providerError, message) => {
+  render(<ApiErrorState heading="Unavailable" error={responseError(status, { providerError, retryAfterSeconds: 3 })}
+    onRetry={vi.fn()} retryLabel="Retry" />)
+  expect(screen.getByRole('status')).toHaveTextContent(message)
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeDisabled()
 })

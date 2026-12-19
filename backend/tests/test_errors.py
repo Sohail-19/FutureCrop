@@ -161,7 +161,7 @@ def test_internal_failures_are_safe_and_logged(
     error = assert_error(response, 500, "INTERNAL_ERROR")
     assert error["message"] == "An unexpected error occurred."
     assert response.headers["access-control-allow-origin"] == LOCAL_ORIGIN
-    assert response.headers["access-control-expose-headers"] == "X-Request-ID"
+    assert response.headers["access-control-expose-headers"] == "X-Request-ID, Retry-After, X-Provider-Error"
     assert "access-control-allow-credentials" not in response.headers
     records = [record for record in caplog.records if record.name == "futurecrop.api"]
     assert records

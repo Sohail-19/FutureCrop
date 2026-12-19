@@ -8,6 +8,10 @@ from urllib.parse import urlsplit
 from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict, SettingsError
 
+from .provider_limits import (
+    MARKET_REQUESTS_PER_DAY, MARKET_REQUESTS_PER_MINUTE, WEATHER_REQUESTS_PER_DAY, WEATHER_REQUESTS_PER_MINUTE,
+)
+
 BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 LOCAL_CORS_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
 _AUTHORITY = re.compile(r"(?:\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::[0-9]{1,5})?", re.IGNORECASE)
@@ -88,8 +92,12 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     cors_origins: tuple[str, ...] = LOCAL_CORS_ORIGINS
     weather_cache_ttl_seconds: int = Field(default=600, ge=1, le=3600)
+    weather_requests_per_minute: int = Field(default=WEATHER_REQUESTS_PER_MINUTE, ge=1, le=600)
+    weather_requests_per_day: int = Field(default=WEATHER_REQUESTS_PER_DAY, ge=1, le=10_000)
     ogd_api_key: SecretStr = SecretStr("")
     market_cache_ttl_seconds: int = Field(default=300, ge=1, le=3600)
+    market_requests_per_minute: int = Field(default=MARKET_REQUESTS_PER_MINUTE, ge=1, le=600)
+    market_requests_per_day: int = Field(default=MARKET_REQUESTS_PER_DAY, ge=1, le=10_000)
     market_snapshot_path: Path | None = None
     market_snapshot_sha256: str | None = None
     market_forecast_registry_path: Path | None = None

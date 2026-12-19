@@ -3,13 +3,13 @@ from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Hashable
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
-from math import ceil
 from time import monotonic
 from typing import TypeVar
 
 import httpx
 from fastapi import HTTPException
 
+from ...core.provider_limits import ProviderLimits, WEATHER_REQUESTS_PER_DAY, WEATHER_REQUESTS_PER_MINUTE
 from .advisories import evaluate_advisories
 from .advisory_schemas import Category, WeatherAdvisories
 from .geocoding import fetch_locations
@@ -83,14 +83,15 @@ def _remember(cache: OrderedDict[Key, Value], key: Key, value: Value) -> None:
 class WeatherService:
     """Deduplicate and bound work within a single application process."""
 
-    def __init__(self, client: httpx.AsyncClient, ttl_seconds: int) -> None:
+    def __init__(self, client: httpx.AsyncClient, ttl_seconds: int, *,
+                 per_minute: int = WEATHER_REQUESTS_PER_MINUTE, per_day: int = WEATHER_REQUESTS_PER_DAY) -> None:
         self._client = client
         self._ttl = ttl_seconds
         self._cache: OrderedDict[Coordinates, _CacheEntry] = OrderedDict()
         self._forecast_requests: dict[Coordinates, asyncio.Task[_CacheEntry]] = {}
         self._locations: OrderedDict[str, tuple[float, LocationSearch]] = OrderedDict()
         self._location_requests: dict[str, asyncio.Task[LocationSearch]] = {}
-        self._rate_limited_until = 0.0
+        self._limits = ProviderLimits("weather", per_minute, per_day)
 
     async def get_forecast(self, coordinates: Coordinates) -> WeatherForecast:
         now = datetime.now(timezone.utc)
@@ -141,11 +142,9 @@ class WeatherService:
     ) -> Value:
         task = requests.get(key)
         if task is None:
-            remaining = ceil(self._rate_limited_until - monotonic())
-            if remaining > 0:
-                raise HTTPException(429, headers={"Retry-After": str(remaining)})
-            if len(self._forecast_requests) + len(self._location_requests) >= MAX_IN_FLIGHT:
-                raise HTTPException(503)
+            now = monotonic()
+            self._limits.check_cooldown(now)
+            self._limits.check_capacity(now, len(self._forecast_requests) + len(self._location_requests), MAX_IN_FLIGHT)
             task = asyncio.create_task(self._run_request(key, requests, load))
             requests[key] = task
             task.add_done_callback(_observe_completion)
@@ -155,12 +154,14 @@ class WeatherService:
         self, key: Key, requests: dict[Key, asyncio.Task[Value]], load: Callable[[], Awaitable[Value]],
     ) -> Value:
         try:
-            return await load()
-        except HTTPException as error:
-            if error.status_code == 429:
-                delay = int((error.headers or {}).get("Retry-After", "60"))
-                self._rate_limited_until = max(self._rate_limited_until, monotonic() + delay)
-            raise
+            self._limits.reserve(monotonic())
+            try:
+                return await load()
+            except HTTPException as error:
+                delay = (error.headers or {}).get("Retry-After")
+                if error.status_code == 429 or (error.status_code == 503 and delay):
+                    raise self._limits.provider_cooldown(monotonic(), error.status_code, int(delay or "60")) from None
+                raise
         finally:
             requests.pop(key, None)
 

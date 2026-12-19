@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { useRetryCooldown } from '../../hooks/useRetryCooldown'
 import { useLocale } from '../../i18n/useLocale'
 import type { ReadinessResponse } from '../../api/types'
 import type { useApiRequest } from '../../hooks/useApiRequest'
@@ -10,9 +11,11 @@ export function BackendStatus({ className, request }: {
   className?: string
   request: Pick<ReturnType<typeof useApiRequest<ReadinessResponse>>, 'state' | 'retry'>
 }) {
-  const { t } = useLocale('common')
+  const { t, locale } = useLocale('common')
   const { state, retry } = request
   const statusRef = useRef<HTMLDivElement>(null)
+  const retryAt = state.status === 'error' ? state.error.retryAt : undefined
+  const waiting = useRetryCooldown(retryAt)
   const notReady = state.status === 'error' && state.error.status === 503 && state.error.hasErrorEnvelope
   const errorLabel = state.status === 'error' && (notReady ? 'backend_not_ready'
     : state.error.kind === 'timeout' ? 'backend_check_timeout'
@@ -26,11 +29,14 @@ export function BackendStatus({ className, request }: {
         {state.status === 'error' && (
           <>
             <Badge variant="warning">{errorLabel && t(errorLabel)}</Badge>
+            {waiting && <p className="mt-1 text-xs">{t('api_retry_after', {
+              time: new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'medium' }).format(retryAt),
+            })}</p>}
             <ApiErrorReference error={state.error} />
           </>
         )}
       </div>
-      {state.status === 'error' && <Button size="sm" variant="ghost" className="min-h-11"
+      {state.status === 'error' && <Button size="sm" variant="ghost" className="min-h-11" disabled={waiting}
         onClick={() => { statusRef.current?.focus({ preventScroll: true }); retry() }}>{t('retry_connection')}</Button>}
     </div>
   )
