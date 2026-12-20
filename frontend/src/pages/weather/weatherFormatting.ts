@@ -1,9 +1,14 @@
 import { i18n } from '../../i18n'
+import weatherEn from '../../i18n/locales/weather.en.json'
+import weatherHi from '../../i18n/locales/weather.hi.json'
 import type { IconName } from '../../components/Icon'
 import type { Advisory } from '../../api/advisories'
-import type { FarmProfile } from '../../api/profiles'
 import type { WeatherLocation } from '../../api/weather'
-import type { SelectedLocation } from './LocationSelector'
+
+i18n.addResourceBundle('en', 'weather', weatherEn)
+i18n.addResourceBundle('hi', 'weather', weatherHi)
+
+export { uniquePlaceParts, savedFarmLocation } from './locationPresentation'
 
 export const advisoryActivities = {
   irrigation: ['Irrigation', 'rain'], sowing: ['Sowing', 'crop'], harvesting: ['Harvesting', 'calendar'],
@@ -106,22 +111,4 @@ export function locationContext(location: WeatherLocation) {
 
 export function locationDisplay(location: { label: string; labelKey?: string }) {
   return location.labelKey ? weatherText(location.labelKey, location.label) : location.label
-}
-
-export function uniquePlaceParts(...parts: (string | null | undefined)[]) {
-  const seen = new Set<string>()
-  return parts.filter((part): part is string => {
-    const key = part?.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
-    if (!key || seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
-}
-
-export function savedFarmLocation(farm: FarmProfile | null): SelectedLocation | null {
-  return farm?.coordinates ? {
-    ...farm.coordinates,
-    label: farm.locality ?? farm.farm_name,
-    context: uniquePlaceParts(farm.locality ?? farm.farm_name, farm.district, farm.state).slice(1).join(', '),
-  } : null
 }

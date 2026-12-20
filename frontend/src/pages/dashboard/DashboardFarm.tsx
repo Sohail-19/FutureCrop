@@ -36,8 +36,8 @@ export function DashboardFarm({ authStatus, user, request }: {
   const { t } = useLocale()
   const linkClass = 'inline-flex min-h-11 w-fit items-center rounded-control font-semibold text-action-ink underline'
   const profile = request.state.status === 'success' ? request.state.data : null
-  return <section aria-labelledby="dashboard-farm-title">
-    <Card header={<h2 id="dashboard-farm-title" className="text-lg font-bold">{t('dashboard_farm_title')}</h2>}>
+  return <section aria-labelledby="dashboard-farm-title" className="registry-glass-backdrop">
+    <Card surface="glass" className="registry-glass" header={<h2 id="dashboard-farm-title" className="text-lg font-bold">{t('dashboard_farm_title')}</h2>}>
       <div className="grid gap-2 text-sm">
         {authStatus === 'loading' || (user && request.state.status === 'loading') ? <Spinner label={t('dashboard_loading_farm')} /> :
           !user ? <>

@@ -63,12 +63,11 @@ export function AppLayout() {
     function revealFragment() {
       const target = document.getElementById(fragment)
       if (!(target instanceof HTMLElement) || !main?.contains(target)) return false
-      if (document.activeElement === target) return true
       if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) {
         target.setAttribute('tabindex', '-1')
         target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true })
       }
-      target.focus({ preventScroll: true })
+      if (document.activeElement !== target) target.focus({ preventScroll: true })
       target.scrollIntoView?.({ block: 'start' })
       return true
     }
@@ -98,7 +97,7 @@ export function AppLayout() {
       <div className="min-w-0">
         <Header ref={headerRef} pageName={pageName} onDesktopClose={focusContent} />
         <main ref={mainRef} id="main-content" tabIndex={-1} aria-label={pageName}
-          className="workspace-content min-w-0 pt-5 pb-10 focus-visible:-outline-offset-4 md:pt-6 lg:pt-8">
+          className="workspace-content min-w-0 pt-5 pb-10 focus-visible:-outline-offset-4 md:pt-5 lg:pt-6">
           <Outlet />
         </main>
       </div>

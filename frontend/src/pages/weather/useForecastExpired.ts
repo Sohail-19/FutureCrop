@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 
+/** The clock can invalidate a snapshot without starting another provider request. */
 export function useForecastExpired(expiry: string | undefined) {
-  const [expired, setExpired] = useState<string>()
-  useEffect(() => {
-    if (!expiry) return
-    const timer = window.setTimeout(() => setExpired(expiry), Math.max(0, Date.parse(expiry) - Date.now()))
+  const deadline = expiry === undefined ? undefined : Date.parse(expiry)
+  const subscribe = useCallback((notify: () => void) => {
+    if (deadline === undefined) return () => undefined
+    const timer = window.setTimeout(notify, Math.max(0, deadline - Date.now()))
     return () => window.clearTimeout(timer)
-  }, [expiry])
-  return expiry !== undefined && expired === expiry
+  }, [deadline])
+  const snapshot = useCallback(() => deadline !== undefined && deadline <= Date.now(), [deadline])
+  return useSyncExternalStore(subscribe, snapshot, () => false)
 }

@@ -207,8 +207,17 @@ def test_audit_detects_same_bytes_on_distinct_publisher_urls(tmp_path):
 
 def test_checked_in_manifest_is_reproducible_and_offline(tmp_path):
     manifest = Manifest.read(MANIFEST)
-    assert manifest.canonical_bytes() == MANIFEST.read_bytes()
-    assert Manifest(sources=manifest.sources[::-1]).canonical_bytes() == manifest.canonical_bytes()
+    # The approved manifest can spell out the default publisher verification.
+    # Release hashes are calculated from the validated canonical representation.
+    original = json.loads(MANIFEST.read_bytes())
+    for source in original["sources"]:
+        if source.get("verification") == "publisher_page":
+            source.pop("verification")
+    canonical = manifest.canonical_bytes()
+    assert json.loads(canonical) == original
+    assert Manifest.model_validate_json(canonical) == manifest
+    assert Manifest(sources=manifest.sources[::-1]).canonical_bytes() == canonical
+    assert len(manifest.sources) == 43
     report = audit(manifest, tmp_path)
     assert len(report["crops"]) == 7 and len(report["categories"]) == 6
     assert report["official_languages"]["hi"] >= 1

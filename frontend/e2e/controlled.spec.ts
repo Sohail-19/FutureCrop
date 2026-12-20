@@ -6,7 +6,7 @@ const requestId = 'a1'.repeat(16)
 const privateMarker = 'synthetic internal exception /private/fixture traceback'
 const envelope = (code: string) => ({ error: { code, request_id: requestId, message: privateMarker } })
 const discoveryError = (page: Parameters<typeof dashboard>[0]) => dashboard(page)
-  .getByRole('status').filter({ hasText: 'Live module metadata unavailable' })
+  .getByRole('status').filter({ hasText: 'Module information unavailable' })
 
 test('delayed discovery announces loading at 320px and restores actual counts', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 852 })
@@ -18,12 +18,11 @@ test('delayed discovery announces loading at 320px and restores actual counts', 
   })
   try {
     await page.goto('/')
-    await withWorkspaceControls(page, () => expect(readiness(page)).toHaveText('Backend foundation ready'))
-    await expect(dashboard(page).locator('[aria-labelledby=platform-overview-title]').getByRole('status')).toHaveText('Loading module metadata…')
+    await withWorkspaceControls(page, () => expect(readiness(page)).toHaveText('Backend ready'))
+    await expect(dashboard(page).locator('[aria-labelledby=platform-overview-title]').getByRole('status')).toHaveText('Loading module information…')
     await expect(dashboard(page).locator('.module-link')).toHaveCount(5)
-    await expect(dashboard(page).locator('dl')).toHaveAttribute('aria-busy', 'true')
-    await expect(dashboard(page).locator('dl dd')).toHaveText(['', ''])
-    await expect(dashboard(page).locator('dl [aria-hidden="true"]').first()).toHaveCSS('animation-name', 'none')
+    await expect(dashboard(page).locator('.module-link').first().locator('.skeleton-shimmer')).toHaveCSS('animation-name', 'none')
+    await expect(dashboard(page).locator('.module-bento')).not.toContainText(/planned features/i)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   } finally {
     gate.resolve()
@@ -46,7 +45,7 @@ test('network failure leaves navigation available and one keyboard retry per att
   })
   try {
     await page.goto('/')
-    await expect(dashboard(page).getByText('Live module metadata unavailable')).toBeVisible()
+    await expect(dashboard(page).getByText('Module information unavailable')).toBeVisible()
     await expect(discoveryError(page)).toContainText('could not be reached')
     await expect(dashboard(page).getByText(/Reference/)).toBeHidden()
     await expect(dashboard(page).locator('dl')).toHaveCount(0)
@@ -56,7 +55,7 @@ test('network failure leaves navigation available and one keyboard retry per att
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await expect(discoveryError(page)).toContainText('could not be reached')
     expect(requests).toBe(1)
-    const retry = page.getByRole('button', { name: 'Retry module discovery' })
+    const retry = page.getByRole('button', { name: 'Retry module information' })
     await retry.focus()
     await expect(retry).toBeFocused()
     // Dispatch multiple activations within the same turn before React can replace the button.
@@ -65,11 +64,11 @@ test('network failure leaves navigation available and one keyboard retry per att
       control.addEventListener('keydown', () => { control.click(); control.click() }, { once: true })
     })
     await page.keyboard.press('Enter')
-    await expect(dashboard(page).locator('[aria-labelledby=platform-overview-title]').getByRole('status')).toHaveText('Loading module metadata…')
+    await expect(dashboard(page).locator('[aria-labelledby=platform-overview-title]').getByRole('status')).toHaveText('Loading module information…')
     await expect.poll(() => requests).toBe(2)
     await setAppearance(theme, 'light')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-    await expect(dashboard(page).locator('[aria-labelledby=platform-overview-title]').getByRole('status')).toHaveText('Loading module metadata…')
+    await expect(dashboard(page).locator('[aria-labelledby=platform-overview-title]').getByRole('status')).toHaveText('Loading module information…')
     expect(requests).toBe(2)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   } finally {
@@ -176,12 +175,12 @@ test('rapid route changes cancel obsolete requests and discard late metadata', a
     await started
     const cancelled = page.waitForEvent('requestfailed', { predicate: (request) => request.url() === oldUrl })
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'AgriWeather Intelligence' }).click()
-    await expect(page.getByRole('main', { name: 'AgriWeather Intelligence' })).toContainText('23 planned features')
+    await expect(page.getByRole('main', { name: 'AgriWeather Intelligence' })).toContainText('Tools available')
     expect((await cancelled).failure()?.errorText).toMatch(/abort|cancel/i)
     gate.resolve()
     await delivered.promise
     const main = page.getByRole('main', { name: 'AgriWeather Intelligence' })
-    await expect(main).toContainText('23 planned features')
+    await expect(main).toContainText('Tools available')
     await expect(main).not.toContainText(/987|Module status unavailable/)
   } finally {
     gate.resolve()

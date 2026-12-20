@@ -130,16 +130,14 @@ const panel = (name: string) => within(screen.getByRole('article', { name }))
 const moduleLinks = () => [...screen.getByRole('list', { name: 'Modules' }).querySelectorAll('.module-link')]
 const registry = () => within(screen.getByRole('region', { name: 'Platform overview' }))
 
-function expectRegistry(total: number, modules = registryModules) {
-  expect(registry().getByText('Registered modules', { selector: 'dt' }).parentElement)
-    .toHaveTextContent('Registered modules' + modules.length)
-  expect(registry().getByText('Planned features', { selector: 'dt' }).parentElement)
-    .toHaveTextContent('Planned features' + total)
+function expectRegistry(modules = registryModules) {
+  expect(registry().getByRole('status')).toHaveTextContent('Module information loaded.')
+  expect(moduleLinks()).toHaveLength(5)
   for (const module of modules) {
     const card = screen.getByRole('link', { name: module.name })
     expect(card).toHaveAttribute('href', '/' + module.id)
-    expect(within(card).getByText(({ available: 'Available', partial: 'Partially available', planned: 'Planned' })[module.status])).toBeInTheDocument()
-    expect(card).toHaveTextContent(module.planned_features + ' planned features')
+    expect(within(card).getByText(({ available: 'Tools available', partial: 'Some tools available', planned: 'Tools unavailable' })[module.status])).toBeInTheDocument()
+    expect(card).not.toHaveTextContent(/planned features/i)
   }
 }
 
@@ -151,23 +149,23 @@ beforeEach(async () => {
   await i18n.changeLanguage('en')
 })
 
-test('keeps five links available during loading and renders counts from the real registry contract', async () => {
+test('keeps five links available during loading and renders capability statuses from the real registry contract', async () => {
   const pending = deferred<Response>()
   const fetch = api((_, url) => url.pathname.endsWith('/modules') ? pending.promise : undefined)
   render(view(guest))
-  expect(registry().getByRole('status')).toHaveTextContent('Loading module metadata…')
+  expect(registry().getByRole('status')).toHaveTextContent('Loading module information…')
   expect(moduleLinks()).toHaveLength(5)
   expect(registry().queryByText('64')).not.toBeInTheDocument()
   await act(async () => pending.resolve(jsonResponse({ modules: registryModules, total_planned_features: 64 })))
-  expect(registry().getByRole('status')).toHaveTextContent('5 registered modules, 64 planned features.')
-  expectRegistry(64)
+  expect(registry().getByRole('status')).toHaveTextContent('Module information loaded.')
+  expectRegistry()
   expect(requestsFor(fetch, '/modules')).toHaveLength(1)
 })
 
 test('failed discovery retains functional route links and hides live counts', async () => {
   api((_, url) => url.pathname.endsWith('/modules') ? jsonResponse(errorEnvelope('INTERNAL_ERROR'), { status: 500 }) : undefined)
   render(view(guest))
-  expect(await registry().findByText('Live module metadata unavailable')).toBeInTheDocument()
+  expect(await registry().findByText('Module information unavailable')).toBeInTheDocument()
   expect(registry().queryByText('Registered modules')).not.toBeInTheDocument()
   expect(screen.queryByText(/^\d+ planned features$/)).not.toBeInTheDocument()
   expect(screen.queryByText(sentinel)).not.toBeInTheDocument()
@@ -186,11 +184,11 @@ test('rejects invalid discovery and joins the reordered retry result by module I
   expect(await registry().findByText(/unexpected response/)).toBeInTheDocument()
   expect(registry().queryByText('70')).not.toBeInTheDocument()
   expect(registry().queryByText('Registered modules')).not.toBeInTheDocument()
-  fireEvent.click(registry().getByRole('button', { name: 'Retry module discovery' }))
-  expect(await registry().findByText('110')).toBeInTheDocument()
+  fireEvent.click(registry().getByRole('button', { name: 'Retry module information' }))
+  expect(await registry().findByText('Module information loaded.')).toBeInTheDocument()
   expect(moduleLinks().map((card) => card.getAttribute('href'))).toEqual(['/weather', '/crop', '/market', '/schemes', '/assistant'])
-  expectRegistry(110, alternate)
-  expect(registry().queryByText('Live module metadata unavailable')).not.toBeInTheDocument()
+  expectRegistry(alternate)
+  expect(registry().queryByText('Module information unavailable')).not.toBeInTheDocument()
   expect(requestsFor(fetch, '/modules')).toHaveLength(2)
   expect(requestsFor(fetch, '/schemes/catalog')).toHaveLength(1)
 })
@@ -199,7 +197,7 @@ test('Explore modules focuses the module heading and retains the first actual de
   const user = userEvent.setup()
   api()
   render(view(guest))
-  await registry().findByText('64')
+  await registry().findByText('Module information loaded.')
   await user.click(screen.getByRole('button', { name: 'Explore modules' }))
   expect(screen.getByRole('heading', { name: 'Modules' })).toHaveFocus()
   await user.tab()
@@ -212,12 +210,12 @@ test('guest sees public catalog and all five module links without private data o
   const fetch = api()
   render(view(guest))
   expect(await screen.findByText('Fixture Central Scheme')).toBeInTheDocument()
-  expect(await screen.findByText('64')).toBeInTheDocument()
+  expect(await screen.findByText('Module information loaded.')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
   const expected = ['/weather', '/crop', '/market', '/schemes', '/assistant']
   const grid = screen.getByRole('list', { name: 'Modules' })
-  expect(grid).toHaveClass('md:grid-cols-2')
-  expect(within(grid).getAllByRole('article')[0].closest('li')).toHaveClass('md:col-span-2')
+  expect(grid).toHaveClass('module-bento')
+  expect(within(grid).getAllByRole('article')[0].closest('li')).toHaveClass('module-featured')
   const links = [...grid.querySelectorAll('.module-link')]
   expect(links.map((link) => link.getAttribute('href'))).toEqual(expected)
   expect(fetch.mock.calls.map(([request]) => new URL(request.url).pathname).sort()).toEqual([
@@ -552,7 +550,7 @@ test('guests can select forecast coordinates without loading a private farm', as
   expect(requestsFor(fetch, '/farm')).toHaveLength(0)
   expect(requestsFor(fetch, '/schemes/saved')).toHaveLength(0)
   await user.click(weather.getByRole('link', { name: 'AgriWeather Intelligence' }))
-  expect(within(await screen.findByRole('region', { name: 'Current conditions' })).getByText('Selected coordinates')).toBeVisible()
+  expect(within(await screen.findByRole('region', { name: 'Last retrieved conditions' })).getByText('Selected coordinates')).toBeVisible()
   expect(requestsFor(fetch, '/weather/forecast')).toHaveLength(2)
   expect(new URL(requestsFor(fetch, '/weather/forecast')[1].url).search).toBe(new URL(request.url).search)
   await user.click(screen.getByRole('button', { name: 'Clear forecast location' }))

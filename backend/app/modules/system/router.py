@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 
 from .schemas import ApplicationInfo, LivenessResponse, ReadinessResponse
 
@@ -16,5 +16,6 @@ async def get_liveness() -> LivenessResponse:
 
 
 @router.get("/health/ready", response_model=ReadinessResponse)
-async def get_readiness() -> ReadinessResponse:
+async def get_readiness(response: Response) -> ReadinessResponse:
+    response.headers["Cache-Control"] = "no-store"
     return ReadinessResponse(status="ready")

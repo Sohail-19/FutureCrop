@@ -2,8 +2,6 @@ import { createInstance } from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import commonEn from './locales/common.en.json'
 import commonHi from './locales/common.hi.json'
-import weatherEn from './locales/weather.en.json'
-import weatherHi from './locales/weather.hi.json'
 
 export type Language = 'en' | 'hi'
 export const languageKey = 'futurecrop.language'
@@ -22,14 +20,14 @@ let explicit = loadDevicePreference()
 export const i18n = createInstance()
 void i18n.use(initReactI18next).init({
   resources: {
-    en: { common: commonEn, weather: weatherEn },
-    hi: { common: commonHi, weather: weatherHi },
+    en: { common: commonEn },
+    hi: { common: commonHi },
   },
   lng: explicit ?? 'en',
   supportedLngs: ['en', 'hi'],
   fallbackLng: 'en',
   defaultNS: 'common',
-  ns: ['common', 'weather'],
+  ns: ['common'],
   initAsync: false,
   interpolation: { escapeValue: false },
 })

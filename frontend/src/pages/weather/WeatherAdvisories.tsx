@@ -1,3 +1,4 @@
+import type { ApiError } from '../../api/errors'
 import { translated } from '../../i18n/translated'
 import { useLocale } from '../../i18n/useLocale'
 import { useEffect, useState } from 'react'
@@ -117,7 +118,7 @@ function AdvisoryResults({ data, forecastRetrievedAt, refresh }: {
   )
 }
 
-export function WeatherAdvisories({ latitude, longitude, forecastRetrievedAt }: Coordinates & { forecastRetrievedAt?: string }) {
+export function WeatherAdvisories({ latitude, longitude, forecastRetrievedAt, sharedCooldown }: Coordinates & { forecastRetrievedAt?: string; sharedCooldown?: ApiError }) {
   const { t } = useLocale('weather')
   const { advisories } = useSelectedWeatherReads()
   const { state, retry, refresh } = useSelectedWeatherRead({ latitude, longitude }, advisories.read, advisories.clear)
@@ -128,7 +129,7 @@ export function WeatherAdvisories({ latitude, longitude, forecastRetrievedAt }: 
     </div>
     {state.status === 'loading' && <Card><Spinner label={t('loading_farming_advisories')} /></Card>}
     {state.status === 'error' && <Card><ApiErrorState heading={t('farming_advisories_unavailable')}
-      error={state.error} onRetry={retry} retryLabel={t('retry_advisories')} /></Card>}
+      error={state.error} onRetry={retry} retryLabel={t('retry_advisories')} sharedCooldown={sharedCooldown} /></Card>}
     {state.status === 'success' && <AdvisoryResults key={state.data.evaluated_at} data={state.data}
       forecastRetrievedAt={forecastRetrievedAt} refresh={refresh} />}
   </section>

@@ -49,7 +49,7 @@ function ObservationDetails({ selected, canCheckHistory, onHistory }: {
 
   return <Card className="market-detail" surface="elevated"
     header={<h2 id="market-observation" tabIndex={-1} className="font-bold">{t('details_title')}</h2>}>
-    {!selected || !row ? <p className="text-sm text-muted">{t('no_details')}</p> : <div className="grid gap-4">
+    {!selected || !row ? <p className="text-sm text-muted">{t('no_details')}</p> : <div className="grid gap-3">
       <div className="grid gap-1 wrap-anywhere">
         <p className="font-heading text-xl font-bold">{row.series.commodity}</p>
         <p className="text-sm font-semibold">{row.series.market} · {row.series.district} · {row.series.state}</p>
@@ -76,7 +76,7 @@ function ObservationDetails({ selected, canCheckHistory, onHistory }: {
           match ? <Link className="inline-flex min-h-11 items-center rounded-control text-sm font-semibold text-action-ink underline"
             to={{ hash: '#market-history' }} onClick={() => onHistory(match)}>{t('view_history')}</Link> :
             <p className="text-sm text-muted">{t('no_exact_history')}</p>)}
-      <p className="border-t border-line pt-3 text-sm text-muted">{t('observation_note')}</p>
+      <p className="border-t border-line pt-2 text-xs text-muted">{t('observation_note')}</p>
     </div>}
   </Card>
 }

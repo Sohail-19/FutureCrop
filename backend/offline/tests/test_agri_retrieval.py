@@ -58,7 +58,7 @@ def test_chunk_boundaries_keep_safety_and_units_with_applicable_section():
 def test_summary_projection_retains_citations_material_rights_and_stable_ids(manifest):
     chunks = public_chunks(manifest)
     by_source = {row.id: row for row in chunks}
-    assert len(chunks) == 82 == len(by_source)
+    assert len(chunks) == 86 == len(by_source)
     assert public_chunks(Manifest(sources=manifest.sources[::-1])) == chunks
     hindi = by_source["tnau-rice-water:hi:1"]
     assert hindi.language == "hi" and hindi.citation.original_language == "en"
@@ -91,7 +91,7 @@ def test_public_index_reproducible_and_readonly(tmp_path, manifest, snapshot):
     assert again == release
     assert independent.read_bytes() == original.read_bytes()
     with closing(open_verified_index(independent, again.index_sha256)) as connection:
-        assert connection.execute("SELECT count(*) FROM chunks WHERE eligibility='public'").fetchone() == (82,)
+        assert connection.execute("SELECT count(*) FROM chunks WHERE eligibility='public'").fetchone() == (86,)
         with pytest.raises(sqlite3.OperationalError, match="readonly"):
             connection.execute("DELETE FROM chunks")
     with pytest.raises(KnowledgeIndexError, match="digest"):

@@ -40,6 +40,7 @@ function WeatherSummary({ location }: { location: SelectedLocation }) {
       {data && times && condition && <>
         {expired && <div className="flex flex-wrap items-center gap-2 border-b border-line pb-2">
           <span role="status"><Badge variant="warning">{t('forecast_expired')}</Badge></span>
+          <p className="basis-full text-xs text-muted">{t('last_conditions')}</p>
           <Button size="sm" variant="outline" className="min-h-11" onClick={forecast.refresh}>{t('refresh_forecast')}</Button>
         </div>}
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
@@ -72,7 +73,7 @@ function WeatherSummary({ location }: { location: SelectedLocation }) {
       <h4 className="font-semibold">{t('activity_irrigation')}</h4>
       {outlook.state.status === 'loading' && <Spinner label={common('dashboard_loading_advisory')} />}
       {outlook.state.status === 'error' && <ApiErrorState heading={common('dashboard_advisory_unavailable')} error={outlook.state.error}
-        onRetry={outlook.retry} retryLabel={common('dashboard_retry')} />}
+        onRetry={outlook.retry} retryLabel={common('dashboard_retry')} sharedCooldown={forecast.state.status === 'error' ? forecast.state.error : undefined} />}
       {advisoryExpired ? <div className="grid justify-items-start gap-2">
         <Badge variant="warning">{t('forecast_expired')}</Badge>
         <Button size="sm" variant="outline" className="min-h-11" onClick={outlook.refresh}>{common('dashboard_refresh_advisory')}</Button>

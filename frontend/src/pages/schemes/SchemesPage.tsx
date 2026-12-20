@@ -130,10 +130,10 @@ function ResultCard({ row, filters, selected, saved, onSelect }: {
   const { t, language, locale } = useLocale('schemes')
   const regions = filters?.states.filter((region) => row.states.includes(region.code))
   return <Card className="scheme-summary" data-selected={selected || undefined}>
-    <div className="grid gap-3 wrap-anywhere">
+    <div className="grid gap-2.5 wrap-anywhere">
       <div>
         <p className="text-xs font-semibold text-action-ink">{t('scope_' + row.scope)} · {t('category_' + row.category)}</p>
-        <h3 className="mt-1 text-lg font-bold">{row.name[language]}</h3>
+        <h3 className="mt-1 text-base font-bold leading-snug sm:text-lg">{row.name[language]}</h3>
         <p className="mt-1 text-sm text-muted">{row.department[language]} · {
           regions?.length ? new Intl.ListFormat(locale).format(regions.map((region) => region.name[language])) : t('coverage_' + row.coverage)}</p>
       </div>

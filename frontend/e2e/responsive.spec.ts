@@ -31,5 +31,5 @@ test('tablet and desktop widths fit, and short desktops can reach the full sideb
   await assistant.scrollIntoViewIfNeeded()
   expect(await sidebar.evaluate((element) => element.scrollHeight > element.clientHeight && element.scrollTop > 0)).toBe(true)
   await assistant.click()
-  await expect(page.getByRole('main', { name: 'AI Farming Assistant' })).toContainText('11 planned features')
+  await expect(page.getByRole('main', { name: 'AI Farming Assistant' })).toContainText('Some tools available')
 })

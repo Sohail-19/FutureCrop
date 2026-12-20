@@ -55,7 +55,8 @@ function createRequest(path: string, options: RequestOptions, signal: AbortSigna
     body = JSON.stringify(options.json)
     if (body === undefined) throw clientError('client')
   }
-  return new Request(url, { method: options.method ?? 'GET', headers, body, signal, credentials: 'omit', redirect: 'error' })
+  return new Request(url, { method: options.method ?? 'GET', headers, body, signal, credentials: 'omit', redirect: 'error',
+    ...(path === '/health/ready' && { cache: 'no-store' }) })
 }
 
 async function readResponse<T>(

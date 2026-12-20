@@ -35,8 +35,8 @@ test('all five module introductions share geometry and preserve registry metadat
     await page.goto('/' + module.id)
     const intro = page.locator('.module-intro')
     await expect(intro.getByRole('heading', { level: 1 })).toHaveText(module.name)
-    await expect(intro.getByText(module.planned_features + ' planned features')).toBeVisible()
-    const state = { available: 'Available', partial: 'Partially available' }[module.status]
+    await expect(intro).not.toContainText(/planned features/i)
+    const state = { available: 'Tools available', partial: 'Some tools available' }[module.status]
     await expect(intro.getByText(state, { exact: true })).toBeVisible()
     await expect(intro.locator('.module-intro-summary')).not.toBeEmpty()
     await page.evaluate(() => document.fonts.ready)
@@ -72,7 +72,7 @@ test('the signed-in Assistant keeps its composer visible and renders a sourced a
   const intro = page.locator('.module-intro')
   const composer = page.getByRole('textbox', { name: 'Your question' })
   await expect(intro.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(intro.getByText('11 planned features')).toBeVisible()
+  await expect(intro.getByText('Some tools available', { exact: true })).toBeVisible()
   await expect(composer).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole('button', { name: 'Send question' })).toBeInViewport({ ratio: 1 })
   if (process.env.FUTURECROP_CAPTURE_SHARED_INTRO === '1' && info.project.name === 'mobile-chromium') {

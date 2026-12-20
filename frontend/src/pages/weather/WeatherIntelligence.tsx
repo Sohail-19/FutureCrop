@@ -1,3 +1,4 @@
+import type { ApiError } from '../../api/errors'
 import { translated } from '../../i18n/translated'
 import { useLocale } from '../../i18n/useLocale'
 import { useCallback, useId, useState } from 'react'
@@ -78,8 +79,8 @@ function Group({ title, children, id }: { title: string; children: ReactNode; id
   </details></Card>
 }
 
-export function WeatherIntelligence({ latitude, longitude, forecastRetrievedAt, farmCrops }: Coordinates & {
-  forecastRetrievedAt?: string; farmCrops?: readonly string[]
+export function WeatherIntelligence({ latitude, longitude, forecastRetrievedAt, farmCrops, sharedCooldown }: Coordinates & {
+  forecastRetrievedAt?: string; farmCrops?: readonly string[]; sharedCooldown?: ApiError
 }) {
   const { t } = useLocale('weather')
   const [query, setQuery] = useState(initialQuery)
@@ -108,7 +109,7 @@ export function WeatherIntelligence({ latitude, longitude, forecastRetrievedAt, 
   return <section aria-labelledby={heading} className="grid gap-3">
     <h2 id={heading} className="text-xl font-bold">{t('weather_planning_and_risks')}</h2>
     {state.status === 'loading' && <Card><Spinner label={t('checking_weather_planning_and_risks')} /></Card>}
-    {state.status === 'error' && <Card><ApiErrorState heading={t('weather_intelligence_unavailable')} error={state.error} onRetry={retry} retryLabel={t('retry_weather_intelligence')} /></Card>}
+    {state.status === 'error' && <Card><ApiErrorState heading={t('weather_intelligence_unavailable')} error={state.error} onRetry={retry} retryLabel={t('retry_weather_intelligence')} sharedCooldown={sharedCooldown} /></Card>}
     {expired && <Alert variant="warning" heading={t('weather_planning_forecast_expired')} announcement="polite">
       <Button variant="outline" size="sm" onClick={() => setQuery({ ...query })}>{t('refresh_weather_intelligence')}</Button>
     </Alert>}

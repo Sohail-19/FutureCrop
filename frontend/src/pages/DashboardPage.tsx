@@ -9,10 +9,8 @@ import { useAuth } from '../auth/useAuth'
 import type { AuthState, AuthUser } from '../auth/useAuth'
 import { Icon } from '../components/Icon'
 import { ApiErrorState } from '../components/shared/ApiErrorState'
-import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
-import { Skeleton } from '../components/ui/Skeleton'
 import { useApiRequest } from '../hooks/useApiRequest'
 import { findIndianState } from '../i18n/indianStates'
 import { moduleNavigation } from '../navigation/modules'
@@ -38,9 +36,8 @@ function DashboardWorkspace({ user, authStatus, registry: { state, retry } }: {
   authStatus: AuthState['status']
   registry: Pick<ReturnType<typeof useApiRequest<ModuleDiscoveryResponse>>, 'state' | 'retry'>
 }) {
-  const { t, locale, language } = useLocale()
+  const { t, language } = useLocale()
   const modulesHeading = useRef<HTMLHeadingElement>(null)
-  const number = new Intl.NumberFormat(locale)
   const discovery = state.status === 'success' ? state.data : undefined
   const loading = state.status === 'loading'
   const modulesById = new Map(discovery?.modules.map((module) => [module.id, module]))
@@ -67,10 +64,9 @@ function DashboardWorkspace({ user, authStatus, registry: { state, retry } }: {
   }
 
   return (
-    <div className="grid gap-5 md:gap-7">
+    <div className="grid gap-4 md:gap-5">
       <section aria-labelledby="welcome-title" className="dashboard-hero grid overflow-hidden rounded-[1.5rem] border md:grid-cols-2">
-        <div className="dashboard-hero-copy relative flex min-w-0 flex-col items-start justify-center gap-2 p-4 sm:gap-3 sm:p-5 md:px-7 xl:px-9">
-          <span className="hidden sm:block"><Badge variant="neutral">{t('platform_label')}</Badge></span>
+        <div className="dashboard-hero-copy relative flex min-w-0 flex-col items-start justify-center gap-2 p-4 sm:gap-3 sm:p-5 md:px-6 xl:px-8">
           <h1 id="welcome-title" className="dashboard-hero-title leading-[1.06] font-bold tracking-[-0.05em]">
             {t('intelligence_for')} <span className="dashboard-hero-emphasis">{t('smarter_farming_52')}</span>
           </h1>
@@ -90,10 +86,11 @@ function DashboardWorkspace({ user, authStatus, registry: { state, retry } }: {
         </div>
       </section>
 
+      {user && <DashboardFarm user={user} authStatus={authStatus} request={farmRequest} />}
       <section aria-labelledby="module-list-title">
         <h2 id="module-list-title" ref={modulesHeading} tabIndex={-1}
           className="mb-3 w-fit rounded-sm text-[1.65rem] font-bold tracking-tight">{t('dashboard_modules')}</h2>
-        <ul aria-labelledby="module-list-title" className="module-bento grid items-start gap-3 md:grid-cols-2 md:gap-4 lg:gap-5">
+        <ul aria-labelledby="module-list-title" className="module-bento">
           {moduleNavigation.map((module) => (
             <DashboardModuleCard key={module.id} module={module} metadata={modulesById.get(module.id)} loading={loading}>
               {content[module.id]}
@@ -102,46 +99,17 @@ function DashboardWorkspace({ user, authStatus, registry: { state, retry } }: {
         </ul>
       </section>
 
-      <DashboardFarm user={user} authStatus={authStatus} request={farmRequest} />
+      {!user && <DashboardFarm user={user} authStatus={authStatus} request={farmRequest} />}
 
-      <section aria-labelledby="platform-overview-title">
+      <section aria-labelledby="platform-overview-title" className={state.status === 'error' ? '' : 'sr-only'}>
         <h2 id="platform-overview-title" className="sr-only">{t('platform_overview')}</h2>
-        {state.status === 'error' ? (
-          <Card><ApiErrorState heading={t('live_module_metadata_unavailable')} error={state.error}
-            onRetry={retry} retryLabel={t('retry_module_discovery')} /></Card>
-        ) : (
-          <div className="registry-glass-backdrop">
-            <Card surface="glass" className="registry-glass">
-              <div className="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-5">
-                <div className="flex items-center gap-3">
-                  <span className="domain-mark grid size-10 shrink-0 place-items-center rounded-control"><Icon name="dashboard" /></span>
-                  <div>
-                    <p className="font-heading text-base font-bold">{t('module_registry')}</p>
-                    <p className="text-sm text-muted">{t('scope_of_the_planned_platform')}</p>
-                  </div>
-                </div>
-                <dl aria-label={t('module_registry_summary')} aria-busy={loading} className="registry-metrics grid grid-cols-2 divide-x divide-line border-t border-line pt-3 sm:border-t-0 sm:pt-0">
-                  <div className="min-w-0 pe-3 sm:px-4">
-                    <dt className="text-xs font-semibold text-muted">{t('registered_modules')}</dt>
-                    <dd className="flex min-h-8 items-center font-heading text-2xl leading-8 font-bold text-action-ink tabular-nums">
-                      {discovery ? number.format(discovery.modules.length) : <Skeleton className="h-4 w-5" />}
-                    </dd>
-                  </div>
-                  <div className="min-w-0 ps-3 sm:px-4">
-                    <dt className="text-xs font-semibold text-muted">{t('planned_features')}</dt>
-                    <dd className="flex min-h-8 items-center font-heading text-2xl leading-8 font-bold text-action-ink tabular-nums">
-                      {discovery ? number.format(discovery.total_planned_features) : <Skeleton className="h-4 w-7" />}
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-            </Card>
-          </div>
-        )}
-        <p role="status" className="sr-only">
-          {loading && t('loading_module_metadata')}
-          {discovery && t('registry_counts', { modules: number.format(discovery.modules.length), features: number.format(discovery.total_planned_features) })}
-        </p>
+        {state.status === 'error' && <Card>
+          <ApiErrorState heading={t('live_module_metadata_unavailable')} error={state.error}
+            onRetry={retry} retryLabel={t('retry_module_discovery')} />
+        </Card>}
+        {(loading || discovery) && <p role="status" className="sr-only">
+          {loading ? t('loading_module_metadata') : t('module_metadata_ready')}
+        </p>}
       </section>
 
     </div>

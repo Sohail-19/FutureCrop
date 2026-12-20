@@ -1,7 +1,7 @@
 import { dashboard, expect, expectRegistry, modulePath, modules, readiness, readinessPath, registryPath, schemeCatalogPath, test } from './fixtures'
 import { apiOrigin, devOrigin } from './servers'
 
-const statusLabels = { available: 'Available', partial: 'Partially available', planned: 'Planned' } as const
+const statusLabels = { available: 'Tools available', partial: 'Some tools available', planned: 'Tools unavailable' } as const
 
 test('Dashboard reads the real registry and readiness without polling', async ({ page }) => {
   await page.clock.install()
@@ -13,7 +13,7 @@ test('Dashboard reads the real registry and readiness without polling', async ({
   const registryResponse = page.waitForResponse(apiOrigin + registryPath)
   await page.goto('/')
   await expect(dashboard(page).getByRole('heading', { level: 1 })).toHaveText('Intelligence for smarter farming.')
-  await expect(readiness(page)).toHaveText('Backend foundation ready')
+  await expect(readiness(page)).toHaveText('Backend ready')
   await expectRegistry(page)
 
   const health = await healthResponse
@@ -27,7 +27,7 @@ test('Dashboard reads the real registry and readiness without polling', async ({
     const card = dashboard(page).getByRole('link', { name: module.name })
     await expect(card).toHaveAttribute('href', `/${module.id}`)
     await expect(card.getByText(statusLabels[module.status], { exact: true })).toBeVisible()
-    await expect(card).toContainText(`${module.planned_features} planned features`)
+    await expect(card).not.toContainText(/planned features/i)
   }
 
   await page.clock.runFor(60_000)
@@ -55,12 +55,11 @@ for (const module of modules) {
     } else if (module.id === 'schemes') {
       await expect(main.getByRole('heading', { name: 'Scheme directory', exact: true })).toBeVisible()
     } else {
-      await expect(main.getByRole('heading', { name: 'Planned capabilities' })).toBeVisible()
-      await expect(main.getByRole('listitem')).toHaveCount(3)
+      await expect(main.getByRole('link', { name: 'Sign in' })).toBeVisible()
     }
     const status = main.locator('.module-intro').getByRole('status')
     await expect(status.getByText(statusLabels[module.status], { exact: true })).toBeVisible()
-    await expect(status).toContainText(`${module.planned_features} planned features`)
+    await expect(status).not.toContainText(/planned features/i)
     const response = await statusResponse
     expect(response.status()).toBe(200)
     expect(await response.json()).toEqual(module)

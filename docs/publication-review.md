@@ -33,9 +33,13 @@ Phase 8.2 keeps built snapshots under `backend/offline/market_store/` and CEDA i
 
 The Phase 12.1 manifest registers original FutureCrop summaries, bibliographic metadata and publisher links. Whole publications and extracted passages require source-specific review before public use. Keep acquired FAO and PIB documents and their receipts in the ignored `backend/offline/agri_knowledge/.local/` directory. Restricted legacy datasets, model artifacts and mixed market snapshots remain under their existing holds and outside the shared knowledge corpus. [Acquisition and publication evidence](AGRICULTURAL_KNOWLEDGE.md#metadata-and-publication)
 
+## Legacy source retirement
+
+The final cleanup removes the superseded tracked HTML, CSS, JavaScript, Python services, trainer, simulator and legacy dependency files from the candidate release. The [pre-cleanup Git tree](https://github.com/Sohail-19/FutureCrop/tree/58219d39523292030cd47684cc5f216f6244cc59) retains the historical tracked source for audit references. Ignored local held source, media, datasets, databases, models, source copies and acquisition receipts remain private and untouched. The inventory above records the original provenance and licensing decisions; retirement does not clear any of those holds.
+
 ## Initial source boundary
 
-The root ignore rules preserve secret-file and generated-file protections. The dataset and catalog holds prevent distribution without documented source terms. Model and database holds cover artifact trust, data rights, and derived or synthetic content. Media, icon, and logo holds cover rights that the snapshot does not establish. Four exact source files are also held because they embed unresolved branding, testimonials, or performance claims. They stay available in the workspace as migration references. The remaining application source and documentation are includable.
+The root ignore rules preserve secret-file and generated-file protections. The dataset and catalog holds prevent distribution without documented source terms. Model and database holds cover artifact trust, data rights, and derived or synthetic content. Media, icon, and logo holds cover rights that the snapshot does not establish. Four exact source files are also held because they embed unresolved branding, testimonials, or performance claims. They stay available in the workspace as migration references. The modern application source and documentation are includable, subject to the other release requirements.
 
 An ignore-filtered file list provides a candidate source set. Public release of the source still requires the owner's authorization. CDN imports are references and still require review before deployment. This review supplies no project license.
 

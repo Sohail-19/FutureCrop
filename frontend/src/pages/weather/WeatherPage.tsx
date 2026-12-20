@@ -38,7 +38,7 @@ function Reading({ label, value }: { label: string; value: string }) {
   return <div className="min-w-0"><dt className="text-muted">{label}</dt><dd className="mt-0.5 font-semibold wrap-anywhere">{value}</dd></div>
 }
 
-function CurrentWeather({ current, location, times }: { current: WeatherForecast['current']; location: SelectedLocation; times: Times }) {
+function CurrentWeather({ current, location, times, expired }: { current: WeatherForecast['current']; location: SelectedLocation; times: Times; expired: boolean }) {
   const { t } = useLocale('weather')
   const condition = describeWeather(current.weather_code, current.is_day)
   const daylight = t(current.is_day === null ? 'daylight_unavailable' : current.is_day ? 'day' : 'night')
@@ -54,7 +54,7 @@ function CurrentWeather({ current, location, times }: { current: WeatherForecast
         </svg>
         <div className="relative flex flex-col gap-3">
           <div>
-            <h2 id="current-weather-title" tabIndex={-1} className="font-heading text-lg font-bold">{t('current_conditions')}</h2>
+            <h2 id="current-weather-title" tabIndex={-1} className="font-heading text-lg font-bold">{t(expired ? 'last_conditions' : 'current_conditions')}</h2>
             <p className="mt-1 text-sm">{t('modeled_conditions')} <time dateTime={current.time}>{times.instant(current.time)}</time></p>
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -71,7 +71,7 @@ function CurrentWeather({ current, location, times }: { current: WeatherForecast
           <p className="flex items-start gap-2 text-sm font-semibold wrap-anywhere"><Icon name="pin" className="size-4" />{locationDisplay(location)}</p>
         </div>
       </Card>
-      <Card surface="glass" className="weather-current-readings" header={<h3 className="text-base font-bold">{t('current_weather_readings')}</h3>}>
+      <Card surface="glass" className="weather-current-readings" header={<h3 className="text-base font-bold">{t(expired ? 'last_weather_readings' : 'current_weather_readings')}</h3>}>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
           <Reading label={t('feels_like')} value={formatMetric(current.apparent_temperature_c, '°C')} />
           <Reading label={t('relative_humidity')} value={formatMetric(current.relative_humidity_percent, '%')} />
@@ -171,13 +171,14 @@ function SelectedForecast({ location, farmCrops }: { location: SelectedLocation;
   const times = forecast ? forecastTimes(forecast.timezone, locale) : undefined
   const expired = useForecastExpired(forecast?.cache.expires_at)
   const sections = [
-    ...(forecast ? [['current-weather-title', 'current_conditions'], ['hourly-weather-title', 'hourly_forecast'], ['daily-weather-title', 'seven_day_forecast']] : []),
+    ...(forecast ? [['current-weather-title', expired ? 'last_conditions' : 'current_conditions'], ['hourly-weather-title', 'hourly_forecast'], ['daily-weather-title', 'seven_day_forecast']] : []),
     ['weather-risks', 'extreme_weather_risk_indicators'],
     ['weather-farm-work', 'farming_activity_planner'],
     ['weather-advisories', 'smart_farming_advisories'],
     ...(forecast ? [['weather-measurements', 'forecast_measurements'], ['weather-source-title', 'source_and_freshness']] : []),
   ]
   const hours = forecast?.hourly.slice(0, window)
+  const sharedCooldown = state.status === 'error' ? state.error : undefined
   return <>
     <nav aria-label={t('weather_section_links')} className="flex flex-wrap gap-x-4 border-y border-line px-1">
       {sections.map(([id, label]) => <Link key={id} to={{ hash: '#' + id }}
@@ -190,12 +191,12 @@ function SelectedForecast({ location, farmCrops }: { location: SelectedLocation;
       <Button className="mt-2" size="sm" variant="outline" onClick={refresh}>{t('refresh_forecast')}</Button>
     </Alert>}
     {forecast && times && hours && <>
-      <CurrentWeather current={forecast.current} location={location} times={times} />
+      <CurrentWeather current={forecast.current} location={location} times={times} expired={expired} />
       <HourlyForecast hours={hours} times={times} window={window} onWindow={setWindow} />
       <DailyForecast days={forecast.daily} times={times} today={expired ? undefined : times.localDate(new Date())} />
     </>}
-    <WeatherIntelligence latitude={latitude} longitude={longitude} forecastRetrievedAt={forecastRetrievedAt} farmCrops={farmCrops} />
-    <WeatherAdvisories latitude={latitude} longitude={longitude} forecastRetrievedAt={forecastRetrievedAt} />
+    <WeatherIntelligence latitude={latitude} longitude={longitude} forecastRetrievedAt={forecastRetrievedAt} farmCrops={farmCrops} sharedCooldown={sharedCooldown} />
+    <WeatherAdvisories latitude={latitude} longitude={longitude} forecastRetrievedAt={forecastRetrievedAt} sharedCooldown={sharedCooldown} />
     {forecast && times && hours && <>
       <WeatherAnalysis data={forecast} times={times} hours={hours} />
       <ForecastSource data={forecast} times={times} />

@@ -186,17 +186,26 @@ def _normalize(payload: object, retrieved_at: datetime) -> ProviderForecast:
     return ProviderForecast(grid, zone, days[0], retrieved_at, current, hourly, tuple(daily))
 
 
-def _retry_delay(value: str | None) -> int:
-    if value is None:
-        return 60
-    if value.isascii() and value.isdecimal() and len(value) <= 10:
-        return min(86_400, max(1, int(value)))
-    try:
-        retry_at = parsedate_to_datetime(value)
-        if retry_at.tzinfo is not None:
-            return min(86_400, max(1, ceil((retry_at - datetime.now(timezone.utc)).total_seconds())))
-    except (ValueError, OverflowError):
-        pass
+def _retry_delay(value: str | None, reset_at: str | None = None) -> int:
+    now = datetime.now(timezone.utc)
+    if value is not None:
+        value = value.strip()
+        if value.isascii() and value.isdecimal() and len(value) <= 10:
+            return min(86_400, max(1, int(value)))
+        try:
+            retry_at = parsedate_to_datetime(value)
+            if retry_at.tzinfo is not None:
+                return min(86_400, max(1, ceil((retry_at - now).total_seconds())))
+        except (ValueError, OverflowError):
+            pass
+    # Open-Meteo supplies an absolute Unix reset time for quota errors. If
+    # an intermediary loses Retry-After, retain the provider's valid deadline.
+    if reset_at is not None:
+        reset_at = reset_at.strip()
+        if reset_at.isascii() and reset_at.isdecimal() and len(reset_at) <= 12:
+            remaining = ceil(int(reset_at) - now.timestamp())
+            if 0 <= remaining <= 86_400:
+                return max(1, remaining)
     return 60
 
 
@@ -208,7 +217,8 @@ async def request_provider_json(
             async with client.stream("GET", url, params=params) as response:
                 retry_after = response.headers.get("Retry-After")
                 if response.status_code == 429 or (response.status_code == 503 and retry_after):
-                    delay = _retry_delay(retry_after)
+                    reset_at = response.headers.get("X-RateLimit-Reset") if response.status_code == 429 else None
+                    delay = _retry_delay(retry_after, reset_at)
                     raise HTTPException(response.status_code, headers={"Retry-After": str(delay)})
                 response.raise_for_status()
                 if response.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":

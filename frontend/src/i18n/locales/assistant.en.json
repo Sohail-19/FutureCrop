@@ -50,7 +50,7 @@
   "source_review_notice": "Some references need a fresh check. See Sources before relying on this guidance.",
   "retry": "Retry",
   "quota": "Too many requests in a short time. Wait before sending another question.",
-  "auth_server_unconfigured": "The backend needs its Firebase Admin credentials to verify your sign-in. Your chat and draft have been kept.",
+  "auth_server_unconfigured": "Sign-in verification is not configured. Ask the project owner to check the account service. Your chat and draft have been kept.",
   "auth_server_unavailable": "Firebase could not verify your sign-in right now. Retry in a moment.",
   "provider_configuration": "The assistant’s AI provider configuration needs attention. Your question is still in the composer.",
   "provider_unavailable": "The assistant’s AI provider is temporarily unavailable. Your question is still in the composer.",

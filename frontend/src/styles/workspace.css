@@ -77,8 +77,8 @@ html:has(.workspace-shell) {
   }
 
   .dashboard-hero-title {
-    max-inline-size: 16ch;
-    font-size: clamp(1.85rem, 5.4vw, 3.5rem);
+    max-inline-size: 19ch;
+    font-size: clamp(1.8rem, 4.8vw, 3rem);
     text-wrap: balance;
   }
 
@@ -100,8 +100,8 @@ html:has(.workspace-shell) {
   }
 
   @media (min-width: 48rem) {
-    .dashboard-hero-title { font-size: clamp(2.15rem, 4.45vw, 3.5rem); }
-    .dashboard-hero-art { min-block-size: 14rem; }
+    .dashboard-hero-title { font-size: clamp(2rem, 3.8vw, 3rem); }
+    .dashboard-hero-art { min-block-size: 12rem; }
 
     .dashboard-hero-art::after {
       position: absolute;
@@ -133,65 +133,75 @@ html:has(.workspace-shell) {
   }
 
   .shared-module-intro {
-    margin-block: .5rem 1rem;
+    margin-block: .25rem .85rem;
   }
 
   .module-intro-header {
     display: grid;
-    grid-template-columns: 2.25rem minmax(0, 1fr);
-    gap: .25rem .65rem;
-    align-items: center;
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    gap: .4rem .75rem;
+    align-items: start;
   }
 
   .module-intro-icon {
     display: grid;
     place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 2.5rem;
+    height: 2.5rem;
     border-radius: var(--radius-control);
   }
 
-  .module-intro-copy { display: contents; }
+  .module-intro-copy { min-width: 0; }
 
   .module-intro-copy h1 {
-    font-size: clamp(1.25rem, 3vw, 2.65rem);
-    line-height: 1.15;
+    font-size: clamp(1.35rem, 2.65vw, 2.25rem);
+    line-height: 1.2;
+    text-wrap: balance;
   }
 
   .module-intro-copy p {
-    grid-column: 1 / -1;
-    max-width: 36rem;
-    font-size: clamp(.8125rem, 1.3vw, 1rem);
+    max-width: 52rem;
+    margin-top: .3rem;
+    font-size: clamp(.875rem, 1.25vw, 1rem);
     line-height: 1.45;
   }
 
   .module-intro-status {
-    grid-column: 1 / -1;
+    grid-column: 2;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: .35rem .6rem;
+    gap: .35rem;
   }
 
   .module-intro-summary {
-    margin-top: .5rem;
-    padding-top: .45rem;
+    margin-top: .65rem;
+    padding-top: .55rem;
     font-size: .875rem;
     line-height: 1.45;
   }
 
-  @media (min-width: 48rem) {
-    .module-intro-header {
-      grid-template-columns: minmax(0, 1fr) auto;
-      row-gap: .4rem;
-      align-items: start;
-    }
+  @media (min-width: 64rem) {
+    .module-intro-header { grid-template-columns: 2.5rem minmax(0, 1fr) auto; }
+    .module-intro-status { grid-column: 3; justify-content: flex-end; }
+  }
 
-    .module-intro-icon { grid-column: 1 / -1; }
-    .module-intro-copy { display: block; }
-    .module-intro-copy p { margin-top: .25rem; }
-    .module-intro-status { grid-column: 2; justify-content: flex-end; }
-    .module-intro-summary { margin-top: .6rem; padding-top: .55rem; }
+  .module-bento {
+    display: grid;
+    gap: .85rem;
+  }
+
+  @media (min-width: 48rem) {
+    .module-bento {
+      display: block;
+      columns: 2;
+      column-gap: 1rem;
+    }
+    .module-bento > li {
+      break-inside: avoid;
+      margin-block-end: 1rem;
+    }
+    .module-bento > .module-featured { column-span: all; }
   }
 
   .module-card:focus-within {

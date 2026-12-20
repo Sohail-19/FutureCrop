@@ -228,6 +228,7 @@
   "soil_additional_unclassified": "Confirm the laboratory source, unit and analytical method before interpreting this reading.",
   "soil_ec_meaning": "Electrical conductivity indicates soluble salts. Excess salts can impair germination and sensitive crops. Ask the lab for a method-specific local range.",
   "soil_oc_meaning": "Organic carbon can indicate nitrogen availability. Ask the lab for a local interpretation for this method; carbon alone cannot determine nitrogen supply or fertilizer quantity.",
+  "soil_reading_scope": "N, P, K, EC and organic carbon",
   "soil_nutrients_optional": "Laboratory soil readings (optional)",
   "soil_nutrient_help": "Enter the laboratory value as reported. The reference bands require available elemental nutrients in kg/ha with the matching extraction method. Different units and oxide equivalents are kept as reported.",
   "soil_reading": "{{property}} reading",

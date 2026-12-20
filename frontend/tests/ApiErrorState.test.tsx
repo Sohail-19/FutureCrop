@@ -75,3 +75,18 @@ test.each([
   expect(screen.getByRole('status')).toHaveTextContent(message)
   expect(screen.getByRole('button', { name: 'Retry' })).toBeDisabled()
 })
+
+
+test('matching shared provider cooldown has one retry time and keeps both manual retry actions bounded', async () => {
+  await i18n.changeLanguage('en')
+  const error = responseError(429, { providerError: 'provider-rate-limit', retryAfterSeconds: 30 })
+  const retry = vi.fn()
+  render(<>
+    <ApiErrorState heading="Forecast unavailable" error={error} onRetry={retry} retryLabel="Retry forecast" />
+    <ApiErrorState heading="Advisory unavailable" error={error} sharedCooldown={error} onRetry={retry} retryLabel="Retry advisory" />
+  </>)
+  expect(screen.getByText('This section shares the forecast cooldown.')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Retry advisory' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Retry forecast' })).toBeDisabled()
+  expect(retry).not.toHaveBeenCalled()
+})

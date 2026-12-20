@@ -142,7 +142,7 @@ test('saved farm weather requires selection and clears on sign-out', async ({ pa
   await expect(saved).toBeVisible()
   expect(requests).toEqual(['farm'])
   await saved.click()
-  const current = page.getByRole('region', { name: 'Current conditions' })
+  const current = page.getByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })
   await expect(current).toContainText('Demo Village')
   const advisories = page.getByRole('region', { name: 'Smart Farming Advisories' })
   await expect(advisories.getByRole('heading', { name: 'Irrigation' })).toBeVisible()

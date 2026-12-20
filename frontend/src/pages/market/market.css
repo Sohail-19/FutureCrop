@@ -54,12 +54,12 @@
   border-collapse: collapse;
   font-size: .875rem;
   text-align: start;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .market-table th,
 .market-table td {
-  padding: .65rem .35rem;
+  padding: .55rem .5rem;
   border-bottom: 1px solid var(--fc-line);
   text-align: start;
   vertical-align: top;
@@ -67,7 +67,13 @@
 
 .market-table thead {
   color: var(--fc-muted);
+  background: var(--fc-elevated);
+  line-height: 1.35;
+  word-break: normal;
 }
+
+.market-daily-table { min-width: 44rem; }
+.market-table :is(th, td) time { white-space: nowrap; }
 
 .market-table tbody th > span {
   display: block;
@@ -147,7 +153,7 @@
 }
 
 .market-history-table {
-  table-layout: fixed;
+  min-inline-size: 25rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -257,3 +263,6 @@
     flex-wrap: wrap;
   }
 }
+
+.market-detail > div { padding: 1rem; }
+.market-history-table :is(th, td):not(:first-child) { white-space: nowrap; }

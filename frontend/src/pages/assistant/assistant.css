@@ -78,9 +78,9 @@
     .assistant-frame {
       display: grid;
       grid-template-columns: minmax(0, 1fr) clamp(16rem, 29%, 22rem);
-      min-block-size: min(39rem, calc(100dvh - 8rem));
     }
 
+    .assistant-frame[data-active] { min-block-size: min(36rem, calc(100dvh - var(--workspace-header-height) - 2rem)); }
     .assistant-workspace { grid-column: 1; grid-row: 1; }
     .assistant-right { grid-column: 2; grid-row: 1; border-inline-start: 1px solid var(--fc-line); }
     .assistant-thread { margin-block-end: auto; }
@@ -97,3 +97,10 @@
   .assistant-welcome h2 { font-size: 1.125rem; line-height: 1.25; }
   .assistant-welcome p { font-size: .8125rem; line-height: 1.4; }
 }
+
+.assistant-toolbar { border-block-end: 1px solid var(--fc-line); padding-block-end: .55rem; }
+.assistant-thread article { max-inline-size: 78ch; }
+.assistant-thread article p { text-wrap: pretty; }
+.assistant-thread article details > summary { display: list-item; }
+.assistant-composer-dock[data-thread='active'] { border-block-start: 1px solid var(--fc-line); }
+.assistant-voice-controls { border-radius: var(--radius-control); background: var(--fc-elevated); }

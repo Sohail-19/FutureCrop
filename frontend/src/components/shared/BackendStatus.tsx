@@ -32,7 +32,11 @@ export function BackendStatus({ className, request }: {
             {waiting && <p className="mt-1 text-xs">{t('api_retry_after', {
               time: new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'medium' }).format(retryAt),
             })}</p>}
-            <ApiErrorReference error={state.error} />
+            <details className="mt-1 text-xs">
+              <summary className="cursor-pointer rounded-control text-action-ink">{t('backend_diagnostics')}</summary>
+              <p>{t('api_error_' + state.error.code.toLowerCase(), { defaultValue: t('api_error_default') })}</p>
+              <ApiErrorReference error={state.error} />
+            </details>
           </>
         )}
       </div>

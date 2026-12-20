@@ -418,7 +418,7 @@ test('reports a missing Firebase Admin setup for both history and generation whi
   })
   fixtures(async () => authDenied(), assistantAvailability, authDenied)
   render(page())
-  const notice = /backend needs its Firebase Admin credentials/
+  const notice = /Sign-in verification is not configured/
   expect(await screen.findByText(notice)).toBeVisible()
   expect(screen.getByRole('button', { name: 'New saved chat' })).toBeDisabled()
   const composer = await compose()

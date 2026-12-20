@@ -21,6 +21,8 @@ def test_readiness(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ready"}
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["x-content-type-options"] == "nosniff"
 
 
 @pytest.mark.parametrize(
@@ -71,3 +73,19 @@ def test_unknown_endpoint(client: TestClient) -> None:
         "message": "The requested resource was not found.",
         "request_id": response.headers["x-request-id"],
     }}
+
+
+def test_production_access_logs_are_disabled_and_restored():
+    import logging
+    from app.core.config import Settings
+    from app.factory import create_app
+    logger = logging.getLogger("uvicorn.access")
+    previous = logger.disabled
+    config = Settings(_env_file=None, environment="production", cors_origins=("https://futurecrop.test",))
+    with TestClient(create_app(config), base_url="https://futurecrop.test") as client:
+        assert logger.disabled
+        response = client.get("/api/v1/unknown")
+        assert response.status_code == 404
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["x-content-type-options"] == "nosniff"
+    assert logger.disabled == previous

@@ -1,14 +1,22 @@
 import { useLocale } from '../../i18n/useLocale'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import type { DailyConditions, HourlyConditions, WeatherForecast } from '../../api/weather'
 import { Icon } from '../../components/Icon'
 import type { IconName } from '../../components/Icon'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Select } from '../../components/ui/Select'
-import { ForecastChart } from './ForecastChart'
+import { Skeleton } from '../../components/ui/Skeleton'
 import type { ChartSeries } from './ForecastChart'
 import { completeTotal, forecastTimes, formatMetric, formatWindFrom, weatherNumber } from './weatherFormatting'
+
+const LazyForecastChart = lazy(() => import('./ForecastChart').then(({ ForecastChart }) => ({ default: ForecastChart })))
+
+function ForecastChart(props: ChartSeries) {
+  return <Suspense fallback={<Skeleton className="weather-chart mt-3 w-full" />}>
+    <LazyForecastChart {...props} />
+  </Suspense>
+}
 
 type Times = ReturnType<typeof forecastTimes>
 type HourMetric = Exclude<keyof HourlyConditions, 'time'>

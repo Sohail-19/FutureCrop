@@ -4,7 +4,7 @@ import { isCoordinates } from '../../api/weather'
 import type { Coordinates, LocationSearch } from '../../api/weather'
 import type { SelectedLocation } from './LocationSelector'
 import type { WeatherFarmRequest } from './SavedFarmLocation'
-import { savedFarmLocation } from './weatherFormatting'
+import { savedFarmLocation } from './locationPresentation'
 import type { createSelectedWeatherReads } from './useSelectedWeatherRead'
 
 export const weatherLocationSessionKey = 'futurecrop.weather-location.v1'

@@ -127,11 +127,14 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
     const form = dock.current
     if (!form || typeof ResizeObserver === 'undefined') return
     const workspace = form.parentElement
-    const observer = new ResizeObserver(() => {
-      workspace?.style.setProperty('--assistant-dock-height', form.offsetHeight + 'px')
-    })
+    const measure = () => workspace?.style.setProperty('--assistant-dock-height', form.offsetHeight + 'px')
+    measure()
+    const observer = new ResizeObserver(measure)
     observer.observe(form)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      workspace?.style.removeProperty('--assistant-dock-height')
+    }
   }, [])
 
   useLayoutEffect(() => {
@@ -353,7 +356,7 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
 
   const sendLabel = notice && notice !== 'cancelled' ? t('retry_question') : t('send')
   return (
-    <div className="assistant-frame">
+    <div className="assistant-frame" data-active={turns.length > 0 || undefined}>
       <div className="border-b border-line px-3 lg:hidden">
         <Button ref={sidebarToggle} size="sm" variant="ghost" aria-controls="assistant-history" aria-expanded={sidebarOpen}
           onClick={() => sidebarOpen ? closeSidebar() : setSidebarOpen(true)}>
@@ -461,7 +464,7 @@ function AssistantConversation({ user, starterKey }: { user: AuthUser; starterKe
           <h2 className="mt-1 text-xl font-bold leading-tight sm:text-2xl">{t('welcome')}</h2>
           <p className="max-w-prose text-sm leading-relaxed text-muted">{t('welcome_note')}</p>
         </div>}
-        <div role="log" aria-label={t('workspace')} aria-live="off" className={turns.length ? 'assistant-thread space-y-5 py-4' : ''}>
+        <div role="log" aria-label={t('workspace')} aria-live="off" className={turns.length ? 'assistant-thread space-y-4 py-3' : ''}>
           {turns.map((turn, index) => (
             <div key={turn.id} ref={index === turns.length - 1 ? latestTurn : undefined} tabIndex={-1} className="grid min-w-0 gap-3">
               <div className="ms-auto max-w-[88%] rounded-panel rounded-ee-none bg-secondary-soft px-4 py-3 text-action-ink">

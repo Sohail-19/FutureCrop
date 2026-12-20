@@ -84,7 +84,7 @@ test('the working route retains live planned metadata and waits for a selected l
   vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { geolocation: { getCurrentPosition: locate } }))
   const requests = mockWeather()
   renderWeather()
-  expect(await screen.findByText('23 planned features')).toBeVisible()
+  expect(await screen.findByText('Tools available', { exact: true })).toBeVisible()
   expect(screen.getByRole('heading', { name: 'Select a location to see the forecast' })).toBeVisible()
   expect(requests).toHaveBeenCalledOnce()
   expect(locate).not.toHaveBeenCalled()
@@ -128,7 +128,7 @@ test('keyboard selection of an ambiguous location loads and attributes the corre
   await user.tab()
   expect(result).toHaveFocus()
   await user.keyboard('{Enter}')
-  const current = await screen.findByRole('region', { name: 'Current conditions' })
+  const current = await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })
   expect(within(current).getByText('31 °C')).toBeVisible()
   expect(within(current).getByText('Partly cloudy · Day')).toBeVisible()
   expect(within(current).getByText('0 mm')).toBeVisible()
@@ -136,7 +136,7 @@ test('keyboard selection of an ambiguous location loads and attributes the corre
   expect(screen.getByRole('link', { name: 'GeoNames' })).toBeVisible()
   expect(screen.getByText('Cached · 32s old at request')).toBeVisible()
   const hourly = screen.getByRole('region', { name: 'Hourly forecast' })
-  const disclosure = within(hourly).getByText('View temperature data table')
+  const disclosure = await within(hourly).findByText('View temperature data table')
   expect(disclosure.closest('details')).not.toHaveAttribute('open')
   await user.click(disclosure)
   expect(disclosure.closest('details')).toHaveAttribute('open')
@@ -189,7 +189,7 @@ test('manual entry validates both fields and sends zero and negative values unch
   fireEvent.change(screen.getByRole('textbox', { name: 'Latitude' }), { target: { value: '0' } })
   fireEvent.change(screen.getByRole('textbox', { name: 'Longitude' }), { target: { value: '-85.13' } })
   await user.click(screen.getByRole('button', { name: 'Use coordinates' }))
-  expect(await screen.findByRole('region', { name: 'Current conditions' })).toBeVisible()
+  expect(await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })).toBeVisible()
   expect(within(screen.getByRole('region', { name: 'Choose a location' })).getByText('Selected coordinates')).toHaveFocus()
   const query = new URL(requests.mock.calls.find(([request]) => request.url.includes('/weather/forecast'))![0].url).searchParams
   expect(query.get('latitude')).toBe('0')
@@ -217,7 +217,7 @@ test('changing location cancels an older forecast, retries the new request and r
   expect(started[0].signal.aborted).toBe(true)
   expect(await screen.findByText('Weather forecast unavailable')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Retry forecast' }))
-  const current = await screen.findByRole('region', { name: 'Current conditions' })
+  const current = await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })
   await act(async () => { old.resolve(jsonResponse(forecastFixture({ latitude: 10, longitude: 80 }, 99))) })
   expect(within(current).getAllByText('Unavailable')).toHaveLength(3)
   expect(screen.queryByText('99 °C')).not.toBeInTheDocument()
@@ -279,7 +279,7 @@ test('device name lookup requires opt-in, omits credentials and uses the origina
   await user.click(screen.getByRole('switch', { name: 'Dark mode' }))
   expect(fetch.mock.calls.filter(([entry]) => entry.url.startsWith(provider))).toHaveLength(1)
   await act(async () => lookup.resolve(jsonResponse(reverseLocationFixture)))
-  expect(within(await screen.findByRole('region', { name: 'Current conditions' })).getByText('Fixture village')).toBeVisible()
+  expect(within(await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })).getByText('Fixture village')).toBeVisible()
   const forecast = fetch.mock.calls.find(([entry]) => entry.url.includes('/forecast'))?.[0]
   expect(new URL(forecast!.url).search).toBe('?latitude=25.594145&longitude=85.137618')
 })
@@ -291,7 +291,7 @@ test('choosing coordinates only requests a forecast without looking up a name', 
   renderWeather()
   await user.click(screen.getByRole('button', { name: 'Use my location' }))
   await user.click(screen.getByRole('button', { name: 'Use coordinates only' }))
-  expect(await screen.findByRole('region', { name: 'Current conditions' })).toHaveTextContent('Current location')
+  expect(await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })).toHaveTextContent('Current location')
   expect(fetch.mock.calls.some(([request]) => request.url.startsWith(provider))).toBe(false)
   expect(screen.queryByText(nameUnavailable)).not.toBeInTheDocument()
 })
@@ -303,7 +303,7 @@ test('naming an already-selected GPS location keeps forecast and advisory reques
   renderWeather()
   await user.click(screen.getByRole('button', { name: 'Use my location' }))
   await user.click(screen.getByRole('button', { name: 'Use coordinates only' }))
-  const current = await screen.findByRole('region', { name: 'Current conditions' })
+  const current = await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })
   expect(current).toHaveTextContent('Current location')
   expect(await screen.findByRole('list', { name: 'Activity advisories' })).toBeVisible()
 
@@ -344,7 +344,7 @@ test.each([
   await requestDeviceName(user)
   expect(await screen.findByText(nameUnavailable)).toBeVisible()
   expect(screen.getByText(message)).toBeVisible()
-  expect(await screen.findByRole('region', { name: 'Current conditions' })).toHaveTextContent('Current location')
+  expect(await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })).toHaveTextContent('Current location')
   expect(screen.queryByText(/Fixture village|harmless-private-fixture-value/)).not.toBeInTheDocument()
 })
 
@@ -370,7 +370,7 @@ test('the lookup times out while reading the body and still uses the device coor
   expect(request?.signal.aborted).toBe(true)
   expect(screen.getByText(nameUnavailable)).toBeVisible()
   expect(screen.getByText('The BigDataCloud lookup timed out.')).toBeVisible()
-  expect(screen.getByRole('region', { name: 'Current conditions' })).toHaveTextContent('Current location')
+  expect(screen.getByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })).toHaveTextContent('Current location')
 })
 
 test.each(['Cancel device location', 'Use coordinates now', 'Use saved farm location'])(
@@ -394,7 +394,7 @@ test.each(['Cancel device location', 'Use coordinates now', 'Use saved farm loca
       expect(screen.getByRole('button', { name: 'Use my location' })).toHaveFocus()
       expect(fetch.mock.calls.some(([request]) => request.url.includes('/forecast'))).toBe(false)
     } else {
-      expect(await screen.findByRole('region', { name: 'Current conditions' }))
+      expect(await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ }))
         .toHaveTextContent(action === 'Use coordinates now' ? 'Current location' : 'Demo Village')
     }
   },
@@ -414,7 +414,7 @@ test('forecast rejects invalid metadata or coordinates that disagree with the re
   expect(await screen.findByText('The backend returned an unexpected response. Try again.')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Retry forecast' }))
   expect(await screen.findByText('The backend returned an unexpected response. Try again.')).toBeVisible()
-  expect(screen.queryByRole('region', { name: 'Current conditions' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })).not.toBeInTheDocument()
 })
 
 test('weather interpretation follows forecast timezones and distinguishes null from zero', () => {
@@ -441,7 +441,7 @@ test('dashboard shows modeled conditions and all local daily readings with sourc
     ? Promise.resolve(jsonResponse(weatherDashboardFixture({ latitude: 25, longitude: 80 }))) : undefined)
   renderWeather()
   await enterCoordinates(user, '25', '80')
-  const current = within(await screen.findByRole('region', { name: 'Current conditions' }))
+  const current = within(await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ }))
   expect(current.getByText('Partly cloudy · Night')).toBeVisible()
   expect(current.getByText(/16 Jul.*5:15/)).toBeVisible()
   const daily = within(within(screen.getByRole('list', { name: 'Daily forecast entries' })).getAllByRole('listitem')[0])
@@ -510,7 +510,7 @@ test('uses a validated farm only on selection and keeps the choice during theme 
   expect(fetch.mock.calls.filter(([request]) => request.url.includes('/forecast'))).toHaveLength(0)
   expect(gps).not.toHaveBeenCalled()
   await user.click(saved)
-  const current = within(await screen.findByRole('region', { name: 'Current conditions' }))
+  const current = within(await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ }))
   expect(current.getByText('Demo Village')).toBeVisible()
   const forecast = fetch.mock.calls.find(([request]) => request.url.includes('/forecast'))?.[0]
   expect(forecast?.url).toContain('latitude=25.59&longitude=85.13')
@@ -521,7 +521,7 @@ test('uses a validated farm only on selection and keeps the choice during theme 
   expect(fetch).toHaveBeenCalledTimes(requestsBeforeTheme)
   await user.click(screen.getByRole('button', { name: 'Change location' }))
   await enterCoordinates(user, '21', '75')
-  expect(within(await screen.findByRole('region', { name: 'Current conditions' })).getByText('Selected coordinates')).toBeVisible()
+  expect(within(await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })).getByText('Selected coordinates')).toBeVisible()
   expect(fetch.mock.calls.filter(([request]) => request.url.includes('/farm'))).toHaveLength(1)
 })
 
@@ -581,7 +581,7 @@ test('sign-out aborts a saved forecast and clears every preceding selection for 
   })
   const view = renderWeather(farmer)
   await enterCoordinates(user, '21', '75')
-  expect(within(await screen.findByRole('region', { name: 'Current conditions' })).getByText('Selected coordinates')).toBeVisible()
+  expect(within(await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })).getByText('Selected coordinates')).toBeVisible()
   await user.click(await screen.findByRole('button', { name: 'Use saved farm location' }))
   await waitFor(() => expect(fetch.mock.calls.find(([entry]) => entry.url.includes('latitude=25.59'))).toBeTruthy())
   const prior = fetch.mock.calls.find(([entry]) => entry.url.includes('latitude=25.59'))?.[0]
@@ -604,7 +604,7 @@ test('a restored farm reference waits for sign-in, reads current coordinates and
   const forecasts = () => fetch.mock.calls.map(([request]) => request.url).filter((url) => url.includes('/forecast?'))
   const first = renderWeather(farmer)
   await user.click(await screen.findByRole('button', { name: 'Use saved farm location' }))
-  await screen.findByRole('region', { name: 'Current conditions' })
+  await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })
   expect(JSON.parse(sessionStorage.getItem(weatherLocationSessionKey)!)).toEqual({ owner: farmer.uid, choice: { kind: 'farm' } })
   first.unmount()
   profile = { ...sampleFarm, locality: 'Updated village', coordinates: { latitude: 26, longitude: 86 } }
@@ -612,7 +612,7 @@ test('a restored farm reference waits for sign-in, reads current coordinates and
   expect(screen.getByText('Restoring forecast location…')).toBeVisible()
   expect(forecasts()).toHaveLength(1)
   second.changeUser(farmer)
-  expect(within(await screen.findByRole('region', { name: 'Current conditions' })).getByText('Updated village')).toBeVisible()
+  expect(within(await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })).getByText('Updated village')).toBeVisible()
   expect(forecasts()[1]).toContain('latitude=26&longitude=86')
   second.unmount()
   profile = { ...sampleFarm, coordinates: null }
@@ -634,7 +634,7 @@ test('an unavailable farm lookup keeps the reference and lets retry restore it',
   expect(sessionStorage.getItem(weatherLocationSessionKey)).toBe(reference)
   expect(fetch.mock.calls.some(([request]) => request.url.includes('/forecast?'))).toBe(false)
   await user.click(screen.getByRole('button', { name: 'Retry farm profile' }))
-  expect(within(await screen.findByRole('region', { name: 'Current conditions' })).getByText('Demo Village')).toBeVisible()
+  expect(within(await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })).getByText('Demo Village')).toBeVisible()
 })
 
 test('GPS reload restores only the original coordinates and makes no repeat permission or name lookup request', async () => {
@@ -644,14 +644,14 @@ test('GPS reload restores only the original coordinates and makes no repeat perm
     url.pathname.endsWith('/farm') ? Promise.resolve(jsonResponse(null)) : undefined)
   const first = renderWeather(farmer)
   await requestDeviceName(user)
-  expect(within(await screen.findByRole('region', { name: 'Current conditions' })).getByText('Fixture village')).toBeVisible()
+  expect(within(await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })).getByText('Fixture village')).toBeVisible()
   expect(JSON.parse(sessionStorage.getItem(weatherLocationSessionKey)!)).toEqual({
     owner: farmer.uid, choice: { kind: 'device', coordinates: deviceCoordinates },
   })
   expect(localStorage.getItem(weatherLocationSessionKey)).toBeNull()
   first.unmount()
   renderWeather(farmer)
-  expect(within(await screen.findByRole('region', { name: 'Current conditions' })).getByText('Last device location')).toBeVisible()
+  expect(within(await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })).getByText('Last device location')).toBeVisible()
   expect(locate).toHaveBeenCalledOnce()
   expect(fetch.mock.calls.filter(([request]) => request.url.startsWith(provider))).toHaveLength(1)
   expect(fetch.mock.calls.filter(([request]) => request.url.includes('/forecast?')).map(([request]) => new URL(request.url).search))
@@ -663,14 +663,14 @@ test('only the latest explicitly selected search result is restored and clearing
   const fetch = mockWeather()
   const first = renderWeather()
   await enterCoordinates(user, '21', '75')
-  await screen.findByRole('region', { name: 'Current conditions' })
+  await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })
   await user.click(screen.getByRole('button', { name: 'Change location' }))
   await user.type(screen.getByRole('searchbox', { name: searchName }), 'Example')
   await user.click(await screen.findByRole('button', { name: /Example Town, Example District, Bihar, India/ }))
-  expect(within(await screen.findByRole('region', { name: 'Current conditions' })).getByText('Example Town')).toBeVisible()
+  expect(within(await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })).getByText('Example Town')).toBeVisible()
   first.unmount()
   const second = renderWeather()
-  expect(within(await screen.findByRole('region', { name: 'Current conditions' })).getByText('Example Town')).toBeVisible()
+  expect(within(await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })).getByText('Example Town')).toBeVisible()
   expect(screen.getByRole('link', { name: 'GeoNames' })).toHaveAttribute('href', 'https://www.geonames.org/')
   expect(fetch.mock.calls.filter(([request]) => request.url.includes('/locations?'))).toHaveLength(1)
   await user.click(screen.getByRole('button', { name: 'Clear forecast location' }))
@@ -708,7 +708,7 @@ test('malformed storage is discarded and blocked storage still allows a location
     setItem: () => { throw new Error('blocked') }, removeItem: () => { throw new Error('blocked') } })
   renderWeather()
   await enterCoordinates(user, '21', '75')
-  expect(within(await screen.findByRole('region', { name: 'Current conditions' })).getByText('Selected coordinates')).toBeVisible()
+  expect(within(await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })).getByText('Selected coordinates')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Clear forecast location' }))
   expect(screen.getByRole('heading', { name: 'Select a location to see the forecast' })).toBeVisible()
 })
@@ -741,7 +741,7 @@ test('renders the five advisory cards with forecast evidence, rule thresholds an
   expect(detail.getByText(/at least 5 mm/)).toBeVisible()
   expect(detail.getByText(/Missing forecast evidence/)).toBeVisible()
   expect(detail.getByRole('link', { name: 'Fixture guidance source' })).toHaveAttribute('href', 'https://guidance.example.test/')
-  await screen.findByRole('region', { name: 'Current conditions' })
+  await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })
   expect(region.queryByText('Advisories use a different forecast snapshot')).not.toBeInTheDocument()
   await user.click(screen.getByRole('switch', { name: 'Dark mode' }))
   expect(detail.getByText('5 mm', { exact: true })).toBeVisible()
@@ -759,7 +759,7 @@ test('advisory failure and retry do not affect the forecast and a different snap
   })
   renderWeather()
   await enterCoordinates(user, '25', '80')
-  expect(await screen.findByRole('region', { name: 'Current conditions' })).toBeVisible()
+  expect(await screen.findByRole('region', { name: /^(Current conditions|Last retrieved conditions)$/ })).toBeVisible()
   expect(screen.getByText('Loading farming advisories…')).toBeVisible()
   await act(async () => first.resolve(jsonResponse(errorEnvelope('BAD_GATEWAY'), { status: 502 })))
   expect(await screen.findByText('Farming advisories unavailable')).toBeVisible()
@@ -819,7 +819,7 @@ test('advanced panels show ranked windows, crop stages and forecast-only hazards
     '#current-weather-title', '#hourly-weather-title', '#daily-weather-title', '#weather-risks',
     '#weather-farm-work', '#weather-advisories', '#weather-measurements', '#weather-source-title',
   ])
-  const sectionOrder = ['Current conditions', 'Hourly forecast', 'Seven-day forecast', 'Extreme weather risk indicators',
+  const sectionOrder = ['Last retrieved conditions', 'Hourly forecast', 'Seven-day forecast', 'Extreme weather risk indicators',
     'Smart Farming Advisories', 'Forecast measurements', 'Source and freshness'].map((name) => screen.getByRole('heading', { name }))
   sectionOrder.slice(1).forEach((current, index) => {
     expect(sectionOrder[index].compareDocumentPosition(current)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)

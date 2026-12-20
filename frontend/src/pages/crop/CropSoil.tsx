@@ -196,7 +196,10 @@ export function CropSoil({ fields }: { fields: FieldSnapshot }) {
               }}
               options={phMethods.map((value) => ({ value, label: t('soil_method_' + value) }))} />
             <details ref={nutrientDetails} className="rounded-control border border-line px-3">
-              <summary className="min-h-11 cursor-pointer rounded-control py-3 font-semibold text-action-ink">{t('soil_nutrients_optional')}</summary>
+              <summary className="min-h-11 cursor-pointer rounded-control py-3 font-semibold text-action-ink">
+                {t('soil_nutrients_optional')}
+                <span className="ms-2 text-xs font-normal text-muted">{t('soil_reading_scope')}</span>
+              </summary>
               <p className="mb-3 text-sm text-muted">{t('soil_nutrient_help')}</p>
               <div className="grid gap-3 pb-3 sm:grid-cols-2 xl:grid-cols-3">
                 {nutrients.map((name) => {

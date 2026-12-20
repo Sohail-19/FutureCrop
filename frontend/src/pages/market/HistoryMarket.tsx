@@ -25,6 +25,7 @@ function ReportTable({ history }: { history: MarketHistory }) {
   return <details className="min-w-0 rounded-control border border-line bg-surface px-3 pb-2"
     open={!history.series.series.price_unit_verified || !history.series.quality.historical_visualization || undefined}>
     <summary className="min-h-11 cursor-pointer rounded-control py-3 text-sm font-bold text-action-ink">{t('history_table')}</summary>
+    <div className="max-w-full overflow-x-auto" role="region" tabIndex={0} aria-label={t('history_table')}>
     <table className="market-table market-history-table">
       <caption className="sr-only">{t('history_table')}</caption>
       <thead><tr>
@@ -36,6 +37,7 @@ function ReportTable({ history }: { history: MarketHistory }) {
         {priceColumns.map((column) => <td key={column}><PriceValue value={row[column]} /></td>)}
       </tr>)}</tbody>
     </table>
+    </div>
   </details>
 }
 

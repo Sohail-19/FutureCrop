@@ -42,6 +42,12 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     transport_loggers = [(logging.getLogger(name), logging.getLogger(name).level) for name in ("httpx", "httpcore")]
     for transport_logger, _ in transport_loggers:
         transport_logger.setLevel(logging.WARNING)
+    # Hosted start commands can omit --no-access-log. Never let production
+    # Uvicorn access records include private coordinate or search query strings.
+    access_logger = logging.getLogger("uvicorn.access")
+    previous_access_disabled = access_logger.disabled
+    if app.state.settings.environment == "production":
+        access_logger.disabled = True
     try:
         settings = app.state.settings
         with firebase_admin_app(settings.firebase_project_id,
@@ -88,6 +94,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         handler.close()
         logger.propagate = previous_propagation
         logger.setLevel(previous_level)
+        access_logger.disabled = previous_access_disabled
         for transport_logger, level in transport_loggers:
             transport_logger.setLevel(level)
 

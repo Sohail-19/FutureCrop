@@ -55,7 +55,7 @@ export function AssistantAnswer({ id, answer, reviewCitations = [], conversation
   const weatherModel = answer.tool_results?.some(({ operation, status }) =>
     operation.startsWith('weather.') && (status === 'available' || status === 'stale'))
   return (
-    <article className="grid min-w-0 gap-3 rounded-panel rounded-es-none border border-line bg-surface px-3 py-3 wrap-anywhere sm:px-5">
+    <article className="grid min-w-0 gap-3 rounded-panel rounded-es-none border border-line bg-surface px-3 py-3 shadow-panel wrap-anywhere sm:px-5">
       <header className="flex flex-wrap items-start justify-between gap-x-3">
         <p className="flex min-h-11 items-center gap-2 text-sm font-bold text-action-ink">
           <Icon name="assistant" className="size-4" />{t('assistant')}
@@ -63,7 +63,7 @@ export function AssistantAnswer({ id, answer, reviewCitations = [], conversation
         {speechReference && speech.acknowledged && <VoiceOutput id={id} speech={speech}
           onPlay={() => { onListen(); speech.play(id, speechReference) }} />}
       </header>
-      {findings.length > 0 && <section className="grid max-w-prose gap-3 text-sm leading-relaxed sm:text-base">
+      {findings.length > 0 && <section className="grid max-w-prose gap-3 text-[.9375rem] leading-relaxed sm:text-base">
         <h3 className="text-xs font-semibold text-muted">{t('module_evidence')}</h3>
         <div lang={tag} className="grid gap-3">
           {findings.map(({ lead, details, bullets }, index) => <div key={index} className="grid gap-2">
@@ -76,7 +76,7 @@ export function AssistantAnswer({ id, answer, reviewCitations = [], conversation
         </div>
         {weatherModel && <p className="text-sm text-muted">{t('modeled_weather')}</p>}
       </section>}
-      {paragraphs.length > 0 && <div className="grid max-w-prose gap-3 text-sm leading-relaxed sm:text-base">
+      {paragraphs.length > 0 && <div className="grid max-w-prose gap-3 text-[.9375rem] leading-relaxed sm:text-base">
         {findings.length > 0 && <h3 className="text-xs font-semibold text-muted">{t('assistant_guidance')}</h3>}
         <div lang={tag} className="grid gap-3 whitespace-pre-line">
           {paragraphs.map((paragraph) => answer.status === 'emergency'
@@ -102,7 +102,7 @@ export function AssistantAnswer({ id, answer, reviewCitations = [], conversation
       </ul>}
       {(reviewCitations.length > 0 || answer.citations.some((citation) => citation.review_required)) &&
         <p className="text-sm text-warning-ink">{t('source_review_notice')}</p>}
-      {(answer.citations.length > 0 || !!answer.tool_results?.length) && <details className="border-t border-line pt-1">
+      {(answer.citations.length > 0 || !!answer.tool_results?.length) && <details className="rounded-control border border-line bg-elevated px-3">
         <summary className="min-h-11 cursor-pointer rounded-control py-3 text-sm font-semibold text-action-ink">
           {t('sources')}
         </summary>
@@ -111,7 +111,7 @@ export function AssistantAnswer({ id, answer, reviewCitations = [], conversation
             <li key={citation.citation_id} className="border-b border-line pb-3 text-sm last:border-0">
               <a href={citation.url} target="_blank" rel="noreferrer"
                 className="inline-flex min-h-11 items-center gap-2 font-semibold text-action-ink underline" lang="en">
-                {citation.title}<span className="sr-only"> · {t('open_source')}</span><Icon name="forward" className="size-4" />
+                {citation.title}<span className="sr-only"> · {t('open_source')}</span><Icon name="forward" className="size-4 shrink-0" />
               </a>
               {reviewCitations.includes(citation.citation_id) && <p className="text-xs text-warning-ink">{t('citation_review')}</p>}
               <div className="grid gap-1 text-xs text-muted">

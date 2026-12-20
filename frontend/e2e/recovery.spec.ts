@@ -73,7 +73,7 @@ test('a dedicated backend process can stop and recover without reloading the Das
     await frontend.listen()
     backend = await startOwnedServer(backendServer(recoveryApi, recoveryOrigin))
     await page.goto(recoveryOrigin)
-    await expect(readiness(page)).toHaveText('Backend foundation ready')
+    await expect(readiness(page)).toHaveText('Backend ready')
     await expectRegistry(page)
 
     await backend.stop()
@@ -85,7 +85,7 @@ test('a dedicated backend process can stop and recover without reloading the Das
     }).toBe(false)
     await page.reload()
     await expect(readiness(page)).toHaveText('Unable to connect to backend')
-    await expect(dashboard(page).getByText('Live module metadata unavailable')).toBeVisible()
+    await expect(dashboard(page).getByText('Module information unavailable')).toBeVisible()
     await expect(dashboard(page).locator('dl')).toHaveCount(0)
     await expect(dashboard(page).locator('.module-link')).toHaveCount(5)
 
@@ -98,7 +98,7 @@ test('a dedicated backend process can stop and recover without reloading the Das
     await setAppearance(theme, 'dark')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await expect(readiness(page)).toHaveText('Unable to connect to backend')
-    await expect(dashboard(page).getByText('Live module metadata unavailable')).toBeVisible()
+    await expect(dashboard(page).getByText('Module information unavailable')).toBeVisible()
     await expect(dashboard(page).locator('dl')).toHaveCount(0)
     expect(themeRequests).toEqual([])
     page.off('request', recordRequest)
@@ -107,15 +107,15 @@ test('a dedicated backend process can stop and recover without reloading the Das
     await expect(page.getByText('Module status unavailable')).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Field conditions', exact: true })).toBeVisible()
     await page.getByRole('link', { name: 'Back to Dashboard' }).click()
-    await expect(dashboard(page).getByText('Live module metadata unavailable')).toBeVisible()
+    await expect(dashboard(page).getByText('Module information unavailable')).toBeVisible()
 
     await page.evaluate(() => { document.documentElement.dataset.sameDocument = 'recovery' })
     backend = await startOwnedServer(backendServer(recoveryApi, recoveryOrigin))
     await page.getByRole('button', { name: 'Retry connection' }).press('Enter')
-    await page.getByRole('button', { name: 'Retry module discovery' }).press('Enter')
-    await expect(readiness(page)).toHaveText('Backend foundation ready')
+    await page.getByRole('button', { name: 'Retry module information' }).press('Enter')
+    await expect(readiness(page)).toHaveText('Backend ready')
     await expectRegistry(page)
-    await expect(dashboard(page).getByText('Live module metadata unavailable')).toBeHidden()
+    await expect(dashboard(page).getByText('Module information unavailable')).toBeHidden()
     await expect(page.locator('html')).toHaveAttribute('data-same-document', 'recovery')
   } finally {
     try {

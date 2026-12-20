@@ -17,7 +17,7 @@ export function VoiceOutput({ id, speech, onPlay }: {
   const label = busy ? 'voice_stop' : active?.status === 'ended' ? 'voice_replay' : active?.status === 'error' && active.reason !== 'content_limit' ? 'voice_retry' : 'voice_listen_label'
   return <div className="grid justify-items-end">
     <p className="text-xs font-semibold text-muted">{t('voice_provider')}</p>
-    <div className="flex flex-wrap justify-end gap-1">
+    <div className="assistant-voice-controls flex flex-wrap justify-end gap-1 px-1">
       <Button variant="ghost" size="sm" aria-label={t(label)} title={t(label)}
         disabled={retryWait || active?.reason === 'content_limit'}
         onClick={busy ? speech.stopCurrent : onPlay}>

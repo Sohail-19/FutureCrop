@@ -89,12 +89,11 @@ export function DesignSystemShowcase() {
           <PageHeader
             title="FutureCrop"
             description="Design system for the agricultural decision support platform."
-            action={<Badge>Development preview</Badge>}
           />
         </div>
 
-        <section aria-labelledby="planned-modules" className="min-w-0">
-          <Card header={<h2 className={headingClass} id="planned-modules">Planned modules</h2>}>
+        <section aria-labelledby="showcase-modules" className="min-w-0">
+          <Card header={<h2 className={headingClass} id="showcase-modules">Modules</h2>}>
             <ul className="grid list-disc gap-1.5 text-sm ps-5 marker:text-primary">
               {moduleNavigation.map(({ id, name }) => <li key={id}>{name}</li>)}
             </ul>

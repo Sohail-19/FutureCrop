@@ -238,7 +238,7 @@ test('composer starts in view and stays accessible in a long conversation', asyn
   const composer = page.getByRole('textbox', { name: 'Your question' })
   const moduleHeader = page.getByRole('heading', { level: 1, name: 'AI Farming Assistant' })
   await expect(moduleHeader).toBeVisible()
-  await expect(page.getByText('11 planned features')).toBeVisible()
+  await expect(page.getByText('Some tools available', { exact: true })).toBeVisible()
   await expect(composer).toHaveAttribute('placeholder', 'Ask FutureCrop...')
   for (const control of [composer, page.getByRole('button', { name: 'Send question' })]) {
     await expect(control).toBeInViewport({ ratio: 1 })

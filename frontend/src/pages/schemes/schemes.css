@@ -97,3 +97,8 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, .75fr) auto;
   }
 }
+
+.scheme-summary > div { padding: .85rem 1rem; }
+.scheme-summary[data-selected] { box-shadow: inset 3px 0 var(--domain-ink, var(--fc-action-ink)); }
+.scheme-filter-grid { align-items: start; }
+.scheme-result { border-inline-start: 3px solid var(--domain-ink, var(--fc-action-ink)); }

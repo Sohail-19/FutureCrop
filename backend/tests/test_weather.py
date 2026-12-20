@@ -375,6 +375,44 @@ def test_retry_after_is_normalized_before_forwarding(weather_client, clock: Weat
     assert response.headers["Retry-After"] == str(delay)
 
 
+@pytest.mark.parametrize("retry_after", [None, PRIVATE_MARKER])
+def test_quota_reset_header_preserves_full_cooldown_when_retry_after_is_missing_or_invalid(weather_client, clock, retry_after):
+    delay = 23 * 3600
+    headers = {"X-RateLimit-Reset": str(int(clock.now.timestamp()) + delay)}
+    if retry_after is not None:
+        headers["Retry-After"] = retry_after
+    calls = []
+
+    def upstream(request):
+        calls.append(request)
+        if len(calls) == 1:
+            return httpx.Response(429, headers=headers, text=PRIVATE_MARKER)
+        return httpx.Response(200, json=fixture_forecast(clock.now))
+
+    with weather_client(upstream) as client:
+        response = client.get(PATH, params=REQUEST)
+        assert_error(response, 429, "RATE_LIMITED")
+        assert response.headers["X-Provider-Error"] == "provider-rate-limit"
+        assert response.headers["Retry-After"] == str(delay)
+        clock.advance(60)
+        blocked = client.get(ADVISORIES, params=REQUEST)
+        assert blocked.headers["Retry-After"] == str(delay - 60)
+        blocked_search = client.get("/api/v1/weather/locations", params={"q": "Patna"})
+        assert blocked_search.headers["X-Provider-Error"] == "provider-rate-limit"
+        assert len(calls) == 1
+        clock.advance(delay - 60)
+        assert client.get(PATH, params=REQUEST).is_success
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize(("retry_after", "reset_offset", "expected"), [
+    ("45", 3_600, 45), (None, -1, 60), (None, 86_401, 60), (None, 86_400, 86_400),
+])
+def test_weather_reset_header_validation(clock, retry_after, reset_offset, expected):
+    reset = str(int(clock.now.timestamp()) + reset_offset)
+    assert provider._retry_delay(retry_after, reset) == expected
+
+
 @pytest.mark.parametrize(("block", "field", "invalid"), [
     ("hourly", "temperature_2m", [19]), ("daily", "sunset", [None]),
     ("hourly_units", "temperature_2m", "°F"), ("hourly_units", "soil_moisture_0_to_1cm", "%"),

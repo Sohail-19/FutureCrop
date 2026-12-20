@@ -35,7 +35,6 @@ export function ModulePageIntro({ module, description, summary }: {
           {state.status === 'loading' && <span className="flex items-center gap-2 text-sm"><Spinner decorative /> {t('loading_module_status')}</span>}
           {state.status === 'success' && <>
             <ModuleStatusBadge status={state.data.status} />
-            <p className="text-xs font-semibold">{t('approved_feature_count', { count: state.data.planned_features })}</p>
           </>}
         </div>}
       </header>

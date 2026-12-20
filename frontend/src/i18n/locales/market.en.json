@@ -167,7 +167,7 @@
   "forecast_counts": "{{evaluated}} models evaluated historically · {{available}} currently forecastable",
   "refresh_forecast_status": "Refresh forecast status",
   "forecast_no_exact_model": "No forecast model is available for this exact series and horizon.",
-  "forecast_pick_help": "Choose a series in Historical price analysis or from the forecast registry.",
+  "forecast_pick_help": "Choose a series in Historical price analysis or from the available forecast series.",
   "history_last_report": "Latest report in the historical series",
   "last_evaluation_report": "Latest report in the evaluated dataset",
   "prediction_loading": "Loading the eligible forecast",

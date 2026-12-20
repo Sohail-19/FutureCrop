@@ -16,33 +16,33 @@ The backend foundation runs one FastAPI application in one Uvicorn process. The 
 | [backend/app/core/config.py](../backend/app/core/config.py) | Validates typed backend settings from the process environment, optional backend dotenv file, and defaults before startup. |
 | [backend/app/core/errors.py](../backend/app/core/errors.py) and [middleware.py](../backend/app/core/middleware.py) | Define safe error responses and validation issues, assign request IDs, and handle unexpected HTTP request failures. |
 
-The registry supplies module identifiers, display names, implementation status, and planned feature counts. Discovery derives its total from those entries. Status is `planned` for all five product modules and describes implementation progress independently of liveness or readiness. Future cross-module business logic will be exposed through direct, in-process service functions.
+The registry supplies module identifiers, display names, implementation status, and planned feature counts. Discovery derives its total from those entries. Weather currently reports `available`; Crop, Market, Schemes and Assistant report `partial` according to the reviewed registry. Those statuses describe module capability independently of provider connectivity. Cross-module operations reuse direct, in-process service functions. The production UI displays capability badges and keeps the 64-feature counts in the metadata contract.
 
-The backend applies an explicit CORS policy for GET requests and their preflights, with credentials disabled. The frontend reads the public `VITE_API_BASE_URL` through one typed configuration module. Vite and the browser share its validation rules, and production builds require an explicit HTTPS URL. Navigation remains usable when the API is unavailable. See [environment configuration](CONFIGURATION.md).
+The backend applies route-specific CORS methods and approved headers for public reads, assessment POSTs and authenticated history/profile operations, with credentialed CORS disabled. The frontend reads the public `VITE_API_BASE_URL` through one typed configuration module. Vite and the browser share its validation rules, and production builds require an explicit HTTPS URL. Navigation remains usable when the API is unavailable. See [environment configuration](CONFIGURATION.md).
 
 ## Implemented communication layer
 
-HTTP requests pass through correlation, CORS, and the unexpected-error boundary before reaching FastAPI's exception handlers and routes. The ordering gives CORS access to standardized error responses, including unexpected 500s, and assigns an ID even to CORS preflights handled within the application. Unexpected failures log the server-controlled request ID without exception details. Startup faults and responses already sent to the client have separate handling limits. See [API contracts](API_CONTRACTS.md).
+HTTP requests pass through correlation, CORS, and the unexpected-error boundary before reaching FastAPI's exception handlers and routes. The ordering gives CORS access to standardized error responses, including unexpected 500s, and assigns an ID even to CORS preflights handled within the application. API and health responses use no-store and nosniff headers. Unexpected failures log the server-controlled request ID without exception details. Startup faults and responses already sent to the client have separate handling limits. See [API contracts](API_CONTRACTS.md).
 
-The [frontend API layer](../frontend/src/api) uses native Fetch, a 15-second request deadline, caller cancellation, and runtime guards for the nine existing JSON routes. It preserves the configured backend base path, refuses redirects, and uses safe errors for invalid HTTP responses and transport failures.
+The [frontend API layer](../frontend/src/api) uses native Fetch, a 15-second request deadline, caller cancellation, and runtime guards for the typed JSON routes. It preserves the configured backend base path, refuses redirects, and uses safe errors for invalid HTTP responses and transport failures.
 
-The persistent header owns one point-in-time readiness check for the backend foundation. The Dashboard separately fetches discovery and joins registry counts and statuses to the navigation metadata by module ID. A module route fetches only its own status and validates that the response ID matches. The development showcase sits outside the shell and makes no backend requests.
+The persistent header performs a fresh, no-store readiness probe. Validated normal API traffic can trigger a single bounded recovery attempt. If it establishes reachability but readiness remains unverified, the header reports that distinction. The Dashboard joins capability metadata by module ID. A module route fetches only its own status and validates that the response ID matches. The development showcase sits outside the shell and makes no backend requests.
 
-The [request hook](../frontend/src/hooks/useApiRequest.ts) scopes results to the current request and attempt. It aborts on unmount, route changes that replace the request, and effect cleanup. Each error exposes manual retry for that request. Loading and failure preserve local navigation and hide live counts until a validated result arrives. Successful readiness and discovery are independent observations. There is no polling or automatic retry. See [API contracts](API_CONTRACTS.md).
+The [request hook](../frontend/src/hooks/useApiRequest.ts) scopes results to the current request and attempt. It aborts on unmount, route changes that replace the request, and effect cleanup. Each error exposes manual retry for that request. Loading and failure preserve local navigation. A validated readiness response is necessary for a ready indicator. Provider cooldowns honor Retry-After. There is no keep-alive polling or automatic provider retry from the UI. See [API contracts](API_CONTRACTS.md).
 
 ## Implemented frontend routing and layout
 
 [App.tsx](../frontend/src/App.tsx) uses React Router in Declarative Mode with `BrowserRouter`, `Routes`, and nested routes. A persistent [application layout](../frontend/src/components/layout/AppLayout.tsx) provides a sidebar, responsive header, modal mobile drawer, and main content region. The `Outlet` switches pages while keeping the shell mounted. Path changes set the document title, return the viewport to the top, and move focus to the main landmark.
 
-[Navigation metadata](../frontend/src/navigation/modules.ts) defines Dashboard and the five product paths in the approved Weather-first display order. The sidebar, drawer, and Dashboard cards use that order. The Dashboard joins API entries by ID, so the registry can retain its existing response order and remain authoritative for feature counts. The [pages directory](../frontend/src/pages) contains the Dashboard, a shared module placeholder, and the frontend catch-all.
+[Navigation metadata](../frontend/src/navigation/modules.ts) defines Dashboard and the five product paths in the approved Weather-first display order. The sidebar, drawer, and Dashboard cards use that order. The Dashboard joins API entries by ID, so the registry can retain its existing response order and remain authoritative for the approved feature contract. The [pages directory](../frontend/src/pages) contains all five implemented module workspaces, account/profile pages, Dashboard and the frontend catch-all.
 
-VF.4 applies a persistent sidebar from 1024 CSS px and a modal drawer below that threshold. The Dashboard shows live registry metadata and links to planned modules. Backend readiness in the header refers to service health. Phase 14 owns the data-rich Dashboard after the domain modules supply real data. [Design system](DESIGN_SYSTEM.md#application-layout-and-navigation)
+VF.4 applies a persistent sidebar from 1024 CSS px and a modal drawer below that threshold. The personalized Dashboard presents saved farm context, location-scoped weather, rule-based crop assessment previews, dated market reports and scheme information, plus Assistant shortcuts. Backend readiness refers to service health. [Design system](DESIGN_SYSTEM.md#application-layout-and-navigation)
 
-Vite enables `/dev/design-system` only when starting its development server. Production builds omit the route and the showcase code. Hosted deployment still needs a history fallback for nested frontend routes and separate verification of the HTTP status served for unknown URLs. See the [selected React Router routing documentation](https://reactrouter.com/7.18.7/start/declarative/routing).
+Vite enables `/dev/design-system` only when starting its development server. Production builds omit the route and the showcase code. The checked-in Vercel rewrite configuration covers supported nested SPA routes. Direct URL and refresh behavior on the deployed revision remain owner acceptance checks. See the [selected React Router routing documentation](https://reactrouter.com/7.18.7/start/declarative/routing).
 
 VF.2 adds a theme provider above the router and a same-origin pre-React bootstrap. The provider changes root appearance attributes and stores only a validated local preference in `futurecrop.theme`. Tailwind utilities read theme-aware semantic variables. Routes and backend requests stay independent of appearance. See the [implemented design system](DESIGN_SYSTEM.md) for the token roles, font provenance, and first-paint evidence.
 
-## Target system and domain boundaries
+## System and domain boundaries
 
 One React and TypeScript frontend talks to one modular FastAPI backend over typed JSON contracts. The backend is a modular monolith with five independently organized domains: Crop Intelligence, AgriWeather Intelligence, Market Intelligence, AI Farming Assistant, and Government Schemes Advisor. Each domain owns its request/response models, application services, and rules. Shared infrastructure handles configuration, token verification, request validation conventions, timeouts, caching, errors, and provider clients. Domain modules communicate through explicit service interfaces inside the process.
 
@@ -157,16 +157,16 @@ Phase 13.2 resolves context locally from bounded agricultural fields. Temporary 
 
 ## Core technology stack
 
-| Area | Target and conditions |
+| Area | Implementation and release conditions |
 |---|---|
 | Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, Recharts, i18next, and Vitest. Keep chart data available in a readable text or table form. |
 | Backend | Python 3.11 is the baseline. FastAPI, Pydantic, Pydantic Settings, HTTPX, uv, and pytest. |
-| ML and data processing | scikit-learn, pandas, and NumPy. SHAP depends on compatibility and measured resource use. XGBoost requires measured evaluation improvement and a viable serving footprint. |
-| AI | Gemini API, Retrieval-Augmented Generation, validated function calling, and initially lightweight retrieval. Embeddings and FAISS require evidence from retrieval evaluation and profiling. Web Speech API where browser support and consent permit. |
-| External services and data | Firebase Authentication, Firestore, Open-Meteo, AGMARKNET / Data.gov.in pending access and historical coverage verification, and verified government scheme sources. |
-| Development and deployment | Git, GitHub, GitHub Actions, Vercel as proposed frontend host, and Render as proposed backend host. Verify terms, memory, provider quotas and latency, cold starts, and storage requirements before release. |
+| ML and data processing | Offline scikit-learn, pandas, and NumPy workflows. Crop classification and market forecasting remain behind the reviewed data/model release gates. SHAP and XGBoost require evidence of measured improvement and a viable serving footprint. |
+| AI | Gemini REST API for grounded answers and consented audio narration, SQLite full-text retrieval, and validated read-only module operations. Browser Speech Recognition provides consented dictation. Embeddings and FAISS require evidence from retrieval evaluation and profiling. |
+| External services and data | Firebase Authentication, Firestore, Open-Meteo, live Data.gov.in daily mandi reports, and verified government scheme sources. Historical mandi coverage and forecast release remain gated. |
+| Development and deployment | Git, GitHub, GitHub Actions, Vercel frontend and Render backend. Hosted resource limits, provider quotas, cold starts, storage requirements and operational checks remain release considerations. |
 
-Resolve and lock package versions during foundation implementation. The named providers and proposed hosts require owned configuration and a release-time feasibility check.
+The frontend and backend lockfiles define the tested dependencies. Providers and deployment hosts require owner-controlled configuration and ongoing operational verification.
 
 ## Automated testing
 
@@ -237,3 +237,5 @@ FutureCrop/
 ### Agricultural module orchestration
 
 The Assistant calls existing domain services directly through [AgriculturalTools](../backend/app/modules/assistant/tools.py). A deterministic router bounds the operations and runs independent groups concurrently. Each result projects typed domain data into bounded, context-scoped evidence with attribution, original measurement and freshness. Gemini receives reviewed static candidates for chat. The separate authenticated Market Insights action reuses the same provider and rate gate. It can send curated numerical summaries of eligible public market results for selection, with all displayed values rendered from the server. Credentials, identifiers, saved profile details, private field assessments and financial calculations remain outside provider input. Production ML and historical publication decisions remain with their domain release gates.
+
+The final batch loads weather translation resources with the module formatting layer, defers the weather Recharts chunk until forecast charts render, and retains the existing lazy route boundaries. The same Dashboard/AgriWeather tab-scoped location cache and backend request deduplication continue to apply. Private Firestore operations require verified owner identities. Production Uvicorn access logging is disabled within the application lifespan, in addition to the documented startup flag. Hosting-edge logs require separate owner configuration. The knowledge release and crop/market model release gates retain their existing verification and approved digests.

@@ -65,7 +65,7 @@ export const modulePath = (id: string) => `/api/v1/${id}/status`
 export const dashboard = (page: Page) => page.getByRole('main', { name: 'Dashboard' })
 export const readiness = (page: Page) => page.locator('header:has([data-workspace-title]) [role="status"]')
 
-export async function expectRegistry(page: Page, plannedFeatures = 64) {
-  await expect(dashboard(page).locator('dl dd')).toHaveText(['5', String(plannedFeatures)])
+export async function expectRegistry(page: Page) {
+  await expect(dashboard(page).getByText('Module information loaded.', { exact: true })).toHaveCount(1)
   await expect(dashboard(page).locator('.module-link')).toHaveCount(5)
 }
