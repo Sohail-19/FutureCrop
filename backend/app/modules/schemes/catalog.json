@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "catalog_version": "dec-2026-3",
+  "catalog_version": "dec-2026-4",
   "regions": [
     {
       "code": "BR",
@@ -56,7 +56,7 @@
           "info"
         ]
       },
-      "information_url": "https://agriinfra.dac.gov.in/Documents/Circular/91EE46A50D3941908F192725717E431B.pdf",
+      "information_url": "https://agriinfra.dac.gov.in/Content/DocAttachment/FINALSchemeGuidelinesAIF.pdf",
       "description": {
         "text": {
           "en": "Financing support for eligible post-harvest and community farming infrastructure.",
@@ -150,8 +150,8 @@
       "status": "review_required",
       "status_note": {
         "text": {
-          "en": "The financing framework is documented. Current fresh intake requires official confirmation.",
-          "hi": "वित्तीय सहायता की रूपरेखा उपलब्ध है। नए आवेदन की वर्तमान स्थिति की सरकारी पुष्टि ज़रूरी है।"
+          "en": "The September 2024 guidelines describe operation through FY 2032–33 and scheduled loan disbursements through FY 2025–26. A later fresh-intake window has not been verified. Confirm current availability with the department or lender.",
+          "hi": "सितंबर 2024 के दिशानिर्देशों में योजना का संचालन वित्त वर्ष 2032–33 तक और ऋण वितरण वित्त वर्ष 2025–26 तक निर्धारित है। इसके बाद नए आवेदन की अवधि सत्यापित नहीं हुई है। संबंधित विभाग या ऋणदाता से वर्तमान स्थिति की पुष्टि करें।"
         },
         "source_ids": [
           "info",
@@ -168,16 +168,16 @@
           "info"
         ]
       },
-      "last_verified": "2026-12-15",
+      "last_verified": "2026-12-20",
       "sources": [
         {
           "id": "info",
           "title": "AIF scheme guidelines, September 2024",
           "publisher": "Department of Agriculture and Farmers Welfare",
-          "url": "https://agriinfra.dac.gov.in/Documents/Circular/91EE46A50D3941908F192725717E431B.pdf",
+          "url": "https://agriinfra.dac.gov.in/Content/DocAttachment/FINALSchemeGuidelinesAIF.pdf",
           "language": "en",
           "geography": "India",
-          "verified_on": "2026-12-15",
+          "verified_on": "2026-12-20",
           "guideline_version": "September 2024 scheme guidelines"
         },
         {
@@ -195,6 +195,15 @@
           "text": {
             "en": "The published loan-support terms are not confirmation of a current intake or a loan sanction.",
             "hi": "प्रकाशित ऋण सहायता शर्तें वर्तमान आवेदन या ऋण मंज़ूरी की पुष्टि नहीं हैं।"
+          },
+          "source_ids": [
+            "info"
+          ]
+        },
+        {
+          "text": {
+            "en": "The published operational period includes ongoing loan support; it does not establish a new application or disbursement window.",
+            "hi": "प्रकाशित संचालन अवधि में मौजूदा ऋण सहायता शामिल है। इससे नए आवेदन या ऋण वितरण की अवधि की पुष्टि नहीं होती।"
           },
           "source_ids": [
             "info"
@@ -3379,8 +3388,8 @@
       "status": "review_required",
       "status_note": {
         "text": {
-          "en": "Current memoranda concern eligible existing projects and do not establish a fresh intake.",
-          "hi": "वर्तमान ज्ञापन पात्र मौजूदा परियोजनाओं पर हैं। उनसे नए आवेदन शुरू होने की पुष्टि नहीं होती।"
+          "en": "MNRE’s November 2026 policy update reports that financial closure for Components A and C was extended to 31 December 2026. Eligible projects with a power purchase agreement or notice to proceed dated on or before 31 December 2025 have a completion deadline of 31 March 2027. Neither milestone confirms new farmer applications.",
+          "hi": "मंत्रालय के नवंबर 2026 के नीतिगत अद्यतन के अनुसार घटक A और C के वित्तीय समापन की अवधि 31 दिसंबर 2026 तक बढ़ाई गई। जिन पात्र परियोजनाओं का बिजली खरीद समझौता या आगे बढ़ने का नोटिस 31 दिसंबर 2025 तक जारी हुआ था, उनके पूरा होने की समयसीमा 31 मार्च 2027 है। इन समयसीमाओं से किसानों के नए आवेदन की पुष्टि नहीं होती।"
         },
         "source_ids": [
           "info",
@@ -3399,7 +3408,7 @@
           "closure"
         ]
       },
-      "last_verified": "2026-12-15",
+      "last_verified": "2026-12-20",
       "sources": [
         {
           "id": "info",
@@ -3417,7 +3426,7 @@
           "url": "https://mnre.gov.in/static/uploads/2026/12/489e528f9cdb91c1248287fe7312fee4.pdf#page=5",
           "language": "en",
           "geography": "India",
-          "verified_on": "2026-12-15"
+          "verified_on": "2026-12-20"
         },
         {
           "id": "earlier",

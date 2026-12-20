@@ -245,5 +245,6 @@
   "voice_error_authentication": "Sign in again to request Gemini narration.",
   "voice_error_storage": "This saved answer could not be loaded. Check saved chat access and retry.",
   "voice_error_response": "Gemini returned audio in an unsupported format. Try again later.",
+  "voice_error_content_limit": "This answer exceeds the bounded audio length. You can read the complete answer as text.",
   "voice_error_rate_limit": "Too many audio requests. Wait for the cooldown before trying again."
 }

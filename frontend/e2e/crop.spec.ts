@@ -113,7 +113,7 @@ test('screens soil, reviews fertilizer evidence and compares compatible and inco
   await page.keyboard.press('Enter')
 
   await page.getByRole('combobox', { name: 'Laboratory pH method' }).selectOption('water_1_2')
-  await page.getByText('Available N, P and K from a lab report (optional)').click()
+  await page.getByText('Laboratory soil readings (optional)').click()
   const nitrogen = page.getByRole('group', { name: 'Available nitrogen' })
   await nitrogen.getByRole('textbox').fill('260')
   for (const [label, value] of [['Reported unit', 'kg_ha'], ['Reporting basis', 'elemental'], ['Extraction method', 'alkaline_permanganate']]) {

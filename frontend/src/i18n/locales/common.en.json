@@ -207,6 +207,7 @@
   "backend_not_ready": "Backend not ready",
   "backend_check_unverified": "Backend readiness could not be verified",
   "backend_check_timeout": "Backend readiness check timed out",
+  "backend_reachable_unverified": "Backend reachable; readiness unverified",
   "backend_unreachable": "Unable to connect to backend",
   "common_unavailable": "Unavailable",
   "verified": "Verified",

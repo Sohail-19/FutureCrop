@@ -31,12 +31,15 @@ type ClientCode = (typeof clientErrors)[ClientErrorKind][0]
 type ApiErrorKind = 'http' | 'validation' | ClientErrorKind
 
 const assistantErrors = ['provider-quota', 'history-unavailable', 'auth-unconfigured', 'auth-unavailable',
-  'provider-configuration', 'provider-unavailable', 'provider-response', 'assistant-unconfigured'] as const
+  'provider-configuration', 'provider-unavailable', 'provider-response', 'provider-timeout', 'speech-content-limit', 'assistant-unconfigured'] as const
 
 export function readAssistantError(status: number, value: string | null) {
   if (status === 429 && value === 'provider-quota') return value
-  if ((status === 502 || status === 503) && value === 'provider-response') return value
-  return status === 503 && value !== 'provider-quota' ? assistantErrors.find((known) => known === value) : undefined
+  if (status === 422 && value === 'speech-content-limit') return value
+  if (status === 502 && value === 'provider-response') return value
+  if (status === 504 && value === 'provider-timeout') return value
+  return status === 503 && value !== 'provider-quota' && value !== 'speech-content-limit' && value !== 'provider-timeout'
+    ? assistantErrors.find((known) => known === value) : undefined
 }
 
 type ProviderError = 'application-rate-limit' | 'provider-rate-limit' | 'provider-overloaded' | 'concurrency-limit'

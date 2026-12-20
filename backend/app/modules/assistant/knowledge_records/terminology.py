@@ -69,6 +69,9 @@ TOPICS = {
     "ph": "ph|पीएच",
     "organic": "organic matter|organic carbon|जैविक कार्बन|जैविक पदार्थ",
     "conductivity": "electrical conductivity|ec|विद्युत चालकता",
+    "nitrogen": "nitrogen|नाइट्रोजन|नत्रजन",
+    "phosphorus": "phosphorus|phosphorous|फॉस्फोरस|फास्फोरस|स्फुर",
+    "potassium": "potassium|पोटैशियम|पोटाश",
     "symptoms": "symptoms|yellow leaves|yellowing|deficiency|deficient|लक्षण|पत्तियाँ|पत्तियों|पीली",
     "erosion": "erosion|runoff|कटाव|बहाव",
     "contour": "contour|contours|समोच्च",
@@ -97,7 +100,7 @@ TOPICS = {
 TOPIC_CATEGORIES: dict[str, Category] = {
     **dict.fromkeys(("irrigation", "drainage", "moisture", "et", "weather", "warning"), "water_weather"),
     **dict.fromkeys(("sowing", "season", "variety", "harvest", "landprep", "nursery", "ratoon", "hills"), "cultivation"),
-    **dict.fromkeys(("soil", "ph", "soiltest", "soilcard", "fertilizer", "conductivity", "organic", "erosion", "contour"), "soil_nutrients"),
+    **dict.fromkeys(("soil", "ph", "soiltest", "soilcard", "fertilizer", "conductivity", "organic", "nitrogen", "phosphorus", "potassium", "erosion", "contour"), "soil_nutrients"),
     **dict.fromkeys(("scouting", "disease", "pests", "ipm", "beneficial", "pesticide", "extension"), "crop_health"),
     **dict.fromkeys(("market", "reporting", "modal", "range", "storage", "finance"), "markets"),
     **dict.fromkeys(("scheme", "pmkisan", "kcc", "lender", "decision", "portal"), "government_support"),

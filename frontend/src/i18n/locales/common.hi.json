@@ -207,6 +207,7 @@
   "backend_not_ready": "सेवा तैयार नहीं है",
   "backend_check_unverified": "सेवा की तैयारी की पुष्टि नहीं हो सकी",
   "backend_check_timeout": "सेवा की तैयारी की जाँच में समय सीमा समाप्त हुई",
+  "backend_reachable_unverified": "बैकएंड से संपर्क हो रहा है; तत्परता की पुष्टि नहीं हुई",
   "backend_unreachable": "सेवा से कनेक्ट नहीं हो सका",
   "common_unavailable": "उपलब्ध नहीं",
   "verified": "पुष्टि हुई",

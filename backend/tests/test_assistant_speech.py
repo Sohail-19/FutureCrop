@@ -5,7 +5,7 @@ import base64
 import io
 import json
 import wave
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -16,7 +16,7 @@ from firebase_admin import auth, firestore_async
 from app.modules.assistant import speech
 from app.modules.assistant.chat import ChatFailure
 from app.modules.assistant.chat_contracts import ChatAnswer, ChatRequest
-from app.modules.assistant.module_contracts import ModuleEvidence
+from app.modules.assistant.module_contracts import ModuleEvidence, ModuleFact
 from test_assistant_chat import KEY, make_client, send  # noqa: F401
 from test_assistant_knowledge import AUTH, ORIGIN, fixture_identity, released_index  # noqa: F401
 from test_assistant_sessions import BASE, FakeFirestore, created
@@ -88,7 +88,7 @@ def test_only_owner_can_request_answer_audio_and_no_speech_runs_during_chat(tts_
     assert payload["model"] == MODEL and payload["store"] is False
     part, = payload["input"][0]["content"]
     assert part["text"] == "\n".join(dict.fromkeys([
-        *(claim["text"] for claim in answer["claims"]), *([answer["message"]] if answer["message"] else []),
+        *(part for claim in answer["claims"] for part in (claim["text"], *claim["limitations"])), *([answer["message"]] if answer["message"] else []),
     ]))
     assert payload["response_format"] == {"type": "audio", "mime_type": "audio/wav"}
     for value in (question, handle, "test-owner-private-sentinel", "synthetic@example.test", "citation_ids"):
@@ -160,7 +160,7 @@ def test_clarification_personalized_and_module_answers_are_narratable(tts_client
     client.app.state.assistant_speech._gate.limits = speech.Limits(user_minute=20, global_minute=30, global_day=100)
     with client:
         chat = {"temporary_id": str(uuid4())}
-        send(client, "What does a Soil Health Card tell me?", **chat)
+        send(client, "What soil is suitable for crops?", **chat)
         clarification = send(client, "What does it tell me?", **chat).json()
         crop = send(client, "Assess crop suitability for wheat in Haryana in Rabi", **chat).json()
         assert clarification["status"] == "clarification" and clarification.get("narration_id")
@@ -189,9 +189,10 @@ def test_provider_quota_and_cooldown_do_not_retry(tts_client):
     with client:
         handle = send(client).json()["narration_id"]
         body = {"narration_id": handle, "privacy_acknowledged": True}
-        for _ in range(2):
+        for _ in range(3):
             reply = client.post(PATH, headers=AUTH, json=body)
             assert reply.status_code == 429 and reply.headers["retry-after"] == "18"
+            assert reply.headers["x-assistant-error"] == "provider-quota"
             assert "provider-sentinel" not in reply.text
     assert len(calls) == 1
 
@@ -373,7 +374,7 @@ def test_narration_does_not_add_unrelated_warnings_and_preserves_ordinary_answer
     client, _ = tts_client()
     with client:
         answer = ChatAnswer.model_validate(send(client).json())
-    expected = "\n".join(dict.fromkeys([*(claim.text for claim in answer.claims), *([answer.message] if answer.message else [])]))
+    expected = "\n".join(dict.fromkeys([*(part for claim in answer.claims for part in (claim.text, *claim.limitations)), *([answer.message] if answer.message else [])]))
 
     text = speech._answer_text(answer)
 
@@ -407,3 +408,85 @@ def test_fertilizer_only_safety_response_does_not_repeat_its_existing_message_wa
 
     assert speech._SAFETY_WARNINGS["en"][warning] not in text
     assert "Use caution." in text
+
+def test_invalid_audio_category_survives_the_http_error_handler(tts_client):
+    client, calls = tts_client(lambda request: httpx.Response(200, json={"steps": []}))
+    with client:
+        handle = send(client).json()["narration_id"]
+        response = client.post(PATH, headers={**AUTH, "Origin": ORIGIN},
+                               json={"narration_id": handle, "privacy_acknowledged": True})
+    assert response.status_code == 502
+    assert response.headers["x-assistant-error"] == "provider-response"
+    assert "x-assistant-error" in response.headers["access-control-expose-headers"].lower()
+    assert len(calls) == 1
+
+
+def test_provider_unavailable_cooldown_preserves_retry_after_without_extra_calls(tts_client):
+    client, calls = tts_client(lambda request: httpx.Response(503, headers={"Retry-After": "20"}))
+    with client:
+        body = {"narration_id": send(client).json()["narration_id"], "privacy_acknowledged": True}
+        for _ in range(3):
+            response = client.post(PATH, headers=AUTH, json=body)
+            assert response.status_code == 503
+            assert response.headers["x-assistant-error"] == "provider-unavailable"
+            assert 1 <= int(response.headers["retry-after"]) <= 20
+        assert len(client.app.state.assistant_speech._gate.provider_calls) == 1
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(("language", "date_text", "unit_warning"), [
+    ("en", "19 December 2026", "The price unit is unverified"),
+    ("hi", "19 दिसंबर 2026", "भाव की इकाई सत्यापित नहीं है"),
+])
+def test_narration_retains_dates_units_limitations_and_missing_inputs(language, date_text, unit_warning):
+    market = ModuleEvidence(
+        evidence_id="module-" + "c" * 32, operation="market.latest_prices", status="available",
+        title="Reported market fixture", observed_at=date(2026, 12, 19),
+        retrieved_at=datetime(2026, 12, 19, tzinfo=timezone.utc), timezone="Asia/Kolkata",
+        facts=(ModuleFact(label="Reported modal price", value="1200"),
+               ModuleFact(label="Reported minimum", value="1100", unit="INR")),
+        limitations=("Fixture reporting scope",),
+    )
+    weather = ModuleEvidence(
+        evidence_id="module-" + "d" * 32, operation="weather.field_operation", status="available",
+        title="Irrigation fixture", retrieved_at=datetime(2026, 12, 19, tzinfo=timezone.utc),
+        timezone="Asia/Kolkata",
+        facts=(ModuleFact(label="Activity", value="irrigation"),
+               ModuleFact(label="Window starts", value="2026-12-19T02:00:00Z"),
+               ModuleFact(label="Rainfall", value="15", unit="mm")),
+    )
+    answer = ChatAnswer(status="module_answer", language=language, tool_results=(market, weather),
+                        missing_inputs=("soil_test",))
+    narrated = speech._answer_text(answer)
+    assert date_text in narrated and "07:30 IST" in narrated and "2026-12-19T" not in narrated
+    assert unit_warning in narrated and "1200" in narrated and "1100 INR" in narrated and "15 mm" in narrated
+    assert "Fixture reporting scope" in narrated and speech._MODELED_WEATHER_CAUTION[language] in narrated
+    assert speech._INPUT_LABELS[language]["soil_test"] in narrated
+    assert ("root-zone moisture" if language == "en" else "जड़ों के पास की नमी") in narrated
+
+
+def test_overlength_answer_gets_explicit_bounded_error_without_provider_call(tts_client, monkeypatch):
+    client, calls = tts_client()
+    monkeypatch.setattr(speech, "_MAX_TEXT_CHARS", 10)
+    with client:
+        answer = send(client).json()
+        assert answer["narration_id"]
+        response = client.post(PATH, headers=AUTH, json={"narration_id": answer["narration_id"], "privacy_acknowledged": True})
+    assert response.status_code == 422
+    assert response.headers["x-assistant-error"] == "speech-content-limit"
+    assert not calls
+
+
+def test_provider_timeout_header_is_exposed_without_provider_details(tts_client):
+    def timeout(request):
+        raise httpx.ReadTimeout("synthetic timeout detail", request=request)
+
+    client, calls = tts_client(timeout)
+    with client:
+        handle = send(client).json()["narration_id"]
+        response = client.post(PATH, headers={**AUTH, "Origin": ORIGIN},
+                               json={"narration_id": handle, "privacy_acknowledged": True})
+    assert response.status_code == 504
+    assert response.headers["x-assistant-error"] == "provider-timeout"
+    assert "synthetic timeout detail" not in response.text
+    assert len(calls) == 1

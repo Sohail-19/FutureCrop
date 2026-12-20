@@ -184,11 +184,14 @@ class _Gate:
         finally:
             self.active.remove(key)
 
+    def check_provider_quota(self, now: float) -> None:
+        if now < self.provider_quota_until:
+            raise ChatFailure(429, ceil(self.provider_quota_until - now), "provider-quota")
+
     @contextmanager
     def generation(self):
         now = monotonic()
-        if now < self.provider_quota_until:
-            raise ChatFailure(429, ceil(self.provider_quota_until - now), "provider-quota")
+        self.check_provider_quota(now)
         while self.provider_calls and self.provider_calls[0] <= now - 86_400:
             self.provider_calls.popleft()
         if len(self.provider_calls) >= self.limits.global_day:

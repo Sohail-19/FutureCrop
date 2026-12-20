@@ -143,8 +143,9 @@ def test_stale_information_and_window_evidence_are_separate(tmp_path, catalog_pa
     row["application_window"]["text"] = {"en": "Synthetic window in test only", "hi": "केवल परीक्षण की काल्पनिक अवधि"}
     path = tmp_path / "catalog.json"
     path.write_text(json.dumps(catalog_payload))
-    service = SchemeCatalog.load(path, today=verified)
-    assert service.detail("pm-kisan", today=verified).freshness.application_status == "open"
+    checked = max(date.fromisoformat(scheme["last_verified"]) for scheme in catalog_payload["schemes"])
+    service = SchemeCatalog.load(path, today=checked)
+    assert service.detail("pm-kisan", today=checked).freshness.application_status == "open"
     check = service.detail("pm-kisan", today=verified + timedelta(days=30)).freshness
     assert check.application_status == "unverified"
     assert not check.information_review_required
@@ -221,3 +222,16 @@ def test_catalog_rejects_invalid_structured_guidance(catalog_payload: dict, chan
         del row["document_confirmation"]
     with pytest.raises(ValidationError):
         Catalog.model_validate_json(json.dumps(catalog_payload), strict=True)
+
+
+def test_kusum_and_aif_milestones_do_not_open_an_application_window(client: TestClient) -> None:
+    for identifier, dates in (("pm-kusum", ("31 December 2026", "31 March 2027")),
+                              ("agriculture-infrastructure-fund", ("2032–33", "2025–26"))):
+        payload = client.get(BASE + "/catalog/" + identifier).json()
+        scheme = payload["scheme"]
+        assert scheme["status"] == "review_required"
+        assert scheme["application_window"]["status"] == "unverified"
+        assert scheme["application_window"]["ends_on"] is None
+        assert all(date in scheme["status_note"]["text"]["en"] for date in dates)
+        assert scheme["status_note"]["text"]["hi"]
+        assert payload["freshness"]["application_status"] == "unverified"

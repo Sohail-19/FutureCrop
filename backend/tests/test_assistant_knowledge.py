@@ -29,7 +29,7 @@ ORIGIN = "http://localhost:5173"
 def released_index(tmp_path_factory):
     path = tmp_path_factory.mktemp("assistant-public-knowledge") / "public.sqlite3"
     release = build_public_index(Manifest.read(DEFAULT_MANIFEST), path)
-    receipt = BuildReceipt(**release.model_dump(), built_at=datetime(2026, 12, 15, tzinfo=timezone.utc))
+    receipt = BuildReceipt(**release.model_dump(), built_at=datetime(2026, 12, 20, tzinfo=timezone.utc))
     path.with_suffix(".release.json").write_text(receipt.model_dump_json())
     return path, receipt
 
@@ -65,8 +65,8 @@ def test_status_and_protected_runtime_with_citations_linked_by_id(knowledge_clie
     assert status.status_code == 200 and status.json()["status"] == "available"
     index = status.json()["index"]
     assert index["version"].endswith(release.index_sha256[:12])
-    assert index["built_at"].startswith("2026-12-15T00:00:00") and index["latest_source_verification"] == "2026-12-15"
-    assert index["indexed_sources"] == 41 and index["indexed_chunks"] == 82
+    assert index["built_at"].startswith("2026-12-20T00:00:00") and index["latest_source_verification"] == "2026-12-19"
+    assert index["indexed_sources"] == 43 and index["indexed_chunks"] == 86
     assert knowledge_client.get("/api/v1/assistant/status").json()["status"] == "partial"
     discovery = knowledge_client.get("/api/v1/modules").json()
     assert len(discovery["modules"]) == 5 and discovery["total_planned_features"] == 64

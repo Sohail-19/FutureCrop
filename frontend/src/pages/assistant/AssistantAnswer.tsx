@@ -49,8 +49,8 @@ export function AssistantAnswer({ id, answer, reviewCitations = [], conversation
   const answerLabel = (key: string) => t(key, { lng: answer.language === 'hi' ? 'hi' : 'en' })
   const warningText = (item: AssistantHazard) => answer.language === 'hinglish' ? romanWarnings[item] : answerLabel(item)
   const warnings = answer.status === 'safety' && safety.length === 1 && safety[0] === 'fertilizer_dosage' ? [] : safety
-  const speechReference = answer.narration_id ? { narration_id: answer.narration_id }
-    : answer.persistence === 'saved' && conversationId ? { conversation_id: conversationId, turn_id: id } : undefined
+  const speechReference = answer.persistence === 'saved' && conversationId ? { conversation_id: conversationId, turn_id: id }
+    : answer.narration_id ? { narration_id: answer.narration_id } : undefined
   const safetyHeading = answer.language === 'hinglish' ? 'Zaroori savdhani' : answerLabel('safety')
   const weatherModel = answer.tool_results?.some(({ operation, status }) =>
     operation.startsWith('weather.') && (status === 'available' || status === 'stale'))

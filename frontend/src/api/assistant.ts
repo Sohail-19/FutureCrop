@@ -1,4 +1,5 @@
 import { requestJson } from './client'
+import { clientError } from './errors'
 import type { ReadOptions } from './client'
 import { isEvidenceList } from './moduleEvidence'
 import type { InsightSelection, ModuleEvidence } from './moduleEvidence'
@@ -181,9 +182,14 @@ export async function getAssistantSpeech(answer: { narration_id: string } | { co
       method: 'POST', getIdToken, signal, timeoutMs: 30_000,
       json: { ...answer, privacy_acknowledged: true },
     })
-  const decoded = atob(audio_base64)
-  const bytes = Uint8Array.from(decoded, (character) => character.charCodeAt(0))
-  return new Blob([bytes], { type: 'audio/wav' })
+  try {
+    const decoded = atob(audio_base64)
+    if (decoded.slice(0, 4) !== 'RIFF' || decoded.slice(8, 12) !== 'WAVE') throw clientError('invalid_response')
+    const bytes = Uint8Array.from(decoded, (character) => character.charCodeAt(0))
+    return new Blob([bytes], { type: 'audio/wav' })
+  } catch {
+    throw clientError('invalid_response')
+  }
 }
 const timestamp = (value: unknown) => typeof value === 'string' && value.length <= 48 && Number.isFinite(Date.parse(value))
 

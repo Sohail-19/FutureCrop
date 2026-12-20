@@ -239,7 +239,7 @@ const missing = {
   unit: null, basis: null, method: null, reference_range: null,
 }
 const exampleSoil = {
-  findings: ['ph', 'nitrogen', 'phosphorus', 'potassium', 'texture', 'drainage'].map((property) => ({
+  findings: ['ph', 'nitrogen', 'phosphorus', 'potassium', 'texture', 'drainage', 'electrical_conductivity', 'organic_carbon'].map((property) => ({
     property, ...(property === 'nitrogen' ? {
       status: 'unclassified', reason: 'Harmless untranslated fixture',
       translations: { reason: [{ key: 'soil_nutrient_unclassified', params: {} }] },
@@ -256,7 +256,7 @@ const exampleFertilizer = {
 test('checks soil and fertilizer contracts and preserves unknown measurements for review in Hindi', async () => {
   const user = userEvent.setup()
   expect(isSoilHealth(exampleSoil)).toBe(true)
-  expect(isSoilHealth({ ...exampleSoil, findings: [...exampleSoil.findings.slice(0, 5), exampleSoil.findings[0]] })).toBe(false)
+  expect(isSoilHealth({ ...exampleSoil, findings: [...exampleSoil.findings.slice(0, -1), exampleSoil.findings[0]] })).toBe(false)
   expect(isFertilizerAdvice(exampleFertilizer)).toBe(true)
   expect(isFertilizerAdvice({ ...exampleFertilizer, sources: [{ title: 'unsafe', url: 'javascript:fixture' }] })).toBe(false)
   const submitted: unknown[] = []
@@ -266,7 +266,7 @@ test('checks soil and fertilizer contracts and preserves unknown measurements fo
     return jsonResponse(path.endsWith('/soil-health') ? exampleSoil : exampleFertilizer)
   })
   renderPage()
-  await user.click(screen.getByText('Available N, P and K from a lab report (optional)'))
+  await user.click(screen.getByText('Laboratory soil readings (optional)'))
   const nitrogen = screen.getByRole('group', { name: 'Available nitrogen' })
   await user.type(within(nitrogen).getByRole('textbox'), '२१०')
   await user.selectOptions(within(nitrogen).getByRole('combobox', { name: 'Reported unit' }), 'mg_kg')
@@ -283,6 +283,35 @@ test('checks soil and fertilizer contracts and preserves unknown measurements fo
   expect(screen.getAllByText(/मेल खाने वाली प्रयोगशाला विधि/).length).toBeGreaterThan(0)
   expect(within(nitrogen).getByRole('textbox')).toHaveValue('२१०')
   expect(fetch).toHaveBeenCalledTimes(requests)
+})
+
+test('submits optional EC and organic carbon with explicit methods and preserves unknown ratings', async () => {
+  const user = userEvent.setup()
+  const submitted: unknown[] = []
+  const result = { ...exampleSoil, findings: exampleSoil.findings.map((item) =>
+    item.property === 'electrical_conductivity' ? { ...item, status: 'unclassified', value: 1.2,
+      unit: 'ds_m', source: 'laboratory_test', method: 'saturated_paste', reason: 'Fixture: local range required.' } : item) }
+  expect(isSoilHealth(result)).toBe(true)
+  expect(isSoilHealth({ ...result, findings: result.findings.slice(0, 6) })).toBe(true)
+  expect(isSoilHealth({ ...result, findings: result.findings.slice(0, 7) })).toBe(false)
+  services(undefined, async (request, path) => {
+    expect(path).toMatch(/soil-health$/)
+    submitted.push(await request.json())
+    return jsonResponse(result)
+  })
+  renderPage()
+  await user.click(screen.getByText('Laboratory soil readings (optional)'))
+  const ec = screen.getByRole('group', { name: 'Electrical conductivity (EC)' })
+  await user.type(within(ec).getByRole('textbox'), '1.2')
+  await user.selectOptions(within(ec).getByRole('combobox', { name: 'Reported unit' }), 'ds_m')
+  await user.selectOptions(within(ec).getByRole('combobox', { name: 'Extraction method' }), 'saturated_paste')
+  await user.click(screen.getByRole('button', { name: 'Analyze soil properties' }))
+  expect(await screen.findByText('1.2 dS/m')).toBeVisible()
+  expect(screen.getByText('Fixture: local range required.')).toBeVisible()
+  expect(submitted[0]).toMatchObject({
+    electrical_conductivity: { value: 1.2, unit: 'ds_m', method: 'saturated_paste', source: 'laboratory_test' },
+    organic_carbon: null,
+  })
 })
 
 test('loads weather on selection and shows attribution and expiry without sending forecast readings to suitability', async () => {

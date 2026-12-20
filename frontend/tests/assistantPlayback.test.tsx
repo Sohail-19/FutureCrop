@@ -79,11 +79,11 @@ test('Listen generates Gemini audio on demand, supports pause, stop and cached r
   expect(synthesis.speak).not.toHaveBeenCalled()
 })
 
-test('saved answers use their owned conversation and turn reference without a live grant', async () => {
+test('saved answers prefer their durable owned reference even with a live grant', async () => {
   await i18n.changeLanguage('en')
   const { synthesis } = media()
   const fetch = mockFetch(async () => jsonResponse({ audio_base64: mockedWav }))
-  render(<Workspace answer={{ ...assistantReply(), persistence: 'saved' }} id={turnId} saved />)
+  render(<Workspace answer={{ ...assistantReply(), persistence: 'saved', narration_id: handle }} id={turnId} saved />)
   fireEvent.click(screen.getByRole('button', { name: 'Listen to answer' }))
   await screen.findByText('Gemini voice')
   expect(await fetch.mock.calls[0][0].json()).toEqual({
@@ -194,4 +194,38 @@ test('requires the shared acknowledgment before sending a saved or temporary ans
   expect(screen.queryByRole('button', { name: 'Listen to answer' })).not.toBeInTheDocument()
   expect(fetch).not.toHaveBeenCalled()
   expect(synthesis.speak).not.toHaveBeenCalled()
+})
+
+test('reports invalid Gemini audio explicitly without device fallback or caching bad audio', async () => {
+  await i18n.changeLanguage('en')
+  const { synthesis } = media()
+  const fetch = mockFetch(async () => jsonResponse({}, { status: 502, headers: { 'X-Assistant-Error': 'provider-response' } }))
+  render(<Workspace />)
+  fireEvent.click(screen.getByRole('button', { name: 'Listen to answer' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('Gemini returned audio in an unsupported format')
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled()
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(synthesis.speak).not.toHaveBeenCalled()
+})
+
+test('overload feedback respects the server cooldown without automatic retry', async () => {
+  await i18n.changeLanguage('en')
+  media()
+  const fetch = mockFetch(async () => jsonResponse({}, { status: 503, headers: { 'Retry-After': '2', 'X-Assistant-Error': 'provider-unavailable' } }))
+  render(<Workspace />)
+  fireEvent.click(screen.getByRole('button', { name: 'Listen to answer' }))
+  await screen.findByRole('status')
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeDisabled()
+  expect(fetch).toHaveBeenCalledOnce()
+})
+
+test('Hindi Pause and Stop have distinct accessible names', async () => {
+  await i18n.changeLanguage('hi')
+  media()
+  mockFetch(async () => jsonResponse({ audio_base64: mockedWav }))
+  render(<Workspace answer={{ ...assistantReply('hi'), narration_id: handle }} />)
+  fireEvent.click(screen.getByRole('button', { name: 'जवाब सुनें' }))
+  expect(await screen.findByRole('button', { name: 'कुछ देर रोकें' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'बंद करें' })).toBeEnabled()
+  fireEvent.click(screen.getByRole('button', { name: 'बंद करें' }))
 })

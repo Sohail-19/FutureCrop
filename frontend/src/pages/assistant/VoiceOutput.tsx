@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useRetryCooldown } from '../../hooks/useRetryCooldown'
 import { Icon } from '../../components/Icon'
 import { Button } from '../../components/ui/Button'
 import { useLocale } from '../../i18n/useLocale'
@@ -9,28 +9,17 @@ export function VoiceOutput({ id, speech, onPlay }: {
   speech: ReturnType<typeof useSpeechPlayback>
   onPlay: () => void
 }) {
-  const { t } = useLocale('assistant')
-  const [now, refresh] = useState(0)
+  const { t, locale } = useLocale('assistant')
+  const { t: common } = useLocale('common')
   const active = speech.playback?.id === id ? speech.playback : undefined
-  useEffect(() => {
-    if (!active?.retryAt) return
-    let timer = 0
-    const check = () => {
-      const current = Date.now()
-      if (current >= active.retryAt!) refresh(current)
-      else timer = window.setTimeout(check, Math.min(250, active.retryAt! - current))
-    }
-    timer = window.setTimeout(check, 0)
-    return () => window.clearTimeout(timer)
-  }, [active?.retryAt])
+  const retryWait = useRetryCooldown(active?.retryAt)
   const busy = active?.status === 'loading' || active?.status === 'playing' || active?.status === 'paused'
-  const retryWait = active?.retryAt && active.retryAt > (now || 0)
-  const label = busy ? 'voice_stop' : active?.status === 'ended' ? 'voice_replay' : active?.status === 'error' ? 'voice_retry' : 'voice_listen_label'
+  const label = busy ? 'voice_stop' : active?.status === 'ended' ? 'voice_replay' : active?.status === 'error' && active.reason !== 'content_limit' ? 'voice_retry' : 'voice_listen_label'
   return <div className="grid justify-items-end">
     <p className="text-xs font-semibold text-muted">{t('voice_provider')}</p>
     <div className="flex flex-wrap justify-end gap-1">
       <Button variant="ghost" size="sm" aria-label={t(label)} title={t(label)}
-        disabled={!!retryWait && (active?.reason === 'quota' || active?.reason === 'rate_limit')}
+        disabled={retryWait || active?.reason === 'content_limit'}
         onClick={busy ? speech.stopCurrent : onPlay}>
         <Icon name={busy ? 'stop' : active?.status === 'error' ? 'info' : 'speaker'} className="size-4" />
         {t(active?.status === 'loading' ? 'voice_generating' : label)}
@@ -41,6 +30,9 @@ export function VoiceOutput({ id, speech, onPlay }: {
     </div>
     {active?.status === 'error' && <p role="status" className="max-w-56 text-end text-xs text-muted">
       {t('voice_error_' + active.reason)}
+      {retryWait && active.retryAt && <span className="block">{common('api_retry_after', {
+        time: new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'medium' }).format(active.retryAt),
+      })}</span>}
     </p>}
     {active?.status === 'paused' && <p role="status" className="text-xs text-muted">{t('voice_paused')}</p>}
   </div>

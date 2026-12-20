@@ -147,3 +147,22 @@ def test_cross_origin_crop_advice_accepts_only_approved_origin_and_json_header(c
     assert result.headers["access-control-allow-origin"] == origin
     assert result.headers["access-control-expose-headers"] == "X-Request-ID, Retry-After, X-Provider-Error"
     assert client.get("/api/v1/crop/status").json()["status"] == "partial"
+
+def test_ec_and_organic_carbon_preserve_method_and_unit_without_inventing_thresholds(client):
+    payload = laboratory_payload()
+    payload["electrical_conductivity"] = {"value": 1.2, "unit": "ds_m", "method": "saturated_paste", "source": "laboratory_test"}
+    payload["organic_carbon"] = {"value": 0.7, "unit": "percent", "method": "walkley_black", "source": "laboratory_test"}
+    response = client.post(SOIL, json=payload)
+    assert response.status_code == 200
+    findings = properties(response.json())
+    for name, key in (("electrical_conductivity", "soil_ec_meaning"), ("organic_carbon", "soil_oc_meaning")):
+        item = findings[name]
+        assert item["status"] == "unclassified" and item["reference_range"] is None
+        assert all(item[field] == value for field, value in payload[name].items())
+        assert item["translations"]["reason"][0]["key"] == key
+    payload["organic_carbon"] = None
+    assert properties(client.post(SOIL, json=payload).json())["organic_carbon"]["status"] == "missing"
+    payload["electrical_conductivity"]["method"] = "unknown"
+    assert properties(client.post(SOIL, json=payload).json())["electrical_conductivity"]["translations"]["reason"][0]["key"] == "soil_additional_unclassified"
+    payload["organic_carbon"] = {"value": 101, "unit": "percent", "method": "walkley_black", "source": "laboratory_test"}
+    assert client.post(SOIL, json=payload).status_code == 422

@@ -127,6 +127,10 @@
     "en_sha256": "4da8b4cfa08b33660d238309d9a04c95c128ecee5b50aaacc14d126abe0dec01",
     "text": "Kapas ki chunai aur sukhane ke kadam alag plan karein. Chuni hui kapas saaf rakhein aur use nami se bachayein."
   },
+  "tnau-essential-nutrient-roles": {
+    "en_sha256": "64f58fbc8c28d9f7bcee9b491caa96814f203c5fc7697b7068d5177a7e9c63ec",
+    "text": "Nitrogen paudhe ke protein aur genetic material banane mein kaam aata hai.\n\nPhosphorus energy transfer aur protein metabolism mein madad karta hai.\n\nPotassium cells mein paani aur ions ke santulan aur carbohydrate aur protein metabolism ke enzymes mein madad karta hai."
+  },
   "tnau-maize-irrigation": {
     "en_sha256": "249ef4784a3705e26e7bb06ecd5fdd0f9e2851d2db0adcf0eb4f01de334b86d2",
     "text": "Makka ki sinchai par sochne se pehle mitti ka prakaar aur fasal jamne aur phool aane ke samay ki nami dekhein."
@@ -154,6 +158,10 @@
   "tnau-rice-water": {
     "en_sha256": "cb4b16254554e9be0fa5eea5f89420884ba9a5784a6d698546060e7c2e03085b",
     "text": "Dhaan ki sinchai boai ya ropai ke tareeke aur fasal ki stage ke hisaab se karein. Jab paudhe ke neeche se nai shaakhein niklein, baali banne lage ya phool aayein, tab paani ki kami na hone dein. Sinchai ka antar mitti aur baarish par bhi nirbhar hai. Kataai se pehle paani ke nikas ka bhi dhyan rakhein."
+  },
+  "tnau-soil-rating-meaning": {
+    "en_sha256": "cc81d21140ae0a0a87ff4ba9cb763d8a711190aecf716439e12421636d200988",
+    "text": "Mitti ka pH uski amliya ya kshariya prakriti batata hai.\n\nElectrical conductivity ghule hue lavanon ka sanket hai; adhik lavan ankuran aur samvedansheel faslon ki badhwar mein rukawat daal sakte hain.\n\nChart mein organic carbon available nitrogen ka sanketak hai. In maapon par lab se charcha karein."
   },
   "tnau-sugarcane-cultivation": {
     "en_sha256": "907aa936af327f008f77bb79e349fa287b977fe2ca09da290a0fbe174838120e",

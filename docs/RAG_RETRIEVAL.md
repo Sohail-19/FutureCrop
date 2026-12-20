@@ -126,3 +126,33 @@ The localhost API returned sourced English, Hindi, Hinglish and region-specific 
 The chat service consumes the same in-process evidence contract and selection budget. Review-required records are withheld from Gemini generation. English and Hindi reuse the published summary editions. Reviewed Roman Hindi editions are tied to exact approved English digests and are omitted if the corpus changes until they are reviewed again. The adapter sends a bounded projection of relevant public evidence and allowlisted agricultural concepts. Gemini selects approved statements by identifier. The backend verifies the complete citation set, resolves canonical multilingual text and preserves applicability and safety limits. Dynamic operations remain requirements and links. Retrieval evaluation and answer evaluation use separate denominators. [Generation and evaluation](AI_ASSISTANT.md) · [Chat contract](API_CONTRACTS.md#assistant-chat)
 
 The corrected Phase 13.1 release contains **41 sources and 82 chunks**. Frozen-set Recall@3 and Recall@5 were 91.7% and 92.6%, with 127/127 valid citations. The separate independent set measured 98.1% Recall@3, 100% Recall@5 and 60/60 valid citations. Both sets had zero crop or geographic conflicts. Rebuild and pin the changed source manifest before running this release. [Release activation](AI_ASSISTANT.md#enable-the-corrected-knowledge-release)
+
+
+## Batch 2 soil-report evidence release
+
+The candidate manifest contains 43 sources and 86 public bilingual chunks. Two original summaries were added after directly inspecting the TNAU [Soil Rating Chart](https://agritech.tnau.ac.in/agriculture/agri_soil_rating.html) and [essential nutrient functions, Table 3](https://agritech.tnau.ac.in/agriculture/agri_min_nutri_essentialelements.html) on 19 December 2026 UTC. The [publisher disclaimer](https://agritech.tnau.ac.in/disclaimer_en.html) describes informational use; copyright notices reserve rights. The release contains only independently written facts and citations. Raw pages, extracted passages and media remain outside the release. The chart’s carbon bands and conductivity notation are inconsistent and it does not specify methods; its quantitative ratings are excluded. The existing Government of India methods manual URL returned HTTP 404 during this review; no new interpretation or thresholds were derived from that inaccessible document.
+
+The soil-report coverage annotations identify the reviewed meaning of the six parameters. The bounded retrieval path expands the relevant canonical concepts and can make one focused local FTS query for missing parameters within the existing query deadline, retaining geographic filters and scoring floors. National evidence supplies the purpose of soil testing. The TNAU references supply complementary qualitative meanings with explicit applicability limitations and separate paragraphs for each measurement. A follow-up about a Soil Health Card parameter does not require an unrelated crop selection.
+
+Candidate release verified locally on Python 3.11.17, SQLite 3.53.1 and Pydantic 2.14.4:
+
+| Item | Value |
+| --- | --- |
+| Manifest SHA-256 | `e3d1d84600ef69e93f2149324ae0a31d45e8b26582433a49ee338063a7d391e0` |
+| Logical content SHA-256 | `377f340ee8a486a33fffef08c886efaaa644344567a71585718f34a7bca73779` |
+| Local SQLite SHA-256 | `f25f3e657646a9747ea84efb84d7316dbd97f4546a2d1633d660e0e67a53a576` |
+| Local artifact size | 286,720 bytes |
+| Local candidate and dated receipt | `backend/offline/agri_knowledge/.local/batch-2/public-v1.sqlite3` and `public-v1.release.json` |
+
+The runtime evaluation matched all 102 development, frozen and independent expected routing outcomes with 227/227 valid citations and zero crop or geographic conflicts. Recall@3/5 was 100%/100% on development, 90.74%/92.59% on frozen, and 98.15%/100% on independent. These recall results match the checked-out Batch 1 baseline measured with the same runtime evaluator and unchanged judgments. They describe retrieval, not provider answer quality.
+
+### Owner-approved target-environment activation
+
+The candidate artifact is deliberately separate from the previously configured local release. The checked-in manifest and vocabulary now require the new release; an old 41-source artifact or old digest will correctly leave retrieval unavailable. Before deploying the backend:
+
+1. Build the locked reviewed corpus in the target environment from `backend/` with `uv run --locked --offline --no-sync python -m offline.agri_knowledge build-index`. This writes the SQLite artifact and adjacent dated release receipt.
+2. Confirm 43 source records and 86 chunks. Compare the manifest and logical content digests with the table above. Inspect the target build's artifact SHA-256 independently. SQLite bytes may differ across environments.
+3. Put both target-built files together in the existing read-only deployment location. Independently approve and set `FUTURECROP_KNOWLEDGE_INDEX_PATH` (absolute path), `FUTURECROP_KNOWLEDGE_MANIFEST_SHA256` and `FUTURECROP_KNOWLEDGE_INDEX_SHA256` for that target build. Do not derive pins automatically at runtime or use the local artifact digest for a different build.
+4. Restart/deploy the approved backend revision with the corresponding artifact and pins together. Confirm `/api/v1/assistant/knowledge/status` returns available and 43/86, then confirm chat status is configured. Run the two owner soil-report questions in English and Hindi and reopen saved replies. Deploy the matching frontend for the new Crop soil inputs and readiness/voice presentation.
+
+No live configuration or production pins were changed during Batch 2.

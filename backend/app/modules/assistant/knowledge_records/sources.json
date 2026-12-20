@@ -1567,6 +1567,45 @@
       "review_status": "educational"
     },
     {
+      "id": "tnau-essential-nutrient-roles",
+      "title": "Essential elements and their functions in plants",
+      "publisher": "Tamil Nadu Agricultural University",
+      "origin": "official_document",
+      "original_url": "https://agritech.tnau.ac.in/agriculture/agri_min_nutri_essentialelements.html",
+      "document_type": "web_page",
+      "verified_on": "2026-12-19",
+      "verification": "publisher_page",
+      "language": "en",
+      "geography": {
+        "scope": "unknown"
+      },
+      "categories": [
+        "soil_nutrients"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Publisher pages reserve rights; the verified disclaimer describes informational use. Only attribution and independently written factual summaries are retained; no document, image, or passage redistribution permission was established.",
+        "evidence_url": "https://agritech.tnau.ac.in/disclaimer_en.html"
+      },
+      "locators": [
+        {
+          "heading": "Table 3. Functions of Essential Nutrients in Plants"
+        }
+      ],
+      "summary": {
+        "en": "Nitrogen supports plant proteins and genetic material.\n\nPhosphorus is involved in energy transfer and protein metabolism.\n\nPotassium helps regulate water and ions within cells and supports enzymes that process carbohydrates and proteins.",
+        "hi": "नाइट्रोजन पौधे के प्रोटीन और आनुवंशिक पदार्थ के निर्माण में काम आता है।\n\nफॉस्फोरस ऊर्जा के स्थानांतरण और प्रोटीन के चयापचय में भूमिका निभाता है।\n\nपोटैशियम कोशिकाओं में पानी और आयनों के संतुलन तथा कार्बोहाइड्रेट और प्रोटीन के चयापचय में सहायक एंजाइमों के काम में मदद करता है।"
+      },
+      "limitations": [
+        "General plant physiology; the page does not establish a field-specific deficiency, soil test threshold, or fertilizer dose."
+      ],
+      "review_status": "educational"
+    },
+    {
       "id": "tnau-maize-irrigation",
       "title": "Irrigation Management: Maize",
       "publisher": "Tamil Nadu Agricultural University",
@@ -1922,6 +1961,45 @@
       },
       "limitations": [
         "This Tamil Nadu guide covers multiple rice systems. Apply its advice locally only after confirming the establishment method, growth stage, soil and rainfall. It does not establish a schedule for an unspecified field."
+      ],
+      "review_status": "educational"
+    },
+    {
+      "id": "tnau-soil-rating-meaning",
+      "title": "Soil Rating Chart",
+      "publisher": "Tamil Nadu Agricultural University",
+      "origin": "official_document",
+      "original_url": "https://agritech.tnau.ac.in/agriculture/agri_soil_rating.html",
+      "document_type": "web_page",
+      "verified_on": "2026-12-19",
+      "verification": "publisher_page",
+      "language": "en",
+      "geography": {
+        "scope": "unknown"
+      },
+      "categories": [
+        "soil_nutrients"
+      ],
+      "rights": {
+        "citation": true,
+        "original_summary": true,
+        "local_research": false,
+        "raw_redistribution": "unknown",
+        "public_passages": "unknown",
+        "basis": "Publisher pages reserve rights; the verified disclaimer describes informational use. Only attribution and independently written factual summaries are retained; no document, image, or passage redistribution permission was established.",
+        "evidence_url": "https://agritech.tnau.ac.in/disclaimer_en.html"
+      },
+      "locators": [
+        {
+          "heading": "Rating Chart for Soil Test Data"
+        }
+      ],
+      "summary": {
+        "en": "Soil pH describes the reaction of soil, from acidic to alkaline.\n\nElectrical conductivity indicates soluble salts; excessive salts can hinder germination and sensitive crops.\n\nOrganic carbon is used in the chart as an indicator of soil nitrogen availability. These readings help identify soil constraints and nutrient conditions to discuss with the laboratory.",
+        "hi": "मिट्टी का पीएच उसकी अम्लीय या क्षारीय प्रकृति बताता है।\n\nविद्युत चालकता घुलनशील लवणों का संकेत देती है; अधिक लवण अंकुरण और संवेदनशील फसलों की वृद्धि में बाधा डाल सकते हैं।\n\nचार्ट में जैविक कार्बन मिट्टी में उपलब्ध नाइट्रोजन का संकेतक है। इन मापों से मिट्टी और पोषक तत्वों की स्थिति पर प्रयोगशाला से चर्चा करें।"
+      },
+      "limitations": [
+        "The table has inconsistent carbon bands and conductivity unit notation and does not specify analytical methods. Use only the qualitative interpretation; obtain local laboratory ranges and crop-specific advice."
       ],
       "review_status": "educational"
     },

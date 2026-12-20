@@ -1,15 +1,14 @@
 import { useRef } from 'react'
 import { useRetryCooldown } from '../../hooks/useRetryCooldown'
 import { useLocale } from '../../i18n/useLocale'
-import type { ReadinessResponse } from '../../api/types'
-import type { useApiRequest } from '../../hooks/useApiRequest'
+import type { useBackendReadiness } from '../../hooks/useBackendReadiness'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { ApiErrorReference } from './ApiErrorState'
 
 export function BackendStatus({ className, request }: {
   className?: string
-  request: Pick<ReturnType<typeof useApiRequest<ReadinessResponse>>, 'state' | 'retry'>
+  request: ReturnType<typeof useBackendReadiness>
 }) {
   const { t, locale } = useLocale('common')
   const { state, retry } = request
@@ -18,8 +17,9 @@ export function BackendStatus({ className, request }: {
   const waiting = useRetryCooldown(retryAt)
   const notReady = state.status === 'error' && state.error.status === 503 && state.error.hasErrorEnvelope
   const errorLabel = state.status === 'error' && (notReady ? 'backend_not_ready'
-    : state.error.kind === 'timeout' ? 'backend_check_timeout'
-      : state.error.kind === 'network' ? 'backend_unreachable' : 'backend_check_unverified')
+    : request.reachable ? 'backend_reachable_unverified'
+      : state.error.kind === 'timeout' ? 'backend_check_timeout'
+        : state.error.kind === 'network' ? 'backend_unreachable' : 'backend_check_unverified')
 
   return (
     <div className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 ${className ?? ''}`}>

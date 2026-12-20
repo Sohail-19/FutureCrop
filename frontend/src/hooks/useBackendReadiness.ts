@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { getReadiness } from '../api/system'
 import { getApiSuccessVersion, subscribeApiSuccess } from '../api/client'
 import type { ReadOptions } from '../api/client'
@@ -7,6 +7,7 @@ import { useApiRequest } from './useApiRequest'
 /** Recheck a failed startup probe once when normal API traffic establishes connectivity. */
 export function useBackendReadiness() {
   const probeVersion = useRef(0)
+  const [incidentVersion, setIncidentVersion] = useState(getApiSuccessVersion)
   const recovered = useRef(false)
   const request = useCallback((options: ReadOptions) => {
     probeVersion.current = getApiSuccessVersion()
@@ -27,7 +28,8 @@ export function useBackendReadiness() {
 
   const retryManually = useCallback(() => {
     recovered.current = false
+    setIncidentVersion(getApiSuccessVersion())
     retry()
   }, [retry])
-  return { state, retry: retryManually }
+  return { state, retry: retryManually, reachable: successVersion > incidentVersion }
 }

@@ -5,6 +5,7 @@ import logging
 import re
 import sqlite3
 from collections.abc import Iterable
+from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 from threading import Lock
@@ -23,7 +24,7 @@ from .knowledge_contracts import (
     KnowledgeStatus, PublicKnowledgeVersion, RetrievalResponse,
 )
 from .knowledge_routing import plan
-from .question_coverage import coverage_for, requested_concepts
+from .question_coverage import coverage_for, parameter_topics, requested_concepts, search_terms
 
 _DIGEST = re.compile(r"[a-f0-9]{64}")
 _LOG = logging.getLogger("futurecrop.assistant.knowledge")
@@ -215,7 +216,8 @@ class KnowledgeService:
             reason = "requires_local_assessment_or_outside_coverage"
         elif routing.static_question:
             static_query = query if routing.static_question == query.original else process_query(routing.static_question, preferred)
-            result = self._search_locked(static_query, request)
+            concepts = requested_concepts(static_query)
+            result = self._search_locked(static_query, request, concepts)
             selection = select_evidence(result.hits, static_query, self._sources, request.evidence_limit)
             if selection.evidence:
                 primary = selection.evidence[0]
@@ -252,16 +254,33 @@ class KnowledgeService:
         return EvidenceContext(original_question=request.question, requested_crop=request.crop,
                                requested_region=request.region, response=response)
 
-    def _search_locked(self, query: Query, request: KnowledgeRequest):
+    def _search_locked(self, query: Query, request: KnowledgeRequest, concepts: tuple[str, ...] = ()):
         if not self._query_lock.acquire(timeout=_LOCK_SECONDS):
             raise KnowledgeUnavailable("Knowledge reader is busy.")
         try:
             deadline = monotonic() + _QUERY_SECONDS
             self._reader.set_query_deadline(lambda: monotonic() > deadline)
-            result = self._reader.search_processed(query, k=_CANDIDATE_COUNT, filters=Filters(
-                crop=request.crop, state=request.region.state if request.region else None,
-                country=request.region.country if request.region else None,
-            ))
+            filters = Filters(crop=request.crop, state=request.region.state if request.region else None,
+                              country=request.region.country if request.region else None)
+            parameters = parameter_topics(concepts)
+            terms = search_terms(parameters, query.preferred_language)
+            expanded = replace(query, tokens=tuple(dict.fromkeys((*terms, *query.tokens))),
+                               topics=tuple(dict.fromkeys((*query.topics, *parameters)))) if parameters else query
+            result = self._reader.search_processed(expanded, k=_CANDIDATE_COUNT, filters=filters)
+            covered = ({concept for hit in result.hits for concept in coverage_for(hit.chunk.citation.source_id)}
+                       if parameters else set())
+            missing = tuple(key for key in parameters if key not in covered)
+            if missing:
+                # One bounded, focused search for the remaining measurements.
+                # Keep geographic/crop filters and the ordinary FTS score floor.
+                focused = replace(query, topics=missing, tokens=search_terms(missing, query.preferred_language))
+                complement = self._reader.search_processed(focused, k=_CANDIDATE_COUNT, filters=filters)
+                extra = tuple(hit for hit in complement.hits if set(missing).intersection(
+                    coverage_for(hit.chunk.citation.source_id)))
+                if extra:
+                    added = {hit.chunk.citation.source_id for hit in extra}
+                    hits = (*extra, *(hit for hit in result.hits if hit.chunk.citation.source_id not in added))
+                    result = replace(result, status="evidence", hits=hits, reason=None)
             if monotonic() > deadline:
                 raise KnowledgeUnavailable("Knowledge search exceeded its resource budget.")
             return result

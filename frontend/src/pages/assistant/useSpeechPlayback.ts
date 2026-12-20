@@ -6,7 +6,7 @@ type AnswerReference = { narration_id: string } | { conversation_id: string; tur
 type Playback = {
   id: string
   status: 'loading' | 'playing' | 'paused' | 'ended' | 'error'
-  reason?: 'quota' | 'rate_limit' | 'connection' | 'unavailable' | 'configuration' | 'authentication' | 'storage' | 'response'
+  reason?: 'quota' | 'rate_limit' | 'connection' | 'unavailable' | 'configuration' | 'authentication' | 'storage' | 'response' | 'content_limit'
   retryAt?: number
 }
 type Job = { controller: AbortController; cleanup?: () => void; pause?: (paused: boolean) => void | Promise<void> }
@@ -14,11 +14,12 @@ type Job = { controller: AbortController; cleanup?: () => void; pause?: (paused:
 function failure(error: unknown): Playback['reason'] {
   const api = error as ApiError
   if (api?.status === 429) return api.assistantError === 'provider-quota' ? 'quota' : 'rate_limit'
+  if (api?.assistantError === 'speech-content-limit') return 'content_limit'
   if (api?.assistantError === 'history-unavailable') return 'storage'
   if (api?.assistantError === 'provider-configuration') return 'configuration'
-  if (api?.assistantError === 'provider-response') return 'response'
+  if (api?.assistantError === 'provider-response' || api?.kind === 'invalid_response') return 'response'
   if (api?.kind === 'network' || api?.kind === 'timeout') return 'connection'
-  if (api?.kind === 'authentication' || api?.status === 401) return 'authentication'
+  if (api?.kind === 'authentication' || api?.status === 401 || api?.status === 403) return 'authentication'
   if (api?.status === 504) return 'connection'
   return 'unavailable'
 }
@@ -71,9 +72,6 @@ export function useSpeechPlayback(getIdToken: () => Promise<string>, acknowledge
           file = await getAssistantSpeech(answer, getIdToken, job.controller.signal)
         }
         if (!current()) return
-        cache.current.delete(cacheKey)
-        cache.current.set(cacheKey, file)
-        while (cache.current.size > 3) cache.current.delete(cache.current.keys().next().value!)
         const audio = new Audio()
         const url = URL.createObjectURL(file)
         job.cleanup = () => {
@@ -87,17 +85,24 @@ export function useSpeechPlayback(getIdToken: () => Promise<string>, acknowledge
           release()
           setPlayback({ id, status: 'ended' })
         }
-        audio.onerror = () => fail('unavailable')
+        audio.onerror = () => {
+          if (current()) cache.current.delete(cacheKey)
+          fail('response')
+        }
         audio.src = url
         await audio.play()
         if (!current()) return
+        cache.current.delete(cacheKey)
+        cache.current.set(cacheKey, file)
+        while (cache.current.size > 3) cache.current.delete(cache.current.keys().next().value!)
         job.pause = (paused) => paused ? audio.pause() : audio.play()
         setPlayback({ id, status: 'playing' })
       } catch (error) {
         if (!current()) return
+        cache.current.delete(cacheKey)
         const reason = failure(error)
-        const retryAfter = (error as ApiError)?.retryAfterSeconds
-        const until = (reason === 'quota' || reason === 'rate_limit') && retryAfter ? Date.now() + retryAfter * 1000 : undefined
+        const until = (error as ApiError)?.retryAt
+          ?? ((reason === 'quota' || reason === 'rate_limit') ? Date.now() + 60_000 : undefined)
         if (until) {
           retryAt.current = Math.max(retryAt.current, until)
           retryReason.current = reason

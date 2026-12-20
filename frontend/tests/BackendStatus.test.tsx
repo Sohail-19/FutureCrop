@@ -135,3 +135,21 @@ test('readiness recovery respects Retry-After and waits for subsequent normal AP
   expect(screen.getByRole('status')).toHaveTextContent('Backend foundation ready')
   expect(readinessCalls).toBe(2)
 })
+
+test('successful API traffic does not leave backend marked unreachable after bounded recovery fails', async () => {
+  let probes = 0
+  mockFetch(async (request) => {
+    if (new URL(request.url).pathname.endsWith('/health/live')) return jsonResponse({ status: 'alive' })
+    probes++
+    throw new TypeError('Readiness transport failure')
+  })
+  render(<Status />)
+  await screen.findByText('Unable to connect to backend')
+  await act(async () => { await getLiveness() })
+  await screen.findByText('Backend reachable; readiness unverified')
+  await act(async () => { await getLiveness() })
+  expect(probes).toBe(2)
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Retry connection' }))
+  expect(await screen.findByText('Unable to connect to backend')).toBeVisible()
+  expect(probes).toBe(3)
+})

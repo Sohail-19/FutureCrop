@@ -147,7 +147,7 @@ def resolve(question: str, explicit_crop: Crop | None, explicit_state: str | Non
             explicit[field] = matching[0]
     reference = phrase_present(bag, _REFERENCE) or (
         previous.topic == "weather" and phrase_present(bag, "and tomorrow|और कल|aur kal|how about tomorrow")
-    )
+    ) or (previous.topic == "soil_card" and phrase_present(bag, "के बारे में"))
     foreign_region = foreign_region or any(country != "IN" for country in query.countries)
     switched = bool(explicit["topic"] and previous.topic and explicit["topic"] != previous.topic)
     competing_crop = bool(explicit["crop"] and previous.crop and explicit["crop"] != previous.crop)
@@ -197,7 +197,7 @@ def resolve(question: str, explicit_crop: Crop | None, explicit_state: str | Non
     # Recognize a statement introducing a crop without automatically making a provider call.
     declaration = bool(explicit["crop"] and (correcting or new_request and
         not explicit["topic"] and phrase_present(bag, "i grow|we grow|i am growing|खेती करता हूँ|खेती करती हूँ|ugata hun|ugati hun")))
-    need_crop = len(crops) > 1 or not chosen["crop"] and chosen["topic"] not in {"weather", "schemes", "market"}
+    need_crop = len(crops) > 1 or not chosen["crop"] and chosen["topic"] not in {"weather", "schemes", "market", "soil_card"}
     ambiguous = reference and (need_crop or len(states) > 1)
     missing = tuple(field for field, needed in (
         ("crop", need_crop and (reference or farm is not None and farm_eligible)),

@@ -7,9 +7,13 @@ import json
 import re
 import wave
 from dataclasses import dataclass
+from datetime import date, datetime, timezone
+from email.utils import parsedate_to_datetime
+from math import ceil
 from time import monotonic
 from typing import Literal
 from uuid import uuid4
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 from pydantic import Field, model_validator
@@ -69,8 +73,67 @@ _MODELED_WEATHER_CAUTION = {
     "hi": "मौसम का पूर्वानुमान और मिट्टी के अनुमान मॉडल पर आधारित हैं। कोई कदम उठाने से पहले अपने खेत की स्थिति जाँचें।",
 }
 _NON_SPOKEN = re.compile(
-    r"(?:https?://|www\.)[^\s<>]+|\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[^\s<>]*|\bsrc-[a-f\d]{24}\b", re.I,
+    r"(?:https?://|www\.)[^\s<>]+|\bsrc-[a-f\d]{24}\b", re.I,
 )
+
+_INPUT_LABELS = {
+    "en": {
+        "missing": "Information needed",
+        "location": "Confirmed location",
+        "target_time": "Time window",
+        "activity": "Field activity",
+        "crop": "Crop",
+        "growth_stage": "Growth stage",
+        "soil_test": "Soil test",
+        "season": "Season",
+        "market": "Market",
+        "commodity": "Commodity",
+        "variety": "Variety",
+        "date_range": "Date range",
+        "price_unit": "Price unit",
+        "cost_assumptions": "Cost assumptions",
+        "scheme": "Scheme",
+        "scheme_facts": "Scheme eligibility details"
+    },
+    "hi": {
+        "missing": "ज़रूरी जानकारी",
+        "location": "पुष्टि किया गया स्थान",
+        "target_time": "समय की अवधि",
+        "activity": "खेत का काम",
+        "crop": "फसल",
+        "growth_stage": "वृद्धि अवस्था",
+        "soil_test": "मिट्टी की जाँच",
+        "season": "मौसम",
+        "market": "मंडी",
+        "commodity": "जिंस",
+        "variety": "किस्म",
+        "date_range": "तारीख की अवधि",
+        "price_unit": "भाव की इकाई",
+        "cost_assumptions": "लागत के अनुमान",
+        "scheme": "योजना",
+        "scheme_facts": "योजना की पात्रता की जानकारी"
+    }
+}
+
+_ISO_STAMP = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?\b")
+_MONTHS_HI = ("जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर")
+
+
+def _spoken_dates(text: str, language: str, zone: str | None = None) -> str:
+    def replace_stamp(match):
+        raw = match.group()
+        try:
+            stamp = datetime.fromisoformat(raw.replace("Z", "+00:00")) if "T" in raw else date.fromisoformat(raw)
+            if isinstance(stamp, datetime) and zone and stamp.tzinfo:
+                stamp = stamp.astimezone(ZoneInfo(zone))
+        except (ValueError, ZoneInfoNotFoundError):
+            return raw
+        month = _MONTHS_HI[stamp.month - 1] if language == "hi" else stamp.strftime("%B")
+        day = f"{stamp.day} {month} {stamp.year}"
+        if isinstance(stamp, datetime):
+            return f"{day}, {stamp:%H:%M} {stamp.tzname() or ''}".strip()
+        return day
+    return _ISO_STAMP.sub(replace_stamp, text)
 
 
 class SpeechRequest(Contract):
@@ -92,9 +155,24 @@ class SpeechAudio(Contract):
     audio_base64: str = Field(max_length=_MAX_AUDIO_CHARS)
 
 
+def _retry_delay(header: str | None, default: int) -> int:
+    if header:
+        try:
+            if re.fullmatch(r"[0-9]{1,12}", header):
+                seconds = int(header)
+            else:
+                stamp = parsedate_to_datetime(header)
+                seconds = ceil((stamp - datetime.now(timezone.utc)).total_seconds())
+            return max(1, min(86_400, seconds))
+        except (ValueError, TypeError, OverflowError):
+            pass
+    return default
+
+
 class GeminiSpeech:
     def __init__(self, key: str, model: str, transport: httpx.AsyncBaseTransport | None = None):
         self._model = model
+        self._unavailable_until = 0.0
         self._client = httpx.AsyncClient(
             base_url=GEMINI_ORIGIN, headers={"x-goog-api-key": key}, follow_redirects=False, trust_env=False,
             timeout=httpx.Timeout(_TIMEOUT, connect=5), limits=httpx.Limits(max_connections=1, max_keepalive_connections=1),
@@ -104,7 +182,13 @@ class GeminiSpeech:
     async def close(self) -> None:
         await self._client.aclose()
 
+    def check_available(self) -> None:
+        remaining = ceil(self._unavailable_until - monotonic())
+        if remaining > 0:
+            raise ChatFailure(503, remaining, "provider-unavailable")
+
     async def generate(self, text: str, language: QueryLanguage) -> SpeechAudio:
+        self.check_available()
         style = (_STYLE[language] + " Speak warmly at a steady pace for farmers. Read the supplied text verbatim, "
                  "including all warnings, numbers and units. Do not add, omit or summarize anything.")
         body = {
@@ -118,10 +202,12 @@ class GeminiSpeech:
             async with asyncio.timeout(_TIMEOUT):
                 async with self._client.stream("POST", "/v1beta/interactions", json=body) as response:
                     if response.status_code == 429:
-                        wait = response.headers.get("retry-after", "")
-                        delay = max(1, min(86_400, int(wait))) if re.fullmatch(r"[0-9]{1,6}", wait) else 60
-                        raise ProviderFailure("quota", delay)
-                    if response.status_code in {400, 401, 403}:
+                        raise ProviderFailure("quota", _retry_delay(response.headers.get("retry-after"), 60))
+                    if response.status_code == 503:
+                        delay = _retry_delay(response.headers.get("retry-after"), 10)
+                        self._unavailable_until = monotonic() + delay
+                        raise ChatFailure(503, delay, "provider-unavailable")
+                    if response.status_code in {400, 401, 402, 403}:
                         raise ChatFailure(503, reason="provider-configuration")
                     if response.status_code != 200:
                         raise ChatFailure(503, reason="provider-unavailable")
@@ -187,8 +273,6 @@ class AssistantSpeech:
         if body.save_only:
             return answer
         text = _answer_text(answer)
-        if not text:
-            return answer
         if body.conversation_id:
             existing = self._active_handle(uid, body.conversation_id, body.client_request_id)
             if existing:
@@ -239,10 +323,12 @@ class AssistantSpeech:
             turn = next((item for item in page.turns if item.id == request.turn_id), None)
             if turn is None:
                 raise ChatFailure(404)
-            text = _answer_text(turn.answer)
-            if not text:
-                raise ChatFailure(422)
+            text = _answer_text(turn.answer, review_required=bool(self._knowledge.review_citations(turn.answer.citations)))
             narration = _Narration(uid, turn.id, request.conversation_id, monotonic() + 60, text, turn.answer.language)
+        if not narration.text:
+            raise ChatFailure(422, reason="speech-content-limit")
+        self._provider.check_available()
+        self._gate.check_provider_quota(monotonic())
         request_key = request.narration_id or f"{request.conversation_id}:{request.turn_id}"
         try:
             with self._gate.request(uid, request_key, deduplicate=False), self._gate.generation():
@@ -251,7 +337,7 @@ class AssistantSpeech:
             raise ChatFailure(429, error.retry_after, "provider-quota") from None
 
 
-def _answer_text(answer: ChatAnswer) -> str:
+def _answer_text(answer: ChatAnswer, *, review_required: bool = False) -> str:
     language = answer.language if answer.language in _SAFETY_WARNINGS else "en"
     warnings = _SAFETY_WARNINGS[language]
     response_hazards = list(dict.fromkeys((*answer.safety, *(hazard for claim in answer.claims for hazard in claim.safety))))
@@ -262,21 +348,63 @@ def _answer_text(answer: ChatAnswer) -> str:
     values = []
     for claim in answer.claims:
         values.append(claim.text)
+        values.extend(claim.limitations)
         for hazard in claim.safety:
             if hazard in warnings and hazard not in included_hazards and not (suppress_fertilizer_warning and hazard == "fertilizer_dosage"):
                 values.append(warnings[hazard])
                 included_hazards.add(hazard)
     if answer.message:
         values.append(answer.message)
+    used_citations = {identifier for claim in answer.claims for identifier in claim.citation_ids}
+    for citation in answer.citations:
+        if citation.citation_id in used_citations:
+            values.extend(citation.limitations)
+    if review_required or any(citation.review_required for citation in answer.citations):
+        values.append("कुछ संदर्भों की फिर से जाँच ज़रूरी है। इस मार्गदर्शन पर अमल करने से पहले स्रोत देखें।"
+                      if language == "hi" else
+                      "Some references need a fresh check. See Sources before relying on this guidance.")
+    if answer.missing_inputs:
+        labels = _INPUT_LABELS["hi" if language == "hi" else "en"]
+        values.append(labels["missing"] + ": " + ", ".join(labels[field] for field in answer.missing_inputs))
     weather_modeled = any(
         result.operation.startswith("weather.") and result.status in {"available", "stale"}
         for result in answer.tool_results
     )
     for result in answer.tool_results:
+        values.append(result.title)
+        if result.public_place and result.public_place not in result.title:
+            values.append(result.public_place)
+        if result.status in {"missing_inputs", "ambiguous"}:
+            values.append("और जानकारी चाहिए।" if language == "hi" else "More information is needed.")
+        elif result.status in {"blocked", "unavailable", "no_data"}:
+            values.append("उपयोग करने योग्य नतीजा उपलब्ध नहीं है।" if language == "hi" else "No usable result is available.")
         if result.summary:
             values.append(result.summary)
-        values.extend(f"{fact.label}: {fact.value}{' ' + fact.unit if fact.unit else ''}"
-                      for fact in result.facts if fact.value)
+        if result.observed_at:
+            label = "अवलोकन की तारीख" if language == "hi" else "Report date"
+            values.append(_spoken_dates(f"{label}: {result.observed_at.isoformat()}", language, result.timezone))
+        if result.valid_until:
+            label = "इस समय तक मान्य" if language == "hi" else "Valid until"
+            values.append(_spoken_dates(f"{label}: {result.valid_until.isoformat()}", language, result.timezone))
+        if result.status == "stale":
+            values.append("यह पुरानी रिपोर्ट है।" if language == "hi" else "This is an earlier report.")
+        values.extend(_spoken_dates(f"{fact.label}: {fact.value}{' ' + fact.unit if fact.unit else ''}",
+                                     language, result.timezone) for fact in result.facts if fact.value)
+        if result.operation == "market.latest_prices" and any(
+            fact.label in {"Reported modal price", "दर्ज प्रचलित भाव"} and fact.value and not fact.unit
+            for fact in result.facts
+        ):
+            values.append("भाव की इकाई सत्यापित नहीं है, इसलिए इसकी तुलना या इकाई बदलना संभव नहीं है।"
+                          if language == "hi" else
+                          "The price unit is unverified, so the report cannot support price comparisons or conversions.")
+        if result.operation == "weather.field_operation" and any(
+            fact.label in {"Activity", "गतिविधि"} and fact.value == "irrigation" for fact in result.facts
+        ):
+            values.append({
+                "en": "This is a weather check. Whether the crop needs irrigation depends on root-zone moisture, crop stage and drainage. Check the field before deciding.",
+                "hi": "यह मौसम का आकलन है। सिंचाई की जरूरत जड़ों के पास की नमी, फसल की अवस्था और जल निकास पर निर्भर है। फैसला करने से पहले खेत की जाँच करें।",
+                "hinglish": "Yeh mausam ki jaanch hai. Sinchai ki zaroorat jadon ke paas ki nami, fasal ki avastha aur paani ki nikasi par nirbhar hai. Faisle se pehle khet dekhein.",
+            }[language])
         values.extend(result.limitations)
     if weather_modeled:
         values.append(_MODELED_WEATHER_CAUTION["hi" if language == "hi" else "en"])
@@ -286,5 +414,6 @@ def _answer_text(answer: ChatAnswer) -> str:
         ):
             values.append(warnings[hazard])
             included_hazards.add(hazard)
-    clean = "\n".join(dict.fromkeys(" ".join(_NON_SPOKEN.sub("", item).split()) for item in values)).strip()
+    parts = (" ".join(_spoken_dates(_NON_SPOKEN.sub("", item), language).split()) for item in values)
+    clean = "\n".join(dict.fromkeys(part for part in parts if part))
     return clean if clean and len(clean) <= _MAX_TEXT_CHARS else ""

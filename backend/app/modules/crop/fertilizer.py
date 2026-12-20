@@ -5,7 +5,7 @@ from typing import Literal
 from ...core.messages import TranslatedResponse, message
 from .references import CATALOG
 from .schemas import CropId, SourceReference
-from .soil import FIELD_REFERENCE, RATINGS, SoilFinding, SoilHealthRequest, assess_soil
+from .soil import FIELD_REFERENCE, RATINGS, SOIL_RATING_REFERENCE, SoilFinding, SoilHealthRequest, assess_soil
 from .suitability import assess_region
 
 Stage = Literal["pre_planting", "establishment", "vegetative", "reproductive", "maturity"]
@@ -80,6 +80,9 @@ def advise_fertilizer(request: FertilizerRequest) -> FertilizerResponse:
     guidance.append(message("fert_educational", "Ask the local soil testing laboratory or extension service for a field-specific plan. This assessment provides educational guidance only."))
     status = ("outside_reference_scope" if region.status == "outside_reference" else
               "insufficient_information" if missing else "general_guidance")
+    sources = (SourceReference(title=title, url=url), RATINGS, FIELD_REFERENCE)
+    if request.electrical_conductivity is not None or request.organic_carbon is not None:
+        sources = (*sources, SOIL_RATING_REFERENCE)
     return FertilizerResponse(crop=request.crop, scope=reference.region, status=status, guidance=tuple(guidance),
                               missing=tuple(missing), soil_evidence=findings,
-                              sources=(SourceReference(title=title, url=url), RATINGS, FIELD_REFERENCE))
+                              sources=sources)

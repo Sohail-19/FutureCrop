@@ -5,8 +5,8 @@ import type { ReadOptions } from '../../api/client'
 import { cropIds, member } from '../../api/crop'
 import type { CropId } from '../../api/crop'
 import { soilTypes } from '../../api/profiles'
-import { getFertilizerAdvice, getSoilHealth, growthStages, nutrientBases, nutrientMethods, nutrients, nutrientUnits, phMethods } from '../../api/cropSoil'
-import type { GrowthStage, Nutrient, NutrientReading, SoilFinding, SoilHealthInput } from '../../api/cropSoil'
+import { additionalMethods, additionalProperties, additionalUnits, getFertilizerAdvice, getSoilHealth, growthStages, nutrientBases, nutrientMethods, nutrients, nutrientUnits, phMethods } from '../../api/cropSoil'
+import type { AdditionalProperty, AdditionalReading, GrowthStage, Nutrient, NutrientReading, SoilFinding, SoilHealthInput } from '../../api/cropSoil'
 import { ApiErrorState } from '../../components/shared/ApiErrorState'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -22,6 +22,7 @@ import { cropPlace, cropText } from './cropCopy'
 import { parseReportedNumber } from './cropFields'
 import type { FieldSnapshot } from './cropFields'
 
+type AdditionalDraft = Omit<AdditionalReading, 'source' | 'value'> & { value: string }
 type NutrientDraft = Omit<NutrientReading, 'source' | 'value'> & { value: string }
 type Request<T> = { context: FieldSnapshot; input: T }
 type FertilizerInput = SoilHealthInput & { crop: CropId; stage?: GrowthStage }
@@ -30,7 +31,7 @@ const statusVariant = {
   low: 'warning', medium: 'info', high: 'warning', acidic: 'info', alkaline: 'info', neutral: 'info',
   missing: 'neutral', unclassified: 'neutral', reported: 'info', check_drainage: 'warning',
 } as const
-const units = { kg_ha: 'kg/ha', mg_kg: 'mg/kg', ppm: 'ppm', ph: 'pH' } as const
+const units = { kg_ha: 'kg/ha', mg_kg: 'mg/kg', ppm: 'ppm', ph: 'pH', ds_m: 'dS/m', percent: '%' } as const
 
 function MessageList({ copy, name, items }: { copy: Translated; name: string; items: string[] }) {
   return items.length > 0 && <ul className="grid list-disc gap-1 ps-4 text-sm wrap-anywhere">{items.map((item, index) =>
@@ -94,11 +95,15 @@ function FieldSoilSummary({ site }: { site: NonNullable<FieldSnapshot['site']> }
 export function CropSoil({ fields }: { fields: FieldSnapshot }) {
   const { t } = useLocale('crop')
   const [drafts, setDrafts] = useState<Record<Nutrient, NutrientDraft>>({ nitrogen: empty, phosphorus: empty, potassium: empty })
+  const [additional, setAdditional] = useState<Record<AdditionalProperty, AdditionalDraft>>({
+    electrical_conductivity: { value: '', unit: 'unknown', method: 'unknown' },
+    organic_carbon: { value: '', unit: 'unknown', method: 'unknown' },
+  })
   const [phMethod, setPhMethod] = useState<SoilHealthInput['ph_method']>('unknown')
   const [crop, selectCrop] = useState<CropId | ''>('')
   const [stage, setStage] = useState<GrowthStage | ''>('')
   const nutrientDetails = useRef<HTMLDetailsElement>(null)
-  const [error, setError] = useState<Nutrient>()
+  const [error, setError] = useState<Nutrient | AdditionalProperty>()
   const [soilRequest, setSoilRequest] = useState<Request<SoilHealthInput> | null>(null)
   const [fertRequest, setFertRequest] = useState<Request<FertilizerInput> | null>(null)
   const activeSoil = soilRequest?.context === fields ? soilRequest : null
@@ -115,6 +120,12 @@ export function CropSoil({ fields }: { fields: FieldSnapshot }) {
 
   function edit<K extends keyof NutrientDraft>(name: Nutrient, key: K, value: NutrientDraft[K]) {
     setDrafts((previous) => ({ ...previous, [name]: { ...previous[name], [key]: value } }))
+    setError(undefined)
+    clearResults()
+  }
+
+  function editAdditional<K extends keyof AdditionalDraft>(name: AdditionalProperty, key: K, value: AdditionalDraft[K]) {
+    setAdditional((previous) => ({ ...previous, [name]: { ...previous[name], [key]: value } }))
     setError(undefined)
     clearResults()
   }
@@ -136,8 +147,23 @@ export function CropSoil({ fields }: { fields: FieldSnapshot }) {
       }
       readings[name] = { ...item, value, source: 'laboratory_test' }
     }
+    const properties: Record<AdditionalProperty, AdditionalReading | null> = { electrical_conductivity: null, organic_carbon: null }
+    for (const name of additionalProperties) {
+      const item = additional[name]
+      if (!item.value.trim()) continue
+      const value = parseReportedNumber(item.value)
+      if (value === undefined || (name === 'organic_carbon' && item.unit === 'percent' && value > 100)) {
+        setError(name)
+        if (nutrientDetails.current) {
+          nutrientDetails.current.open = true
+          nutrientDetails.current.querySelector<HTMLInputElement>('#crop-lab-' + name)?.focus()
+        }
+        return null
+      }
+      properties[name] = { ...item, value, source: 'laboratory_test' }
+    }
     setError(undefined)
-    return { site: fields.site, nutrients: readings, ph_method: phMethod }
+    return { site: fields.site, nutrients: readings, ph_method: phMethod, ...properties }
   }
 
   function analyze(event: FormEvent) {
@@ -192,6 +218,23 @@ export function CropSoil({ fields }: { fields: FieldSnapshot }) {
                     <Select label={t('soil_nutrient_method')} value={draft.method} onChange={(event) => {
                       if (member(nutrientMethods[name], event.target.value)) edit(name, 'method', event.target.value)
                     }} options={nutrientMethods[name].map((value) => ({ value, label: t('soil_method_' + value) }))} />
+                  </fieldset>
+                })}
+                {additionalProperties.map((name) => {
+                  const draft = additional[name]
+                  return <fieldset className="grid min-w-0 gap-2 rounded-control border border-line p-3" key={name}>
+                    <legend className="px-1 font-semibold">{t('soil_' + name)}</legend>
+                    <Input label={t('soil_reading', { property: t('soil_' + name) })} value={draft.value}
+                      id={'crop-lab-' + name} inputMode="decimal" maxLength={24}
+                      onChange={(event) => editAdditional(name, 'value', event.target.value)}
+                      error={error === name ? t('soil_invalid_value') : undefined} />
+                    <Select label={t('soil_nutrient_unit')} value={draft.unit} onChange={(event) => {
+                      if (member(additionalUnits[name], event.target.value)) editAdditional(name, 'unit', event.target.value)
+                    }} options={additionalUnits[name].map((value) => ({ value, label: value === 'unknown' ? t('unknown') : units[value] }))} />
+                    <Select label={t('soil_nutrient_method')} value={draft.method} onChange={(event) => {
+                      if (member(additionalMethods[name], event.target.value)) editAdditional(name, 'method', event.target.value)
+                    }} options={additionalMethods[name].map((value) => ({ value, label: t('soil_method_' + value) }))} />
+                    <p className="text-xs text-muted">{t('soil_additional_help')}</p>
                   </fieldset>
                 })}
               </div>

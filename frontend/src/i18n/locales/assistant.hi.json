@@ -222,9 +222,9 @@
   "voice_listen_label": "जवाब सुनें",
   "voice_generating": "ऑडियो बन रहा है…",
   "voice_replay": "फिर सुनें",
-  "voice_pause": "रोकें",
+  "voice_pause": "कुछ देर रोकें",
   "voice_resume": "जारी रखें",
-  "voice_stop": "रोकें",
+  "voice_stop": "बंद करें",
   "voice_paused": "ऑडियो रुका हुआ है।",
   "search_chats": "बातचीत खोजें",
   "chat_options": "{{title}} के विकल्प",
@@ -245,5 +245,6 @@
   "voice_error_authentication": "Gemini आवाज़ के लिए दोबारा साइन इन करें।",
   "voice_error_storage": "यह सहेजा हुआ जवाब नहीं मिल सका। चैट की पहुँच जाँचकर फिर कोशिश करें।",
   "voice_error_response": "Gemini से समर्थित प्रारूप में ऑडियो नहीं मिला। बाद में फिर कोशिश करें.",
+  "voice_error_content_limit": "इस जवाब की लंबाई ऑडियो की सीमा से अधिक है। पूरा जवाब लिखित रूप में पढ़ सकते हैं।",
   "voice_error_rate_limit": "ऑडियो अनुरोधों की सीमा पूरी हुई। फिर कोशिश करने से पहले थोड़ी प्रतीक्षा करें।"
 }
