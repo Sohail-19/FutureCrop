@@ -70,10 +70,11 @@ test('the root displays Dashboard and activates its sidebar link', async () => {
   await act(async () => { await i18n.changeLanguage('hi') })
   expect(screen.getByText('मॉड्यूल की जानकारी लोड हो गई।')).toBeInTheDocument()
   expect(screen.queryByText(/विकास पूर्वावलोकन|स्वीकृत सुविधाएँ|प्रस्तावित सुविधाएँ/)).not.toBeInTheDocument()
-  expect(screen.getByText('कृषि सुविधाएँ उपलब्ध', { exact: true })).toBeInTheDocument()
+  expect(screen.queryByText('कृषि सुविधाएँ उपलब्ध', { exact: true })).not.toBeInTheDocument()
+  expect(screen.queryByText('कुछ कृषि सुविधाएँ उपलब्ध', { exact: true })).not.toBeInTheDocument()
 })
 
-test.each(registryModules)('the direct /$id route uses the shared introduction and activates $name', async ({ id, name, status }) => {
+test.each(registryModules)('the direct /$id route uses the shared introduction and activates $name', async ({ id, name }) => {
   routeFixtures()
   renderAt(`/${id}`)
   const heading = await screen.findByRole('heading', { level: 1, name })
@@ -82,8 +83,9 @@ test.each(registryModules)('the direct /$id route uses the shared introduction a
   expect(intro.querySelector('.module-intro-icon svg')).toHaveAttribute('aria-hidden', 'true')
   expect(intro.querySelector('.module-intro-copy p')).toHaveTextContent(/\S/)
   expect(intro.querySelector('.module-intro-summary')).toHaveTextContent(/\S/)
-  const availability = await within(intro).findByText(status === 'available' ? 'Tools available' : 'Some tools available')
-  expect(availability.closest('[role="status"]')).toHaveTextContent(status === 'available' ? 'Tools available' : 'Some tools available')
+  const status = await within(intro).findByText('Module information loaded.')
+  expect(status).toHaveClass('sr-only')
+  expect(within(intro).queryByText(/^(Some tools available|Tools available)$/)).not.toBeInTheDocument()
   expect(sidebarLink(name)).toHaveAttribute('aria-current', 'page')
   expect(sidebarLink('Dashboard')).not.toHaveAttribute('aria-current')
 })
@@ -97,7 +99,7 @@ test('sidebar navigation sets focus and title and Back to Dashboard returns home
   expect(window.location.pathname).toBe('/market')
   expect(document.title).toBe('Market Intelligence | FutureCrop')
   expect(screen.getByRole('main', { name: 'Market Intelligence' })).toHaveFocus()
-  expect(await screen.findByText('Some tools available')).toBeInTheDocument()
+  expect(await screen.findByText('Module information loaded.')).toBeInTheDocument()
   await user.click(screen.getByRole('link', { name: 'Back to Dashboard' }))
   expect(window.location.pathname).toBe('/')
   expect(await screen.findByText('Module information loaded.')).toBeInTheDocument()
@@ -254,7 +256,7 @@ test('dialog cancel and backdrop events dismiss the drawer, and its links naviga
   await user.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'AgriWeather Intelligence' }))
   expect(window.location.pathname).toBe('/weather')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  expect(await screen.findByText('Tools available', { exact: true })).toBeInTheDocument()
+  expect(await screen.findByText('Module information loaded.', { exact: true })).toBeInTheDocument()
 })
 
 test('the development design showcase works without a backend request', async () => {

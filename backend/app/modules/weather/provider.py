@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone, tzinfo
 from email.utils import parsedate_to_datetime
@@ -10,6 +11,8 @@ import httpx
 from fastapi import HTTPException
 
 from .schemas import Coordinates, CurrentConditions, DailyConditions, HourlyConditions
+
+_logger = logging.getLogger("futurecrop.provider")
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 HOURLY_COUNT = 48
@@ -219,6 +222,11 @@ async def request_provider_json(
                 if response.status_code == 429 or (response.status_code == 503 and retry_after):
                     reset_at = response.headers.get("X-RateLimit-Reset") if response.status_code == 429 else None
                     delay = _retry_delay(retry_after, reset_at)
+                    if response.status_code == 429:
+                        # Only record recognized quota intervals, never provider bodies or request URLs.
+                        window = response.headers.get("X-RateLimit-Window")
+                        if window in {"60", "3600", "86400"}:
+                            _logger.warning("provider=weather event=upstream_quota_window window_seconds=%s", window)
                     raise HTTPException(response.status_code, headers={"Retry-After": str(delay)})
                 response.raise_for_status()
                 if response.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":

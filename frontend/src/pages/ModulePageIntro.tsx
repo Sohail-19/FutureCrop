@@ -6,10 +6,8 @@ import { getModuleStatus } from '../api/modules'
 import { Icon } from '../components/Icon'
 import { ApiErrorState } from '../components/shared/ApiErrorState'
 import { Card } from '../components/ui/Card'
-import { Spinner } from '../components/ui/Spinner'
 import { useApiRequest } from '../hooks/useApiRequest'
 import type { ModuleNavigationItem } from '../navigation/modules'
-import { ModuleStatusBadge } from './ModuleStatusBadge'
 
 export function ModulePageIntro({ module, description, summary }: {
   module: ModuleNavigationItem
@@ -31,13 +29,12 @@ export function ModulePageIntro({ module, description, summary }: {
           <h1 className="font-heading font-bold tracking-tight wrap-anywhere">{navigationText(module.path, module.name)}</h1>
           <p className="text-muted wrap-anywhere">{description ?? t('module_description_' + id, { defaultValue: module.description })}</p>
         </div>
-        {state.status !== 'error' && <div role="status" className="module-intro-status text-muted">
-          {state.status === 'loading' && <span className="flex items-center gap-2 text-sm"><Spinner decorative /> {t('loading_module_status')}</span>}
-          {state.status === 'success' && <>
-            <ModuleStatusBadge status={state.data.status} />
-          </>}
-        </div>}
       </header>
+      {state.status !== 'error' && <p role="status" className={state.status === 'success' && state.data.status === 'planned'
+        ? 'mt-2 text-sm font-semibold text-muted' : 'sr-only'}>
+        {state.status === 'loading' ? t('loading_module_status') : state.data.status === 'planned'
+          ? t('module_status_planned') : t('module_metadata_ready')}
+      </p>}
       {summary && <p className="module-intro-summary border-t border-line text-muted">{summary}</p>}
       {state.status === 'error' && (
         <div className="mt-5">

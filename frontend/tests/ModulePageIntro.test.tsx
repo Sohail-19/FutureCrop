@@ -20,7 +20,7 @@ function moduleView(module: ModuleNavigationItem) {
   </Routes></MemoryRouter>
 }
 
-test.each(registryModules)('$name renders its matching status without a planned count', async (entry) => {
+test.each(registryModules)('$name validates its status without a generic availability badge or planned count', async (entry) => {
   const metadata = moduleNavigation.find((item) => item.id === entry.id)
   expect(metadata).toBeDefined()
   if (!metadata) throw new Error('Expected navigation metadata for the module.')
@@ -29,8 +29,8 @@ test.each(registryModules)('$name renders its matching status without a planned 
   expect(screen.getByRole('heading', { level: 1, name: entry.name })).toBeInTheDocument()
   expect(screen.queryByText(/planned features/i)).not.toBeInTheDocument()
   expect(screen.getByRole('status')).toHaveTextContent('Loading module status…')
-  expect(await screen.findByText(entry.status === 'available' ? 'Tools available' : 'Some tools available')).toBeInTheDocument()
-  expect(screen.getByRole('status')).toHaveTextContent(entry.status === 'available' ? 'Tools available' : 'Some tools available')
+  expect(await screen.findByText('Module information loaded.')).toHaveClass('sr-only')
+  expect(screen.queryByText(/^(Some tools available|Tools available)$/)).not.toBeInTheDocument()
   expect(new URL(fetch.mock.calls[0][0].url).pathname).toBe(`/preview/api/v1/${entry.id}/status`)
   expect(fetch).toHaveBeenCalledOnce()
 })
@@ -44,7 +44,7 @@ test('failed module status retries and the Back link returns to Dashboard', asyn
   expect(await screen.findByText('Module status unavailable')).toBeInTheDocument()
   expect(screen.queryByText('10 planned features')).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Retry module status' }))
-  expect(await screen.findByText('Some tools available')).toBeInTheDocument()
+  expect(await screen.findByText('Module information loaded.')).toBeInTheDocument()
   expect(screen.queryByText('Module status unavailable')).not.toBeInTheDocument()
   expect(fetch).toHaveBeenCalledTimes(2)
   await user.click(screen.getByRole('link', { name: 'Back to Dashboard' }))
@@ -72,7 +72,7 @@ test('rapid switching aborts the old module without showing its late data or a c
   await act(async () => { next.resolve(jsonResponse(registryModules[2])) })
   await act(async () => { first.resolve(jsonResponse({ ...registryModules[0], planned_features: 987 })) })
   expect(screen.getByRole('heading', { name: 'Market Intelligence' })).toBeInTheDocument()
-  expect(screen.getByRole('status')).toHaveTextContent('Some tools available')
+  expect(screen.getByRole('status')).toHaveTextContent('Module information loaded.')
   expect(screen.queryByText('987 planned features')).not.toBeInTheDocument()
   expect(screen.queryByText('Module status unavailable')).not.toBeInTheDocument()
 })

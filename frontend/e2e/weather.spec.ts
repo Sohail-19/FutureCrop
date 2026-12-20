@@ -40,7 +40,7 @@ test('real shell and module status support responsive search, selection and stab
   })
   await page.setViewportSize({ width: 393, height: 852 })
   await page.goto('/weather')
-  await expect(page.getByText('Tools available', { exact: true })).toBeVisible()
+  await expect(page.getByText('Module information loaded.', { exact: true })).toHaveCount(1)
   expect(weatherRequests).toEqual([])
   await page.getByRole('searchbox', { name: 'Search Indian places or postal codes' }).fill('800001')
   await page.getByRole('button', { name: 'Example Town, Second District, Uttar Pradesh, India' }).click()

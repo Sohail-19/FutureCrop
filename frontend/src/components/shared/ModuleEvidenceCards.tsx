@@ -3,7 +3,7 @@ import { useLocale } from '../../i18n/useLocale'
 
 const copy = {
   en: {
-    available: 'Available', missing_inputs: 'More information needed', ambiguous: 'Choose a match',
+    missing_inputs: 'More information needed', ambiguous: 'Choose a match',
     blocked: 'Unavailable under release rules', unavailable: 'Service unavailable', no_data: 'No matching evidence',
     stale: 'Earlier report or review needed', observed: 'Observation or forecast date', retrieved: 'Retrieved',
     validity: 'Valid until', details: 'Evidence and limitations', unknown: 'Unavailable',
@@ -18,7 +18,7 @@ const copy = {
     'schemes.application_availability': 'Application status', 'schemes.assess_eligibility': 'Eligibility screening',
   },
   hi: {
-    available: 'उपलब्ध', missing_inputs: 'और जानकारी चाहिए', ambiguous: 'एक विकल्प चुनें',
+    missing_inputs: 'और जानकारी चाहिए', ambiguous: 'एक विकल्प चुनें',
     blocked: 'रिलीज़ नियमों के तहत अनुपलब्ध', unavailable: 'सेवा अनुपलब्ध', no_data: 'संगत साक्ष्य नहीं',
     stale: 'पुरानी रिपोर्ट या समीक्षा ज़रूरी', observed: 'अवलोकन या पूर्वानुमान की तारीख', retrieved: 'प्राप्ति',
     validity: 'तक मान्य', details: 'साक्ष्य और सीमाएँ', unknown: 'अनुपलब्ध',
@@ -62,7 +62,7 @@ export function ModuleEvidenceCards({ evidence }: { evidence: readonly ModuleEvi
   }
   return <ul className="grid min-w-0 gap-2">
     {evidence.map((result) => <li key={result.evidence_id} className="min-w-0 rounded-control border border-line bg-elevated p-3 wrap-anywhere">
-      <p className="text-xs font-semibold text-muted">{text[result.operation]} · {text[result.status]}</p>
+      <p className="text-xs font-semibold text-muted">{text[result.operation]}{result.status !== 'available' && ` · ${text[result.status]}`}</p>
       <p className="text-sm font-bold text-ink">{result.title}</p>
       {result.observed_at && <p className="text-xs text-muted">{text.observed} · {time(result.observed_at, result.timezone)}</p>}
       <dl className="mt-2 grid gap-1 text-sm">

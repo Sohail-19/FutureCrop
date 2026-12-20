@@ -175,12 +175,12 @@ test('rapid route changes cancel obsolete requests and discard late metadata', a
     await started
     const cancelled = page.waitForEvent('requestfailed', { predicate: (request) => request.url() === oldUrl })
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'AgriWeather Intelligence' }).click()
-    await expect(page.getByRole('main', { name: 'AgriWeather Intelligence' })).toContainText('Tools available')
+    await expect(page.getByRole('main', { name: 'AgriWeather Intelligence' })).toContainText('Module information loaded.')
     expect((await cancelled).failure()?.errorText).toMatch(/abort|cancel/i)
     gate.resolve()
     await delivered.promise
     const main = page.getByRole('main', { name: 'AgriWeather Intelligence' })
-    await expect(main).toContainText('Tools available')
+    await expect(main).toContainText('Module information loaded.')
     await expect(main).not.toContainText(/987|Module status unavailable/)
   } finally {
     gate.resolve()

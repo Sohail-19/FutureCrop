@@ -159,6 +159,7 @@ test('distinguishes absent prices from verified amounts and keeps a selected rep
   const verified = within(table.getByRole('row', { name: /Fixture Onion/ }))
   expect(verified.getAllByText('Not reported')).toHaveLength(2)
   expect(verified.getByText('INR / quintal')).toBeVisible()
+  expect(verified.getByRole('button')).toHaveClass('whitespace-nowrap')
   await user.click(verified.getByRole('button'))
   await user.selectOptions(latestPanel.getByRole('combobox', { name: 'Sort current page' }), 'oldest')
   expect(within(await latestPanel.findByRole('table')).getByRole('button', { name: /View report for Fixture Onion/ }))

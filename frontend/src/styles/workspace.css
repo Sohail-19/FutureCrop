@@ -166,24 +166,11 @@ html:has(.workspace-shell) {
     line-height: 1.45;
   }
 
-  .module-intro-status {
-    grid-column: 2;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .35rem;
-  }
-
   .module-intro-summary {
     margin-top: .65rem;
     padding-top: .55rem;
     font-size: .875rem;
     line-height: 1.45;
-  }
-
-  @media (min-width: 64rem) {
-    .module-intro-header { grid-template-columns: 2.5rem minmax(0, 1fr) auto; }
-    .module-intro-status { grid-column: 3; justify-content: flex-end; }
   }
 
   .module-bento {

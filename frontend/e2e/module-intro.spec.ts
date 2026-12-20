@@ -36,8 +36,8 @@ test('all five module introductions share geometry and preserve registry metadat
     const intro = page.locator('.module-intro')
     await expect(intro.getByRole('heading', { level: 1 })).toHaveText(module.name)
     await expect(intro).not.toContainText(/planned features/i)
-    const state = { available: 'Tools available', partial: 'Some tools available' }[module.status]
-    await expect(intro.getByText(state, { exact: true })).toBeVisible()
+    await expect(intro.getByRole('status')).toHaveText('Module information loaded.')
+    await expect(intro.getByText(/^(Some tools available|Tools available)$/)).toHaveCount(0)
     await expect(intro.locator('.module-intro-summary')).not.toBeEmpty()
     await page.evaluate(() => document.fonts.ready)
     metrics.push(await intro.evaluate((element) => {
@@ -46,12 +46,11 @@ test('all five module introductions share geometry and preserve registry metadat
       const card = getComputedStyle(element)
       const panel = getComputedStyle(element.firstElementChild!)
       const copy = getComputedStyle(element.querySelector('.module-intro-copy p')!)
-      const status = getComputedStyle(element.querySelector('.module-intro-status')!)
       const divider = getComputedStyle(element.querySelector('.module-intro-summary')!)
       return {
         fontSize: heading.fontSize, weight: heading.fontWeight, iconWidth: icon.width, iconHeight: icon.height,
         radius: card.borderRadius, padding: panel.padding, description: copy.fontSize, descriptionLine: copy.lineHeight,
-        statusAlignment: status.justifyContent, divider: divider.borderTopWidth, summarySpacing: divider.paddingTop,
+        divider: divider.borderTopWidth, summarySpacing: divider.paddingTop,
       }
     }))
     if (process.env.FUTURECROP_CAPTURE_SHARED_INTRO === '1' && info.project.name === 'chromium') {
@@ -72,7 +71,7 @@ test('the signed-in Assistant keeps its composer visible and renders a sourced a
   const intro = page.locator('.module-intro')
   const composer = page.getByRole('textbox', { name: 'Your question' })
   await expect(intro.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(intro.getByText('Some tools available', { exact: true })).toBeVisible()
+  await expect(intro.getByRole('status')).toHaveText('Module information loaded.')
   await expect(composer).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole('button', { name: 'Send question' })).toBeInViewport({ ratio: 1 })
   if (process.env.FUTURECROP_CAPTURE_SHARED_INTRO === '1' && info.project.name === 'mobile-chromium') {

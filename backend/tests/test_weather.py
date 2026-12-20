@@ -338,14 +338,15 @@ def test_transport_errors_use_safe_envelope(weather_client, failure, status: int
     assert_error(response, status, code)
 
 
-def test_provider_quota_cooldown_preserves_good_cached_forecasts(weather_client, clock: WeatherClock):
+@pytest.mark.parametrize("delay", [45, 24128])
+def test_provider_quota_cooldown_preserves_good_cached_forecasts(weather_client, clock: WeatherClock, delay):
     calls = 0
 
     def upstream(_request: httpx.Request) -> httpx.Response:
         nonlocal calls
         calls += 1
         if calls == 2:
-            return httpx.Response(429, text=PRIVATE_MARKER, headers={"Retry-After": "45"})
+            return httpx.Response(429, text=PRIVATE_MARKER, headers={"Retry-After": str(delay)})
         return httpx.Response(200, json=fixture_forecast(clock.now))
 
     with weather_client(upstream) as client:
@@ -353,17 +354,36 @@ def test_provider_quota_cooldown_preserves_good_cached_forecasts(weather_client,
         assert client.get(PATH, params=REQUEST).is_success
         limited = client.get(PATH, params=other)
         assert_error(limited, 429, "RATE_LIMITED")
-        assert limited.headers["Retry-After"] == "45"
+        assert limited.headers["Retry-After"] == str(delay)
         assert limited.headers["X-Provider-Error"] == "provider-rate-limit"
         clock.advance(20)
         limited_again = client.get(PATH, params=other)
         assert_error(limited_again, 429, "RATE_LIMITED")
-        assert limited_again.headers["Retry-After"] == "25"
+        assert limited_again.headers["Retry-After"] == str(delay - 20)
         assert client.get(PATH, params=REQUEST).json()["cache"]["hit"] is True
         assert calls == 2
-        clock.advance(25)
+        clock.advance(delay - 20)
         assert client.get(PATH, params=other).is_success
     assert calls == 3
+
+
+@pytest.mark.parametrize("window", ["86400", PRIVATE_MARKER, None])
+def test_provider_quota_diagnostic_only_logs_recognized_windows(caplog, window):
+    headers = {"Retry-After": "24128"}
+    if window is not None:
+        headers["X-RateLimit-Window"] = window
+
+    async def request():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(
+            lambda _: httpx.Response(429, headers=headers, text=PRIVATE_MARKER)
+        )) as client:
+            with pytest.raises(HTTPException) as error:
+                await provider.request_provider_json(client, provider.FORECAST_URL, REQUEST)
+            assert error.value.headers == {"Retry-After": "24128"}
+
+    asyncio.run(request())
+    assert PRIVATE_MARKER not in caplog.text
+    assert ("event=upstream_quota_window window_seconds=86400" in caplog.text) == (window == "86400")
 
 
 @pytest.mark.parametrize(("header", "delay"), [(PRIVATE_MARKER, 60), ("Thu, 16 Jul 2026 12:29:00 GMT", 60)])

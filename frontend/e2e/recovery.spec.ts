@@ -84,7 +84,7 @@ test('a dedicated backend process can stop and recover without reloading the Das
       } catch { return false }
     }).toBe(false)
     await page.reload()
-    await expect(readiness(page)).toHaveText('Unable to connect to backend')
+    await expect(readiness(page)).toHaveText('Connection unverified')
     await expect(dashboard(page).getByText('Module information unavailable')).toBeVisible()
     await expect(dashboard(page).locator('dl')).toHaveCount(0)
     await expect(dashboard(page).locator('.module-link')).toHaveCount(5)
@@ -97,7 +97,7 @@ test('a dedicated backend process can stop and recover without reloading the Das
     const theme = page.getByRole('switch', { name: 'Dark mode' })
     await setAppearance(theme, 'dark')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-    await expect(readiness(page)).toHaveText('Unable to connect to backend')
+    await expect(readiness(page)).toHaveText('Connection unverified')
     await expect(dashboard(page).getByText('Module information unavailable')).toBeVisible()
     await expect(dashboard(page).locator('dl')).toHaveCount(0)
     expect(themeRequests).toEqual([])

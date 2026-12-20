@@ -189,12 +189,14 @@ export function CropSoil({ fields }: { fields: FieldSnapshot }) {
           {fields.site && <FieldSoilSummary site={fields.site} />}
           {!fields.site && <p className="text-sm font-semibold" role="status">{t('field_input_invalid')}</p>}
           <form aria-labelledby="crop-soil-title" onSubmit={analyze} className="grid gap-4">
-            <Select label={t('soil_ph_method_label')} value={phMethod} helperText={t('soil_ph_method_help')} className="max-w-md"
-              onChange={(event) => {
-                if (member(phMethods, event.target.value)) setPhMethod(event.target.value)
-                clearResults()
-              }}
-              options={phMethods.map((value) => ({ value, label: t('soil_method_' + value) }))} />
+            <div className="min-w-0 max-w-md">
+              <Select label={t('soil_ph_method_label')} value={phMethod} helperText={t('soil_ph_method_help')}
+                onChange={(event) => {
+                  if (member(phMethods, event.target.value)) setPhMethod(event.target.value)
+                  clearResults()
+                }}
+                options={phMethods.map((value) => ({ value, label: t('soil_method_' + value) }))} />
+            </div>
             <details ref={nutrientDetails} className="rounded-control border border-line px-3">
               <summary className="min-h-11 cursor-pointer rounded-control py-3 font-semibold text-action-ink">
                 {t('soil_nutrients_optional')}

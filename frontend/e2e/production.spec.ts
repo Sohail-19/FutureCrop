@@ -45,12 +45,11 @@ test('the built SPA shows fixture data and can refresh a nested route', async ({
   await expect(readiness(page)).toHaveText('Backend ready')
   await expectRegistry(page)
   expect((await discovery).status()).toBe(200)
-  await expect(dashboard(page).getByRole('link', { name: 'Crop Intelligence' }))
-    .toContainText('Some tools available')
+  await expect(dashboard(page).getByRole('link', { name: 'Crop Intelligence' })).toHaveAttribute('href', '/crop')
   await dashboard(page).getByRole('link', { name: 'AgriWeather Intelligence' }).click()
-  await expect(page.getByRole('main')).toContainText('Tools available')
+  await expect(page.getByRole('main')).toContainText('Module information loaded.')
   await page.reload()
-  await expect(page.getByRole('main', { name: 'AgriWeather Intelligence' })).toContainText('Tools available')
+  await expect(page.getByRole('main', { name: 'AgriWeather Intelligence' })).toContainText('Module information loaded.')
 })
 
 test('production does not expose the development showcase', async ({ page }) => {
@@ -73,7 +72,7 @@ test('production Market shows partial availability and withholds restricted hist
     return route.fallback()
   })
   await page.goto('/market')
-  await expect(page.getByText('Some tools available', { exact: true })).toBeVisible()
+  await expect(page.getByText('Module information loaded.', { exact: true })).toHaveCount(1)
   await expect(page.getByText('Public historical data unavailable', { exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Market Insights' })).toContainText('Market evidence is unavailable')
   expect(paths.some((path) => /\/(forecast|series|seasonality|prices\/history)$/.test(path))).toBe(false)
@@ -119,7 +118,7 @@ test('the built Dashboard ships local artwork and an opaque registry glass fallb
   await dashboard(page).getByRole('button', { name: 'Explore modules' }).click()
   await expect(dashboard(page).getByRole('heading', { name: 'Modules' })).toBeFocused()
   await dashboard(page).getByRole('link', { name: 'AgriWeather Intelligence' }).click()
-  await expect(page.getByRole('main', { name: 'AgriWeather Intelligence' })).toContainText('Tools available')
+  await expect(page.getByRole('main', { name: 'AgriWeather Intelligence' })).toContainText('Module information loaded.')
   await testInfo.attach('registry-fallback-contrast', { body: JSON.stringify(measurements), contentType: 'application/json' })
 })
 
@@ -151,7 +150,7 @@ test('same-origin bootstrap applies the saved theme and paints its canvas before
   } finally {
     gate.resolve()
   }
-  await expect(page.getByRole('main', { name: 'AgriWeather Intelligence' })).toContainText('Tools available')
+  await expect(page.getByRole('main', { name: 'AgriWeather Intelligence' })).toContainText('Module information loaded.')
   await expect(page.getByRole('switch', { name: 'Dark mode' })).toBeChecked()
   const favicon = await page.request.get('/favicon.svg')
   expect(favicon.ok()).toBe(true)

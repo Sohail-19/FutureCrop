@@ -95,7 +95,7 @@ function ObservationPrices({ data, selected, onSelect }: {
   }
   const isSelected = (row: DailyMarketPrice) => selected?.row.series.series_id === row.series.series_id &&
     selected.row.observation_date === row.observation_date && priceColumns.every((column) => selected.row[column] === row[column])
-  const select = (row: DailyMarketPrice) => <Button size="sm" variant={isSelected(row) ? 'secondary' : 'outline'}
+  const select = (row: DailyMarketPrice) => <Button size="sm" className="whitespace-nowrap shrink-0" variant={isSelected(row) ? 'secondary' : 'outline'}
     aria-pressed={isSelected(row)}
     aria-label={t('inspect_named', { ...row.series, date: marketDate(row.observation_date, locale),
       variety: row.series.variety ?? t('not_reported'), grade: row.series.grade ?? t('not_reported') })}

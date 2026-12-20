@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { FarmProfile } from '../src/api/profiles'
+import type { ModuleMetadata } from '../src/api/types'
 import type { SavedScheme, Summary } from '../src/api/schemes'
 import { AuthContext } from '../src/auth/useAuth'
 import type { AuthState } from '../src/auth/useAuth'
@@ -130,13 +131,14 @@ const panel = (name: string) => within(screen.getByRole('article', { name }))
 const moduleLinks = () => [...screen.getByRole('list', { name: 'Modules' }).querySelectorAll('.module-link')]
 const registry = () => within(screen.getByRole('region', { name: 'Platform overview' }))
 
-function expectRegistry(modules = registryModules) {
+function expectRegistry(modules: readonly ModuleMetadata[] = registryModules) {
   expect(registry().getByRole('status')).toHaveTextContent('Module information loaded.')
   expect(moduleLinks()).toHaveLength(5)
   for (const module of modules) {
     const card = screen.getByRole('link', { name: module.name })
     expect(card).toHaveAttribute('href', '/' + module.id)
-    expect(within(card).getByText(({ available: 'Tools available', partial: 'Some tools available', planned: 'Tools unavailable' })[module.status])).toBeInTheDocument()
+    expect(within(card).queryByText(/^(Some tools available|Tools available)$/)).not.toBeInTheDocument()
+    if (module.status === 'planned') expect(within(card).getByText('Tools unavailable')).toBeInTheDocument()
     expect(card).not.toHaveTextContent(/planned features/i)
   }
 }

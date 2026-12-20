@@ -92,7 +92,7 @@ function DashboardWorkspace({ user, authStatus, registry: { state, retry } }: {
           className="mb-3 w-fit rounded-sm text-[1.65rem] font-bold tracking-tight">{t('dashboard_modules')}</h2>
         <ul aria-labelledby="module-list-title" className="module-bento">
           {moduleNavigation.map((module) => (
-            <DashboardModuleCard key={module.id} module={module} metadata={modulesById.get(module.id)} loading={loading}>
+            <DashboardModuleCard key={module.id} module={module} metadata={modulesById.get(module.id)}>
               {content[module.id]}
             </DashboardModuleCard>
           ))}

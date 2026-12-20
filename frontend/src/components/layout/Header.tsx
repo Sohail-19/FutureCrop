@@ -27,7 +27,7 @@ export function Header({ pageName, onDesktopClose, ref }: { pageName: string; on
     return () => desktop.removeEventListener('change', synchronize)
   }, [desktop])
 
-  const preferences = <div className="flex min-w-0 flex-wrap items-center gap-2">
+  const preferences = <div className="flex min-w-0 flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
     <LanguageToggle />
     <ThemeToggle />
   </div>

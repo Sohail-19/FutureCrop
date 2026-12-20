@@ -84,7 +84,7 @@ test('the working route retains live planned metadata and waits for a selected l
   vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { geolocation: { getCurrentPosition: locate } }))
   const requests = mockWeather()
   renderWeather()
-  expect(await screen.findByText('Tools available', { exact: true })).toBeVisible()
+  expect(await screen.findByText('Module information loaded.', { exact: true })).toBeVisible()
   expect(screen.getByRole('heading', { name: 'Select a location to see the forecast' })).toBeVisible()
   expect(requests).toHaveBeenCalledOnce()
   expect(locate).not.toHaveBeenCalled()
